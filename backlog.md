@@ -22,9 +22,9 @@
 ## 🚀 En Progreso (Doing)
 *(El agente debe colocar aquí la tarea actual y la rama en la que está trabajando)*
 
-- [ ] **INF-01:** Inicializar monorepo, crear `docker-compose.yml` base para PostgreSQL, red interna y volúmenes persistentes. → `feature/INF-01-02-setup`
-- [ ] **INF-02:** Crear `Dockerfile` optimizados para Backend (Node.js) y Frontend (Next.js). → `feature/INF-01-02-setup`
-
 ---
 ## ✅ Completadas (Done)
 *(El Supervisor moverá las tareas aquí tras aprobar el código)*
+
+- [ ] **INF-01:** Inicializar monorepo, crear `docker-compose.yml` base para PostgreSQL, red interna y volúmenes persistentes. → `feature/INF-01-02-setup`
+- [ ] **INF-02:** Crear `Dockerfile` optimizados para Backend (Node.js) y Frontend (Next.js). → `feature/INF-01-02-setup`
