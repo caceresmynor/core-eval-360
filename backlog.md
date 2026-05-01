@@ -6,8 +6,7 @@
 *(INF-01 e INF-02 movidas a 🚀 En Progreso)*
 
 ### 🗄️ BASES DE DATOS & BACKEND (KeystoneJS)
-*(BACK-01 y BACK-02 movidas a 🚀 En Progreso)*
-- [ ] **BACK-03:** Crear endpoint custom `POST /api/import` para ingesta de Excel usando la librería `xlsx`.
+*(BACK-01, BACK-02 y BACK-03 movidas a 🚀 En Progreso)*
 
 ### 🎨 FRONTEND (Next.js)
 - [ ] **FRONT-01:** Inicializar Next.js (App Router). Configurar Tailwind y Tremor. Conectar Apollo Client al backend.
@@ -18,6 +17,9 @@
 - [ ] **SEC-01:** Configurar roles y control de acceso (RBAC) en Keystone (Nadie puede ver datos de otro `Tenant`).
 
 ## 🚀 En Progreso (Doing)
+
+- [ ] **BACK-03:** Crear endpoint custom `POST /api/import` para ingesta de Excel usando la librería `xlsx`. → `feature/BACK-03-excel-import`
+
 ---
 *(El agente debe colocar aquí la tarea actual y la rama en la que está trabajando)*
 
