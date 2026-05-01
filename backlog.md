@@ -6,8 +6,7 @@
 *(INF-01 e INF-02 movidas a 🚀 En Progreso)*
 
 ### 🗄️ BASES DE DATOS & BACKEND (KeystoneJS)
-- [ ] **BACK-01:** Inicializar proyecto KeystoneJS. Definir esquemas SaaS Multi-Tenant (`Tenant`, `User`, `Competency`, `Question`, `Project`, `Assignment`, `Answer`).
-- [ ] **BACK-02:** Crear script de `seed-data.ts` con datos ficticios genéricos para pruebas.
+*(BACK-01 y BACK-02 movidas a 🚀 En Progreso)*
 - [ ] **BACK-03:** Crear endpoint custom `POST /api/import` para ingesta de Excel usando la librería `xlsx`.
 
 ### 🎨 FRONTEND (Next.js)
@@ -19,10 +18,10 @@
 - [ ] **SEC-01:** Configurar roles y control de acceso (RBAC) en Keystone (Nadie puede ver datos de otro `Tenant`).
 
 ---
-## 🚀 En Progreso (Doing)
 *(El agente debe colocar aquí la tarea actual y la rama en la que está trabajando)*
 
----
+- [ ] **BACK-01:** Inicializar proyecto KeystoneJS. Definir esquemas SaaS Multi-Tenant (`Tenant`, `User`, `Competency`, `Question`, `Project`, `Assignment`, `Answer`). → `feature/BACK-01-02-keystone-setup`
+- [ ] **BACK-02:** Crear script de `seed-data.ts` con datos ficticios genéricos para pruebas. → `feature/BACK-01-02-keystone-setup`
 ## ✅ Completadas (Done)
 *(El Supervisor moverá las tareas aquí tras aprobar el código)*
 

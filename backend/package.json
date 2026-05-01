@@ -10,8 +10,14 @@
     "start": "keystone start",
     "postinstall": "keystone postinstall"
   },
-  "dependencies": {},
-  "devDependencies": {},
+  "dependencies": {
+    "@keystone-6/core": "^6.5.2",
+    "@prisma/client": "^7.8.0",
+    "@types/node": "^25.6.0",
+    "dotenv": "^17.4.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3"
+  },
   "engines": {
     "node": ">=20"
   }
