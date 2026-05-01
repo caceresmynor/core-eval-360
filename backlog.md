@@ -17,11 +17,9 @@
 - [ ] **SEC-01:** Configurar roles y control de acceso (RBAC) en Keystone (Nadie puede ver datos de otro `Tenant`).
 
 ## 🚀 En Progreso (Doing)
-
-- [ ] **BACK-03:** Crear endpoint custom `POST /api/import` para ingesta de Excel usando la librería `xlsx`. → `feature/BACK-03-excel-import`
-
 ---
 *(El agente debe colocar aquí la tarea actual y la rama en la que está trabajando)*
+
 
 ## ✅ Completadas (Done)
 *(El Supervisor moverá las tareas aquí tras aprobar el código)*
@@ -30,3 +28,4 @@
 - [ ] **INF-02:** Crear `Dockerfile` optimizados para Backend (Node.js) y Frontend (Next.js). → `feature/INF-01-02-setup`
 - [ ] **BACK-01:** Inicializar proyecto KeystoneJS. Definir esquemas SaaS Multi-Tenant (`Tenant`, `User`, `Competency`, `Question`, `Project`, `Assignment`, `Answer`). → `feature/BACK-01-02-keystone-setup`
 - [ ] **BACK-02:** Crear script de `seed-data.ts` con datos ficticios genéricos para pruebas. → `feature/BACK-01-02-keystone-setup`
+- [ ] **BACK-03:** Crear endpoint custom `POST /api/import` para ingesta de Excel usando la librería `xlsx`. → `feature/BACK-03-excel-import`
