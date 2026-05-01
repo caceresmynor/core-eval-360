@@ -23,10 +23,11 @@ export default config({
      * Pattern: inject the Keystone context per-request via middleware so
      * any custom Express route can call context.sudo().query.* safely.
      */
-    extendExpressApp(app, createContext) {
+    extendExpressApp(app, context) {
       // Middleware: create a per-request Keystone context and attach to req
       app.use('/api', async (req, res, next) => {
-        req.keystoneContext = await createContext(req, res);
+        // Usamos el contexto global y su método withRequest
+        (req as any).keystoneContext = await context.withRequest(req, res);
         next();
       });
 
