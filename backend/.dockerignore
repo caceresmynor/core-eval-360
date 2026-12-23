@@ -1,8 +1,0 @@
-node_modules
-.keystone
-npm-debug.log*
-Dockerfile
-.dockerignore
-.git
-.gitignore
-README.md
