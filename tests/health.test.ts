@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { APP_VERSION, SERVICE_NAME } from '../src/shared/constants';
 import type { HealthResponse } from '../src/shared/types';
-import { createTestApp, fakeD1, FIXED_NOW, testEnv } from './helpers';
+import { createTestApp, FIXED_NOW, testEnv } from './helpers';
+import { createTestSqliteDb } from './sqlite-d1';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe('GET /api/health', () => {
-  it('returns 200 with the documented JSON contract', async () => {
+  it('returns 200 with the documented JSON contract when DB is unbound', async () => {
     const { app } = createTestApp();
     const res = await app.request('/api/health', {}, testEnv());
 
@@ -16,13 +17,24 @@ describe('GET /api/health', () => {
 
     const body = await res.json<HealthResponse>();
     expect(Object.keys(body).sort()).toEqual(
-      ['dbBound', 'requestId', 'service', 'status', 'timestamp', 'version'].sort(),
+      [
+        'dbBound',
+        'dbConnected',
+        'requestId',
+        'schemaReady',
+        'service',
+        'status',
+        'timestamp',
+        'version',
+      ].sort(),
     );
     expect(body).toMatchObject({
       status: 'ok',
       service: SERVICE_NAME,
       version: APP_VERSION,
       dbBound: false,
+      dbConnected: false,
+      schemaReady: false,
       timestamp: new Date(FIXED_NOW).toISOString(),
     });
     expect(body.version).toBe('2.0.0-alpha');
@@ -56,11 +68,36 @@ describe('GET /api/health', () => {
     expect(unsafe.headers.get('x-request-id')).toMatch(UUID_PATTERN);
   });
 
-  it('reports dbBound=true when a D1 binding is present', async () => {
-    const { app } = createTestApp();
-    const res = await app.request('/api/health', {}, testEnv({ DB: fakeD1() }));
-    const body = await res.json<HealthResponse>();
-    expect(body.dbBound).toBe(true);
+  it('reports dbConnected=true and schemaReady=false when D1 is connected but not yet migrated', async () => {
+    const db = createTestSqliteDb({ migrate: false });
+    try {
+      const { app } = createTestApp();
+      const res = await app.request('/api/health', {}, testEnv({ DB: db.d1 }));
+      const body = await res.json<HealthResponse>();
+
+      expect(res.status).toBe(200);
+      expect(body.dbBound).toBe(true);
+      expect(body.dbConnected).toBe(true);
+      expect(body.schemaReady).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('reports dbConnected=true and schemaReady=true when D1 is migrated', async () => {
+    const db = createTestSqliteDb({ migrate: true });
+    try {
+      const { app } = createTestApp();
+      const res = await app.request('/api/health', {}, testEnv({ DB: db.d1 }));
+      const body = await res.json<HealthResponse>();
+
+      expect(res.status).toBe(200);
+      expect(body.dbBound).toBe(true);
+      expect(body.dbConnected).toBe(true);
+      expect(body.schemaReady).toBe(true);
+    } finally {
+      db.close();
+    }
   });
 
   it('sets the mandatory security headers', async () => {
