@@ -10,6 +10,7 @@ export interface Bindings {
   DB?: D1Database;
   APP_ENV?: string;
   LOG_LEVEL?: string;
+  DEMO_MODE?: string;
 }
 
 export const APP_ENVIRONMENTS = ['development', 'test', 'preview', 'production'] as const;
@@ -28,6 +29,8 @@ const configSchema = z.object({
   // Fail-secure default: unknown environments behave as production.
   APP_ENV: z.enum(APP_ENVIRONMENTS).default('production'),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  // Fail-secure default: demo endpoints are disabled unless explicitly set to 'true'.
+  DEMO_MODE: z.enum(['true', 'false']).default('false'),
   DB: d1BindingSchema.optional(),
 });
 
@@ -36,6 +39,7 @@ export type AppEnvironment = (typeof APP_ENVIRONMENTS)[number];
 export interface AppConfig {
   readonly appEnv: AppEnvironment;
   readonly logLevel: (typeof LOG_LEVELS)[number];
+  readonly demoMode: boolean;
   readonly db: D1Database | undefined;
   readonly dbBound: boolean;
 }
@@ -66,6 +70,7 @@ export function loadConfig(env: Bindings | undefined): AppConfig {
   const parsed = configSchema.safeParse({
     APP_ENV: source.APP_ENV,
     LOG_LEVEL: source.LOG_LEVEL,
+    DEMO_MODE: source.DEMO_MODE,
     DB: source.DB,
   });
 
@@ -78,6 +83,7 @@ export function loadConfig(env: Bindings | undefined): AppConfig {
   const config: AppConfig = Object.freeze({
     appEnv: parsed.data.APP_ENV,
     logLevel: parsed.data.LOG_LEVEL,
+    demoMode: parsed.data.DEMO_MODE === 'true',
     db: parsed.data.DB,
     dbBound: parsed.data.DB !== undefined,
   });
