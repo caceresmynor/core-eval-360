@@ -21,6 +21,13 @@
     "LOG_LEVEL": "info",
   },
 
+  "previews": {
+    "vars": {
+      "APP_ENV": "preview",
+      "LOG_LEVEL": "info",
+    },
+  },
+
   // DB-01: create the database and uncomment this block.
   //   pnpm wrangler d1 create core-eval-360
   // "d1_databases": [
