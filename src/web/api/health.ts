@@ -12,6 +12,8 @@ export function isHealthResponse(value: unknown): value is HealthResponse {
     v['service'] === SERVICE_NAME &&
     typeof v['version'] === 'string' &&
     typeof v['dbBound'] === 'boolean' &&
+    typeof v['dbConnected'] === 'boolean' &&
+    typeof v['schemaReady'] === 'boolean' &&
     typeof v['requestId'] === 'string' &&
     typeof v['timestamp'] === 'string'
   );
