@@ -29,8 +29,8 @@
 
 ## 🚀 Doing
 
-- [ ] **INF-01:** Bootstrap Enterprise: documentos rectores (`AGENTS.md`, `docs/CONTEXT.md`, `docs/SECURITY.md`, `backlog.md`), Vite + `@cloudflare/vite-plugin` + Hono + React 19 + Tailwind v4, estructura hexagonal, `GET /api/health`, tests (health, errores, Architecture Fitness) y CI DevSecOps (Trivy). → `feature/INF-01-enterprise-bootstrap`
+_(Sin tareas en progreso.)_
 
 ## ✅ Done
 
-_(Vacío — el Supervisor moverá aquí las tareas aprobadas.)_
+- [x] **INF-01:** Bootstrap Enterprise: documentos rectores (`AGENTS.md`, `docs/CONTEXT.md`, `docs/SECURITY.md`, `backlog.md`), Vite + `@cloudflare/vite-plugin` + Hono + React 19 + Tailwind v4, estructura hexagonal, `GET /api/health`, tests (health, errores, Architecture Fitness) y CI DevSecOps (Trivy). → [`feature/INF-01-enterprise-bootstrap`](https://github.com/caceresmynor/core-eval-360/pull/1) (PR #1)
