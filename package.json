@@ -5,6 +5,7 @@
   "description": "Multi-tenant, white-label 360-degree performance evaluation SaaS.",
   "license": "UNLICENSED",
   "type": "module",
+  "packageManager": "pnpm@12.21.0",
   "engines": {
     "node": ">=22"
   },
