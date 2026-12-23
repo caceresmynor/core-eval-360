@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "core-eval-360",
+  "main": "src/api/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": true,
+
+  // SPA served by Workers Static Assets; only /api/* invokes the Worker first.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+
+  "observability": {
+    "enabled": true,
+  },
+
+  "vars": {
+    "APP_ENV": "production",
+    "LOG_LEVEL": "info",
+  },
+
+  // DB-01: create the database and uncomment this block.
+  //   pnpm wrangler d1 create core-eval-360
+  // "d1_databases": [
+  //   {
+  //     "binding": "DB",
+  //     "database_name": "core-eval-360",
+  //     "database_id": "<paste-database-id>",
+  //     "migrations_dir": "migrations",
+  //   },
+  // ],
+}
