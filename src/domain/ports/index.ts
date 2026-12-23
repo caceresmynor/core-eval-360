@@ -15,3 +15,27 @@
 export type { IClock } from './clock';
 export type { IIdGenerator } from './id-generator';
 export type { ILogger, LogContext, LogLevel } from './logger';
+export type {
+  CreateAssignmentRecord,
+  CreateAuditLogRecord,
+  CreateCompetencyRecord,
+  CreateMagicLinkRecord,
+  CreateProjectRecord,
+  CreateQuestionRecord,
+  CreateSessionRecord,
+  CreateTenantRecord,
+  CreateUserRecord,
+  DbHealthStatus,
+  IAnswerRepository,
+  IAssignmentRepository,
+  IAuditLogRepository,
+  ICompetencyRepository,
+  IHealthProbe,
+  IMagicLinkRepository,
+  IProjectRepository,
+  IQuestionRepository,
+  ISessionRepository,
+  ITenantRepository,
+  IUserRepository,
+  UpsertAnswerRecord,
+} from './repositories';

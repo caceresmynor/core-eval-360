@@ -1,0 +1,95 @@
+import { z } from 'zod';
+
+import {
+  ASSIGNMENT_RELATIONSHIPS,
+  ASSIGNMENT_STATUSES,
+  PROJECT_STATUSES,
+  QUESTION_TYPES,
+  RATING_SCALE,
+  USER_ROLES,
+} from './constants';
+
+/**
+ * Shared Zod validation schemas for API boundaries and infrastructure adapters.
+ * NOTE: `src/domain/` must never import this file (domain stays framework-free).
+ */
+
+export const uuidSchema = z.uuid();
+export const unixMsSchema = z.number().int().nonnegative();
+export const emailSchema = z
+  .email()
+  .trim()
+  .transform((value) => value.toLowerCase());
+export const slugSchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(64)
+  .regex(/^[a-z0-9-]+$/)
+  .refine((value) => !value.startsWith('-') && !value.endsWith('-') && !value.includes('--'), {
+    error: 'Slug must not start/end with hyphen or contain consecutive hyphens.',
+  });
+
+export const userRoleSchema = z.enum(USER_ROLES);
+export const questionTypeSchema = z.enum(QUESTION_TYPES);
+export const projectStatusSchema = z.enum(PROJECT_STATUSES);
+export const assignmentRelationshipSchema = z.enum(ASSIGNMENT_RELATIONSHIPS);
+export const assignmentStatusSchema = z.enum(ASSIGNMENT_STATUSES);
+
+export const createTenantInputSchema = z.strictObject({
+  name: z.string().trim().min(2).max(120),
+  slug: slugSchema,
+  brandingJson: z.string().max(16_384).nullable().optional(),
+});
+
+export const createUserInputSchema = z.strictObject({
+  email: emailSchema,
+  name: z.string().trim().min(1).max(120),
+  role: userRoleSchema,
+  passwordHash: z.string().max(255).nullable().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const createCompetencyInputSchema = z.strictObject({
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(500).nullable().optional(),
+  displayOrder: z.number().int().nonnegative().optional(),
+});
+
+export const createQuestionInputSchema = z.strictObject({
+  competencyId: uuidSchema,
+  prompt: z.string().trim().min(5).max(500),
+  type: questionTypeSchema,
+  scaleMin: z.number().int().min(RATING_SCALE.min).max(RATING_SCALE.max).optional(),
+  scaleMax: z.number().int().min(RATING_SCALE.min).max(RATING_SCALE.max).optional(),
+  isRequired: z.boolean().optional(),
+  displayOrder: z.number().int().nonnegative().optional(),
+});
+
+export const createProjectInputSchema = z.strictObject({
+  name: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(1_000).nullable().optional(),
+  status: projectStatusSchema.optional(),
+  startsAt: unixMsSchema.nullable().optional(),
+  endsAt: unixMsSchema.nullable().optional(),
+});
+
+export const createAssignmentInputSchema = z
+  .strictObject({
+    projectId: uuidSchema,
+    evaluatorId: uuidSchema,
+    evaluateeId: uuidSchema,
+    relationship: assignmentRelationshipSchema.optional(),
+    status: assignmentStatusSchema.optional(),
+  })
+  .refine((data) => data.evaluatorId !== data.evaluateeId, {
+    error: 'Self-assignment is not allowed (evaluatorId must differ from evaluateeId).',
+    path: ['evaluateeId'],
+  });
+
+export const upsertAnswerInputSchema = z.strictObject({
+  assignmentId: uuidSchema,
+  questionId: uuidSchema,
+  ratingValue: z.number().int().min(RATING_SCALE.min).max(RATING_SCALE.max).nullable().optional(),
+  textValue: z.string().trim().max(2_000).nullable().optional(),
+});
