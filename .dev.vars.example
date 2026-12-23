@@ -1,0 +1,3 @@
+# Local development variables for `pnpm dev` (copy to .dev.vars — never commit .dev.vars).
+APP_ENV=development
+LOG_LEVEL=debug

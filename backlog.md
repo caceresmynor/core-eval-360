@@ -1,31 +1,36 @@
-# Backlog del Proyecto: Core Eval 360 (SaaS Base)
+# Backlog — core-eval-360 (v2 Enterprise)
 
-## 📋 Tareas Pendientes (To-Do)
+> Flujo: el agente mueve su tarea `To-Do` → `Doing` (indicando la rama). Solo el **Supervisor** mueve tareas a `Done` tras aprobar el PR.
 
-### 🏗️ INFRAESTRUCTURA & DEVOPS
-*(INF-01 e INF-02 movidas a 🚀 En Progreso)*
+## 📋 To-Do
 
-### 🗄️ BASES DE DATOS & BACKEND (KeystoneJS)
-*(BACK-01, BACK-02 y BACK-03 movidas a 🚀 En Progreso)*
+### Fase 1 — Fundación, BD y Seguridad
 
-### 🎨 FRONTEND (Next.js)
-- [ ] **FRONT-01:** Inicializar Next.js (App Router). Configurar Tailwind y Tremor. Conectar Apollo Client al backend.
-- [ ] **FRONT-02:** Crear sistema de autenticación básico (Login/Magic Links).
-- [ ] **FRONT-03:** Desarrollar Vista de Evaluación Dual (Toggle: Vista Matriz vs. Vista Individual).
+- [ ] **DB-01:** Esquema Drizzle portable (SQLite/D1 ↔ PostgreSQL) con las 7 entidades (`tenants`, `users`, `competencies`, `questions`, `projects`, `assignments`, `answers`) + `magic_link_tokens`, `sessions`, `audit_logs`; restricciones `CHECK`, claves únicas y migraciones D1. Habilitar binding `DB` en `wrangler.jsonc`.
+- [ ] **DB-02:** Seed demo idempotente: 1 Tenant, 5 Users, 2 Competencies, 4 Questions, 1 Project y 10 Assignments cruzados (sin auto-asignación).
+- [ ] **SEC-01:** Auth con Magic Links + sesiones seguras + RBAC _default-deny_ + aislamiento Multi-Tenant + `audit_logs` + rate limiting.
 
-### 🛡️ QA & SEGURIDAD
-- [ ] **SEC-01:** Configurar roles y control de acceso (RBAC) en Keystone (Nadie puede ver datos de otro `Tenant`).
+### Fase 2 — Motor de Datos y APIs Core
 
-## 🚀 En Progreso (Doing)
----
-*(El agente debe colocar aquí la tarea actual y la rama en la que está trabajando)*
+- [ ] **BACK-01:** Ingesta masiva Excel `POST /api/import` (`read-excel-file`) con caché `Map`, idempotencia, respuestas HTTP 207/400 y procesamiento por chunks.
+- [ ] **BACK-02:** Plantilla `.xlsx` estática descargable + exportación de data cruda (`write-excel-file`) con protección contra _Formula Injection_.
+- [ ] **BACK-03:** API del Portal Evaluador (Vista Dual: asignaciones, preguntas, guardado incremental de respuestas) y API del Panel Admin (proyectos, progreso).
 
+### Fase 3 — UI/UX Mobile-First White-Label
 
-## ✅ Completadas (Done)
-*(El Supervisor moverá las tareas aquí tras aprobar el código)*
+- [ ] **FRONT-01:** Shell White-Label con tokens de tema `--brand-*` por Tenant + flujo de Auth/Magic Links.
+- [ ] **FRONT-02:** Portal Evaluador con Vista Dual Matriz ↔ Individual, Mobile-First y sin pérdida de progreso.
+- [ ] **FRONT-03:** Panel Admin: ingesta con tabla de errores 207, progreso por proyecto, exportación y preview de Magic Links en modo demo.
 
-- [ ] **INF-01:** Inicializar monorepo, crear `docker-compose.yml` base para PostgreSQL, red interna y volúmenes persistentes. → `feature/INF-01-02-setup`
-- [ ] **INF-02:** Crear `Dockerfile` optimizados para Backend (Node.js) y Frontend (Next.js). → `feature/INF-01-02-setup`
-- [ ] **BACK-01:** Inicializar proyecto KeystoneJS. Definir esquemas SaaS Multi-Tenant (`Tenant`, `User`, `Competency`, `Question`, `Project`, `Assignment`, `Answer`). → `feature/BACK-01-02-keystone-setup`
-- [ ] **BACK-02:** Crear script de `seed-data.ts` con datos ficticios genéricos para pruebas. → `feature/BACK-01-02-keystone-setup`
-- [ ] **BACK-03:** Crear endpoint custom `POST /api/import` para ingesta de Excel usando la librería `xlsx`. → `feature/BACK-03-excel-import`
+### Fase 4 — Calidad, Hardening y Portabilidad AWS
+
+- [ ] **QA-01:** Pruebas unitarias, de integración y negativas de fuga Multi-Tenant/RBAC.
+- [ ] **INF-02:** Hardening SAST (Opengrep/SARIF), guía `docs/MIGRATION_AWS_PG.md`, `Dockerfile` multi-stage y validación de runtime Node.js 22.
+
+## 🚀 Doing
+
+_(Sin tareas en progreso.)_
+
+## ✅ Done
+
+- [x] **INF-01:** Bootstrap Enterprise: documentos rectores (`AGENTS.md`, `docs/CONTEXT.md`, `docs/SECURITY.md`, `backlog.md`), Vite + `@cloudflare/vite-plugin` + Hono + React 19 + Tailwind v4, estructura hexagonal, `GET /api/health`, tests (health, errores, Architecture Fitness) y CI DevSecOps (Trivy). → [`feature/INF-01-enterprise-bootstrap`](https://github.com/caceresmynor/core-eval-360/pull/1) (PR #1)

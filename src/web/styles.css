@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+
+/*
+ * White-Label design tokens.
+ * Every brandable value is a `--brand-*` CSS variable. FRONT-01 will override
+ * them per Tenant at runtime (see src/web/theme/brand.ts). Components must use
+ * the Tailwind utilities mapped below (e.g. `bg-brand-primary`), never raw colors.
+ */
+:root {
+  --brand-primary: #1e3a8a;
+  --brand-primary-contrast: #ffffff;
+  --brand-background: #f4f5f7;
+  --brand-surface: #ffffff;
+  --brand-text: #111827;
+  --brand-muted: #5b6472;
+  --brand-border: #e3e6eb;
+  --brand-success: #15803d;
+  --brand-warning: #b45309;
+  --brand-danger: #b91c1c;
+  --brand-radius: 0.875rem;
+  --brand-font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand-primary: #93b4ff;
+    --brand-primary-contrast: #0b1220;
+    --brand-background: #0b0f17;
+    --brand-surface: #141a24;
+    --brand-text: #e8ebf0;
+    --brand-muted: #9aa3b2;
+    --brand-border: #262f3d;
+    --brand-success: #4ade80;
+    --brand-warning: #fbbf24;
+    --brand-danger: #f87171;
+  }
+}
+
+@theme inline {
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-contrast: var(--brand-primary-contrast);
+  --color-brand-background: var(--brand-background);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-text: var(--brand-text);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-border: var(--brand-border);
+  --color-brand-success: var(--brand-success);
+  --color-brand-warning: var(--brand-warning);
+  --color-brand-danger: var(--brand-danger);
+  --radius-brand: var(--brand-radius);
+  --font-sans: var(--brand-font-sans);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-brand-background text-brand-text min-h-dvh font-sans antialiased;
+  }
+}
