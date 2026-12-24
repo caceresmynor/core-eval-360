@@ -288,14 +288,14 @@ export function AdminImportSection({ tenantName }: AdminImportSectionProps) {
           <div
             className={`flex items-start gap-3 rounded-xl border p-4 ${
               uploadResult.status === 200
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                : 'border-amber-200 bg-amber-50 text-amber-900'
+                ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
+                : 'border-brand-warning/30 bg-brand-warning-bg text-brand-warning'
             }`}
           >
             {uploadResult.status === 200 ? (
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="mt-0.5 size-5 shrink-0" />
             ) : (
-              <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
+              <AlertTriangle className="mt-0.5 size-5 shrink-0" />
             )}
             <div>
               <h3 className="text-sm font-semibold">

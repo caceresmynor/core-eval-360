@@ -200,20 +200,29 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Header & controls */}
-      <section className="border-brand-border bg-brand-surface rounded-brand border p-4 shadow-sm sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-4">
+      {/* Compact Header & Controls */}
+      <section className="border-brand-border bg-brand-surface rounded-brand border p-3.5 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight">{t.evaluations.title}</h1>
-            <p className="text-brand-muted mt-0.5 text-sm">{t.evaluations.subtitle}</p>
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <h1 className="text-lg font-semibold tracking-tight sm:text-xl">{t.evaluations.title}</h1>
+              {projects.length === 1 && (
+                <span className="text-brand-muted truncate text-xs font-medium sm:text-sm">
+                  · {activeProject.name}
+                </span>
+              )}
+            </div>
+            <p className="text-brand-muted mt-0.5 hidden text-xs sm:block sm:text-sm">
+              {t.evaluations.subtitle}
+            </p>
           </div>
 
           {/* Dual view toggle */}
           <div
             role="group"
             aria-label="Modo de visualización"
-            className="bg-brand-background rounded-brand grid grid-cols-2 gap-1 p-1 sm:inline-grid"
+            className="border-brand-border bg-brand-background rounded-brand grid grid-cols-2 gap-1 border p-1 sm:inline-grid"
           >
             <button
               type="button"
@@ -221,7 +230,7 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
               onClick={() => {
                 setViewMode('matrix');
               }}
-              className={`rounded-brand inline-flex min-h-11 items-center justify-center gap-2 px-3.5 text-sm font-medium transition-colors ${
+              className={`rounded-brand inline-flex min-h-11 items-center justify-center gap-2 px-3 text-xs font-semibold transition-colors sm:px-3.5 sm:text-sm ${
                 viewMode === 'matrix'
                   ? 'bg-brand-primary text-brand-primary-contrast shadow-xs'
                   : 'text-brand-muted hover:text-brand-text'
@@ -236,7 +245,7 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
               onClick={() => {
                 setViewMode('individual');
               }}
-              className={`rounded-brand inline-flex min-h-11 items-center justify-center gap-2 px-3.5 text-sm font-medium transition-colors ${
+              className={`rounded-brand inline-flex min-h-11 items-center justify-center gap-2 px-3 text-xs font-semibold transition-colors sm:px-3.5 sm:text-sm ${
                 viewMode === 'individual'
                   ? 'bg-brand-primary text-brand-primary-contrast shadow-xs'
                   : 'text-brand-muted hover:text-brand-text'
@@ -248,11 +257,11 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
           </div>
         </div>
 
-        {/* Project selector, progress bar and draft save status */}
-        <div className="border-brand-border mt-4 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Project selector (when multiple), compact progress bar and draft save status */}
+        <div className="border-brand-border mt-3 flex flex-col gap-2.5 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
-            {projects.length > 1 ? (
-              <label className="flex flex-wrap items-center gap-2 text-sm">
+            {projects.length > 1 && (
+              <label className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                 <span className="text-brand-muted font-medium">{t.evaluations.projectLabel}:</span>
                 <select
                   value={activeProject.id}
@@ -268,25 +277,23 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
                   ))}
                 </select>
               </label>
-            ) : (
-              <p className="text-sm font-semibold">{activeProject.name}</p>
             )}
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <progress
                 aria-label="Progreso global"
                 value={completedAssignments}
                 max={totalAssignments}
-                className="[&::-webkit-progress-bar]:bg-brand-background [&::-webkit-progress-value]:bg-brand-primary [&::-moz-progress-bar]:bg-brand-primary h-2.5 flex-1 overflow-hidden rounded-full [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-value]:rounded-full"
+                className="brand-progress h-2.5 flex-1"
               />
-              <span className="text-brand-muted shrink-0 text-xs font-medium">
+              <span className="text-brand-muted shrink-0 text-xs font-semibold">
                 {t.evaluations.globalProgress(completedAssignments, totalAssignments)} (
                 {String(globalPercent)}%)
               </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center justify-between gap-2.5 sm:justify-end">
             <span aria-live="polite" className="text-brand-muted text-xs font-medium">
               {saveStatus === 'saving'
                 ? t.evaluations.saving
@@ -304,7 +311,7 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
                 void flushDirtyAssignments();
               }}
               disabled={dirtyAssignments.size === 0 || saveStatus === 'saving'}
-              className="border-brand-border bg-brand-background text-brand-text hover:border-brand-primary/60 rounded-brand inline-flex min-h-11 items-center gap-1.5 border px-3.5 text-xs font-semibold disabled:opacity-50"
+              className="border-brand-border bg-brand-background text-brand-text hover:border-brand-primary rounded-brand inline-flex min-h-11 items-center gap-1.5 border px-3 text-xs font-semibold transition-colors disabled:opacity-50"
             >
               <Save className="size-3.5" />
               <span>{t.evaluations.saveDraft}</span>
