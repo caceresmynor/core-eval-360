@@ -18,12 +18,11 @@ _(Todas las tareas de Fase 3 están en Doing o Done.)_
 
 ### Fase 4 — Calidad, Hardening y Portabilidad AWS
 
-- [ ] **QA-01:** Pruebas unitarias, de integración y negativas de fuga Multi-Tenant/RBAC.
-- [ ] **INF-02:** Hardening SAST (Opengrep/SARIF), guía `docs/MIGRATION_AWS_PG.md`, `Dockerfile` multi-stage y validación de runtime Node.js 22.
+_(Todas las tareas de Fase 4 están en Doing o Done.)_
 
 ## 🚀 Doing
 
-- [ ] **FRONT-04:** Pulido visual y UX Enterprise Mobile-First: paleta corporativa Light-First + toggle Claro/Oscuro, escala 1–7 simétrica y Vista Matriz adaptativa móvil sin recortes. → `feature/FRONT-04-enterprise-ui-polish`
+_(Sin tareas pendientes — 100 % del backlog MVP v2 Enterprise completado en `2.0.0-rc.1`.)_
 
 ## ✅ Done
 
@@ -37,3 +36,6 @@ _(Todas las tareas de Fase 3 están en Doing o Done.)_
 - [x] **FRONT-01:** Shell White-Label con tokens de tema `--brand-*` por Tenant + flujo de Auth/Magic Links. → [`feature/FRONT-01-FRONT-02-evaluator-portal`](https://github.com/caceresmynor/core-eval-360/pull/6) (PR #6)
 - [x] **FRONT-02:** Portal Evaluador con Vista Dual Matriz ↔ Individual, Mobile-First y sin pérdida de progreso. → [`feature/FRONT-01-FRONT-02-evaluator-portal`](https://github.com/caceresmynor/core-eval-360/pull/6) (PR #6)
 - [x] **FRONT-03:** Panel Admin: ingesta con tabla de errores 207, progreso por proyecto, exportación y preview de Magic Links en modo demo. → [`feature/FRONT-03-admin-panel`](https://github.com/caceresmynor/core-eval-360/pull/7) (PR #7)
+- [x] **FRONT-04:** Pulido visual y UX Enterprise Mobile-First: paleta corporativa Light-First + toggle Claro/Oscuro, escala 1–7 simétrica y Vista Matriz adaptativa móvil sin recortes. → [`feature/FRONT-04-enterprise-ui-polish`](https://github.com/caceresmynor/core-eval-360/pull/8) (PR #8)
+- [x] **QA-01:** Pruebas unitarias, de integración E2E de ciclo completo y negativas de fuga Multi-Tenant/RBAC. → [`feature/QA-01-INF-02-hardening-portability`](https://github.com/caceresmynor/core-eval-360/pull/9) (PR #9)
+- [x] **INF-02:** Hardening SAST (Opengrep), guía `docs/MIGRATION_AWS_PG.md`, `Dockerfile` multi-stage y validación de runtime Node.js 22. → [`feature/QA-01-INF-02-hardening-portability`](https://github.com/caceresmynor/core-eval-360/pull/9) (PR #9)

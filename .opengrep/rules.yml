@@ -1,0 +1,40 @@
+rules:
+  - id: ce360-no-eval-or-function-ctor
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: 'Avoid dynamic code execution (eval / new Function); prohibited by OWASP ASVS.'
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: ce360-no-dangerously-set-inner-html
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: 'dangerouslySetInnerHTML is prohibited under strict XSS/CSP policy (docs/SECURITY.md).'
+    pattern-regex: 'dangerouslySetInnerHTML'
+
+  - id: ce360-no-inner-html-assignment
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: 'Direct innerHTML/outerHTML assignment is prohibited to prevent DOM XSS.'
+    pattern-either:
+      - pattern: $EL.innerHTML = $VAL
+      - pattern: $EL.outerHTML = $VAL
+
+  - id: ce360-no-vulnerable-xlsx-package
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: 'Importing the npm "xlsx" package is strictly forbidden due to known HIGH/CRITICAL CVEs.'
+    pattern-regex: '(?:from|require\()\s*[''"]xlsx[''"]'
+
+  - id: ce360-no-child-process-import
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: 'Importing child_process is prohibited in application code to prevent OS command injection.'
+    pattern-regex: '(?:from|require\()\s*[''"](?:node:)?child_process[''"]'
+
+  - id: ce360-no-sql-template-concat
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: 'Do not interpolate variables into raw SQL prepare statements; always use bound parameters.'
+    pattern: $DB.prepare(`...${$VAR}...`)

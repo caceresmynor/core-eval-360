@@ -37,7 +37,7 @@ describe('GET /api/health', () => {
       schemaReady: false,
       timestamp: new Date(FIXED_NOW).toISOString(),
     });
-    expect(body.version).toBe('2.0.0-alpha');
+    expect(body.version).toBe('2.0.0-rc.1');
   });
 
   it('exposes a generated X-Request-Id matching the body requestId', async () => {

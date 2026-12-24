@@ -1,0 +1,12 @@
+.git
+.github
+.wrangler
+node_modules
+dist
+coverage
+tests
+docs
+*.log
+.env
+.env.*
+!.env.example
