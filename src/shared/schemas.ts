@@ -93,3 +93,30 @@ export const upsertAnswerInputSchema = z.strictObject({
   ratingValue: z.number().int().min(RATING_SCALE.min).max(RATING_SCALE.max).nullable().optional(),
   textValue: z.string().trim().max(2_000).nullable().optional(),
 });
+
+export const requestMagicLinkBodySchema = z.strictObject({
+  email: emailSchema,
+});
+
+export const verifyMagicLinkBodySchema = z.strictObject({
+  token: z.string().trim().min(16).max(256),
+});
+
+export const loginWithPasswordBodySchema = z.strictObject({
+  email: emailSchema,
+  password: z.string().min(8).max(256),
+});
+
+export const draftAnswerItemSchema = z.strictObject({
+  questionId: z.string().trim().min(1).max(128),
+  ratingValue: z.number().int().min(RATING_SCALE.min).max(RATING_SCALE.max).nullable().optional(),
+  textValue: z.string().max(2_000).nullable().optional(),
+});
+
+export const saveDraftAnswersBodySchema = z.strictObject({
+  answers: z.array(draftAnswerItemSchema).min(1).max(200),
+});
+
+export const issueProjectMagicLinksBodySchema = z.strictObject({
+  evaluatorId: z.string().trim().min(1).max(128).optional(),
+});

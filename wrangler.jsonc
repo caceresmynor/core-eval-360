@@ -3,6 +3,7 @@
   "name": "core-eval-360",
   "main": "src/api/index.ts",
   "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": true,
 
@@ -20,6 +21,7 @@
     "APP_ENV": "production",
     "LOG_LEVEL": "info",
     "DEMO_MODE": "true",
+    "EMAIL_MODE": "preview",
   },
 
   "d1_databases": [
@@ -36,6 +38,7 @@
       "APP_ENV": "preview",
       "LOG_LEVEL": "info",
       "DEMO_MODE": "true",
+      "EMAIL_MODE": "preview",
     },
     // NOTE: In commercial/production phase, point previews to a dedicated staging D1 database.
     "d1_databases": [

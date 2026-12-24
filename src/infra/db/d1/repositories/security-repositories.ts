@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull } from 'drizzle-orm';
 
 import type {
   CreateAuditLogRecord,
@@ -123,6 +123,28 @@ export class D1MagicLinkRepository implements IMagicLinkRepository {
       .where(eq(magicLinkTokens.tokenHash, tokenHash))
       .limit(1);
     return rows[0] ? toMagicLink(rows[0]) : null;
+  }
+
+  async countRecentByUser(tenantId: string, userId: string, sinceMs: number): Promise<number> {
+    const rows = await this.db
+      .select({ id: magicLinkTokens.id })
+      .from(magicLinkTokens)
+      .where(
+        and(
+          eq(magicLinkTokens.tenantId, tenantId),
+          eq(magicLinkTokens.userId, userId),
+          gte(magicLinkTokens.createdAt, sinceMs),
+        ),
+      );
+    return rows.length;
+  }
+
+  async countRecentByIpHash(ipHash: string, sinceMs: number): Promise<number> {
+    const rows = await this.db
+      .select({ id: magicLinkTokens.id })
+      .from(magicLinkTokens)
+      .where(and(eq(magicLinkTokens.createdIpHash, ipHash), gte(magicLinkTokens.createdAt, sinceMs)));
+    return rows.length;
   }
 
   async create(input: CreateMagicLinkRecord): Promise<MagicLinkToken> {

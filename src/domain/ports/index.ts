@@ -13,8 +13,10 @@
  * - SEC-01: IMailer, IRateLimiter, ITokenHasher.
  */
 export type { IClock } from './clock';
+export type { ICryptoService } from './crypto';
 export type { IIdGenerator } from './id-generator';
 export type { ILogger, LogContext, LogLevel } from './logger';
+export type { IMailer, MagicLinkMailPayload, MailDispatchResult } from './mailer';
 export type {
   CreateAssignmentRecord,
   CreateAuditLogRecord,

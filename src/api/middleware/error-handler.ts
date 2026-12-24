@@ -15,6 +15,7 @@ export const STATUS_BY_CODE = new Map<ErrorCode, ContentfulStatusCode>([
   ['NOT_FOUND', 404],
   ['CONFLICT', 409],
   ['PAYLOAD_TOO_LARGE', 413],
+  ['TOO_MANY_REQUESTS', 429],
   ['INTERNAL_ERROR', 500],
 ]);
 
@@ -25,6 +26,7 @@ const CODE_BY_HTTP_STATUS = new Map<number, ErrorCode>([
   [404, ERROR_CODES.NOT_FOUND],
   [409, ERROR_CODES.CONFLICT],
   [413, ERROR_CODES.PAYLOAD_TOO_LARGE],
+  [429, ERROR_CODES.TOO_MANY_REQUESTS],
 ]);
 
 const PUBLIC_MESSAGES = new Map<ErrorCode, string>([
@@ -34,6 +36,7 @@ const PUBLIC_MESSAGES = new Map<ErrorCode, string>([
   ['NOT_FOUND', 'El recurso solicitado no existe.'],
   ['CONFLICT', 'El recurso entra en conflicto con el estado actual.'],
   ['PAYLOAD_TOO_LARGE', 'El contenido enviado excede el tamaño permitido.'],
+  ['TOO_MANY_REQUESTS', 'Demasiadas solicitudes. Intenta nuevamente en unos minutos.'],
   ['INTERNAL_ERROR', 'Ocurrió un error interno. Intenta nuevamente más tarde.'],
 ]);
 

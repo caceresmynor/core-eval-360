@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import type { CreateUserRecord, IUserRepository } from '../../../../domain/ports/repositories';
 import type { User } from '../../../../shared/entities';
@@ -44,6 +44,22 @@ export class D1UserRepository implements IUserRepository {
       .where(and(eq(users.tenantId, tenantId), eq(users.email, normalized)))
       .limit(1);
     return rows[0] ? toUser(rows[0]) : null;
+  }
+
+  async findByEmailForAuth(email: string): Promise<User | null> {
+    const normalized = email.trim().toLowerCase();
+    const rows = await this.db.select().from(users).where(eq(users.email, normalized)).limit(1);
+    return rows[0] ? toUser(rows[0]) : null;
+  }
+
+  async findByIds(tenantId: string, ids: readonly string[]): Promise<readonly User[]> {
+    if (ids.length === 0) return [];
+    const uniqueIds = [...new Set(ids)];
+    const rows = await this.db
+      .select()
+      .from(users)
+      .where(and(eq(users.tenantId, tenantId), inArray(users.id, uniqueIds)));
+    return rows.map(toUser);
   }
 
   async listByTenant(tenantId: string): Promise<readonly User[]> {
