@@ -106,6 +106,13 @@ export const es = {
     loading: 'Cargando tus evaluaciones…',
     loadError: 'No fue posible cargar tus evaluaciones.',
     retry: 'Reintentar',
+    scaleLowLabel: (min: number) => `${String(min)} · Muy bajo`,
+    scaleHighLabel: (max: number) => `${String(max)} · Sobresaliente`,
+    matrixEvaluateesStrip: 'Evaluados y envío',
+  },
+  theme: {
+    switchToDark: 'Cambiar a modo oscuro',
+    switchToLight: 'Cambiar a modo claro',
   },
   admin: {
     title: 'Panel de Administración',

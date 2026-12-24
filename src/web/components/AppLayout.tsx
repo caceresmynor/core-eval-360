@@ -6,6 +6,7 @@ import { es } from '../i18n/es';
 import type { AuthMeResponse } from '../lib/api-client';
 import { useRouter } from '../lib/router-context';
 import { applyBrandTheme, type BrandTheme } from '../theme/brand';
+import { ThemeToggle } from './ThemeToggle';
 
 const t = es;
 
@@ -123,6 +124,7 @@ export function AppLayout({ auth, onLogout, loggingOut, children }: AppLayoutPro
               <p className="max-w-44 truncate text-sm leading-tight font-medium">{auth.user.name}</p>
               <p className="text-brand-muted text-xs">{roleLabel(auth.user.role)}</p>
             </div>
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => {

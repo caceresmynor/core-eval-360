@@ -3,6 +3,7 @@ import { Check, Copy, Database, KeyRound, Mail, Sparkles } from 'lucide-react';
 import { useState, type SyntheticEvent } from 'react';
 
 import type { UserRole } from '../../shared/types';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { es } from '../i18n/es';
 import { ApiClientError, apiClient, type AuthMeResponse } from '../lib/api-client';
 import { useRouter } from '../lib/router-context';
@@ -158,15 +159,18 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
             <p className="text-brand-muted text-xs">{t.app.tagline}</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            navigate('/status');
-          }}
-          className="text-brand-muted hover:text-brand-text min-h-11 px-2 text-xs font-medium underline-offset-4 hover:underline"
-        >
-          {t.auth.statusLink}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              navigate('/status');
+            }}
+            className="text-brand-muted hover:text-brand-text min-h-11 px-2 text-xs font-medium underline-offset-4 hover:underline"
+          >
+            {t.auth.statusLink}
+          </button>
+          <ThemeToggle />
+        </div>
       </header>
 
       <section className="border-brand-border bg-brand-surface rounded-brand border p-5 shadow-sm sm:p-6">

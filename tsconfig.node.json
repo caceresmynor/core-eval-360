@@ -16,6 +16,7 @@
     "src/web/stores",
     "src/web/lib/api-types.ts",
     "src/web/lib/admin-helpers.ts",
+    "src/web/theme/color-mode.ts",
     "vite.config.ts",
     "vitest.config.ts",
     "drizzle.config.ts",
