@@ -120,3 +120,18 @@ export const saveDraftAnswersBodySchema = z.strictObject({
 export const issueProjectMagicLinksBodySchema = z.strictObject({
   evaluatorId: z.string().trim().min(1).max(128).optional(),
 });
+
+export const importRowInputSchema = z.strictObject({
+  row: z.number().int().positive().optional(),
+  EvaluatorEmail: z.string().max(320).optional(),
+  EvaluatorName: z.string().max(160).optional(),
+  EvaluateeEmail: z.string().max(320).optional(),
+  EvaluateeName: z.string().max(160).optional(),
+  ProjectName: z.string().max(200).optional(),
+  TenantName: z.string().max(200).optional(),
+  Role: z.string().max(64).optional(),
+});
+
+export const importRowsBodySchema = z.strictObject({
+  rows: z.array(importRowInputSchema).min(1).max(1_000),
+});
