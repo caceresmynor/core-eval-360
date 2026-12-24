@@ -23,7 +23,7 @@ _(Todas las tareas de Fase 3 están en Doing o Done.)_
 
 ## 🚀 Doing
 
-- [ ] **FRONT-03:** Panel Admin: ingesta con tabla de errores 207, progreso por proyecto, exportación y preview de Magic Links en modo demo. → `feature/FRONT-03-admin-panel`
+- [ ] **FRONT-04:** Pulido visual y UX Enterprise Mobile-First: paleta corporativa Light-First + toggle Claro/Oscuro, escala 1–7 simétrica y Vista Matriz adaptativa móvil sin recortes. → `feature/FRONT-04-enterprise-ui-polish`
 
 ## ✅ Done
 
@@ -36,3 +36,4 @@ _(Todas las tareas de Fase 3 están en Doing o Done.)_
 - [x] **BACK-02:** Plantilla `.xlsx` estática descargable + exportación de data cruda (`write-excel-file`) con protección contra _Formula Injection_. → [`feature/BACK-01-BACK-02-excel-import-export`](https://github.com/caceresmynor/core-eval-360/pull/5) (PR #5)
 - [x] **FRONT-01:** Shell White-Label con tokens de tema `--brand-*` por Tenant + flujo de Auth/Magic Links. → [`feature/FRONT-01-FRONT-02-evaluator-portal`](https://github.com/caceresmynor/core-eval-360/pull/6) (PR #6)
 - [x] **FRONT-02:** Portal Evaluador con Vista Dual Matriz ↔ Individual, Mobile-First y sin pérdida de progreso. → [`feature/FRONT-01-FRONT-02-evaluator-portal`](https://github.com/caceresmynor/core-eval-360/pull/6) (PR #6)
+- [x] **FRONT-03:** Panel Admin: ingesta con tabla de errores 207, progreso por proyecto, exportación y preview de Magic Links en modo demo. → [`feature/FRONT-03-admin-panel`](https://github.com/caceresmynor/core-eval-360/pull/7) (PR #7)
