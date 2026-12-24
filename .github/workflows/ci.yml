@@ -34,6 +34,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Dependency audit (HIGH/CRITICAL)
+        run: pnpm audit --audit-level high
+
       - name: Typecheck
         run: pnpm typecheck
 
@@ -43,8 +49,11 @@ jobs:
       - name: Test
         run: pnpm test
 
-      - name: Build
+      - name: Build (Cloudflare Workers & SPA)
         run: pnpm build
+
+      - name: Build (Portable Node.js 22 runtime)
+        run: pnpm build:node
 
   security:
     name: Security Scan (Trivy)
@@ -64,3 +73,20 @@ jobs:
           exit-code: '1'
           ignore-unfixed: false
           format: table
+
+  sast:
+    name: SAST (Opengrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Opengrep v2.2.0
+        run: |
+          curl -fsSL https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_x86 -o /tmp/opengrep
+          chmod +x /tmp/opengrep
+          /tmp/opengrep --version
+
+      - name: Run Opengrep SAST scan
+        run: /tmp/opengrep scan --config .opengrep/rules.yml --error --severity ERROR src/
