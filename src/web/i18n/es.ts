@@ -131,6 +131,14 @@ export const es = {
           ? 'Datos demo verificados: todos los registros ya existían (idempotente).'
           : `Datos demo cargados: +${String(createdUsers)} usuarios, +${String(createdProjects)} proyectos y +${String(createdAssignments)} asignaciones.`,
       seedError: 'No fue posible ejecutar la carga de datos demo.',
+      resetButton: 'Reiniciar datos demo',
+      resetting: 'Reiniciando datos…',
+      resetError: 'No fue posible reiniciar los datos demo.',
+      resetModalTitle: '¿Reiniciar datos de demostración?',
+      resetModalBody:
+        'Esta acción eliminará todos los usuarios, proyectos, asignaciones, respuestas y registros de auditoría de la organización demo (demo-org), y cerrará tu sesión actual para volver a la pantalla inicial de carga de datos en /login.',
+      resetCancel: 'Cancelar',
+      resetConfirm: 'Sí, reiniciar y salir',
     },
     kpis: {
       projects: 'Proyectos',
