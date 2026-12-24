@@ -6,5 +6,6 @@
     "lib": ["ES2023"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["src/shared", "src/domain", "src/infra", "src/api"]
+  "include": ["src/shared", "src/domain", "src/infra", "src/api"],
+  "exclude": ["src/infra/runtime"]
 }
