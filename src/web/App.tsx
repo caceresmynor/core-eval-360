@@ -7,7 +7,7 @@ import { es } from './i18n/es';
 import { apiClient, type AuthMeResponse } from './lib/api-client';
 import { RouterProvider } from './lib/router';
 import { useRouter } from './lib/router-context';
-import { AdminBridgePage } from './pages/AdminBridgePage';
+import { AdminPage } from './pages/AdminPage';
 import { EvaluationsPage } from './pages/EvaluationsPage';
 import { LoginPage } from './pages/LoginPage';
 import { StatusPage } from './pages/StatusPage';
@@ -55,6 +55,8 @@ function AppShell() {
       resetEvaluations();
       qc.setQueryData(['auth-me'], null);
       qc.removeQueries({ queryKey: ['my-evaluations'] });
+      qc.removeQueries({ queryKey: ['admin-projects'] });
+      qc.removeQueries({ queryKey: ['admin-project-detail'] });
       setLoggingOut(false);
       navigate('/login', { replace: true });
     }
@@ -110,7 +112,7 @@ function AppShell() {
       {pathname === '/status' ? (
         <StatusPage />
       ) : pathname === '/admin' && canAccessAdmin ? (
-        <AdminBridgePage />
+        <AdminPage userRole={auth.user.role} tenantName={auth.tenant.name} />
       ) : (
         <EvaluationsPage userId={auth.user.id} />
       )}
