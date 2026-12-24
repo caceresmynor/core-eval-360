@@ -1,28 +1,47 @@
 import type { ErrorCode } from '../../shared/envelope';
+import { extractFilenameFromContentDisposition, interpretImportResponse } from './admin-helpers';
 import type {
+  AdminProjectDetailDto,
+  AdminProjectsResponse,
   AuthMeResponse,
   DemoUsersResponse,
   DraftAnswerPayload,
   EvaluatorPortalDto,
+  ImportUploadResult,
+  IssueProjectMagicLinksResponse,
   MagicLinkResponse,
   SaveDraftResponse,
+  SeedSummaryDto,
   SubmitAssignmentResponse,
 } from './api-types';
 
 export type {
+  AdminAssignmentItemDto,
+  AdminProjectDetailDto,
+  AdminProjectsResponse,
+  AdminProjectSummaryDto,
   AuthMeResponse,
   AuthTenantDto,
   AuthUserDto,
   DemoUsersResponse,
   DraftAnswerPayload,
+  EntitySeedCountDto,
   EvaluationAnswerDto,
   EvaluationCompetencyDto,
   EvaluationQuestionDto,
   EvaluatorAssignmentDto,
   EvaluatorPortalDto,
   EvaluatorProjectDto,
+  ImportRowErrorCode,
+  ImportRowErrorDto,
+  ImportSummaryDto,
+  ImportUploadResult,
+  IssuedMagicLinkItemDto,
+  IssueProjectMagicLinksResponse,
   MagicLinkResponse,
+  ProjectMetricsDto,
   SaveDraftResponse,
+  SeedSummaryDto,
   SubmitAssignmentResponse,
 } from './api-types';
 
@@ -85,6 +104,55 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
   return body.data;
 }
 
+async function requestBinary(
+  path: string,
+  fallbackFilename: string,
+): Promise<{ readonly blob: Blob; readonly filename: string }> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+  } catch {
+    throw new ApiClientError(0, 'NETWORK_ERROR', 'No fue posible conectar con el servidor.');
+  }
+
+  if (!response.ok) {
+    let body: EnvelopeShape<unknown> | null;
+    try {
+      body = (await response.json()) as EnvelopeShape<unknown>;
+    } catch {
+      body = null;
+    }
+    const code = body?.error?.code ?? 'INTERNAL_ERROR';
+    const message = body?.error?.message ?? 'No fue posible descargar el archivo solicitado.';
+    throw new ApiClientError(response.status, code, message, body?.error?.details);
+  }
+
+  const blob = await response.blob();
+  const filename = extractFilenameFromContentDisposition(
+    response.headers.get('Content-Disposition'),
+    fallbackFilename,
+  );
+  return { blob, filename };
+}
+
+export function triggerBrowserDownload(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  link.rel = 'noopener';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => {
+    URL.revokeObjectURL(objectUrl);
+  }, 1_000);
+}
+
 export const apiClient = {
   fetchMe: () => requestJson<AuthMeResponse>('/api/auth/me'),
 
@@ -114,7 +182,7 @@ export const apiClient = {
   fetchDemoUsers: () => requestJson<DemoUsersResponse>('/api/auth/demo-users'),
 
   runDemoSeed: () =>
-    requestJson<{ tenantSlug: string }>('/api/dev/seed', {
+    requestJson<SeedSummaryDto>('/api/dev/seed', {
       method: 'POST',
     }),
 
@@ -130,4 +198,63 @@ export const apiClient = {
     requestJson<SubmitAssignmentResponse>(`/api/assignments/${encodeURIComponent(assignmentId)}/submit`, {
       method: 'POST',
     }),
+
+  fetchAdminProjects: () => requestJson<AdminProjectsResponse>('/api/admin/projects'),
+
+  fetchAdminProjectDetail: (projectId: string) =>
+    requestJson<AdminProjectDetailDto>(`/api/admin/projects/${encodeURIComponent(projectId)}`),
+
+  issueProjectMagicLinks: (projectId: string, evaluatorId?: string) =>
+    requestJson<IssueProjectMagicLinksResponse>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/magic-links`,
+      {
+        method: 'POST',
+        ...(evaluatorId ? { body: JSON.stringify({ evaluatorId }) } : {}),
+      },
+    ),
+
+  downloadProjectExportXlsx: (projectId: string, fallbackFilename = 'evaluacion-360-export.xlsx') =>
+    requestBinary(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/export?format=xlsx`,
+      fallbackFilename,
+    ),
+
+  downloadImportTemplate: () => requestBinary('/api/import/template', 'core-eval-360-template.xlsx'),
+
+  uploadImportExcel: async (file: File): Promise<ImportUploadResult> => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    let response: Response;
+    try {
+      response = await fetch('/api/import', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/json',
+        },
+      });
+    } catch {
+      throw new ApiClientError(0, 'NETWORK_ERROR', 'No fue posible conectar con el servidor.');
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await response.json();
+    } catch {
+      rawBody = null;
+    }
+
+    const interpreted = interpretImportResponse(response.status, rawBody);
+    if (interpreted.kind === 'error') {
+      throw new ApiClientError(interpreted.status, interpreted.code as ErrorCode, interpreted.message);
+    }
+
+    return {
+      status: interpreted.status,
+      summary: interpreted.summary,
+    };
+  },
 };

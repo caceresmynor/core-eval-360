@@ -107,12 +107,127 @@ export const es = {
     loadError: 'No fue posible cargar tus evaluaciones.',
     retry: 'Reintentar',
   },
-  adminBridge: {
+  admin: {
     title: 'Panel de Administración',
-    badge: 'Próximamente en FRONT-03',
-    description:
-      'Las APIs de administración, ingesta masiva Excel (HTTP 207), exportación segura y emisión de Magic Links ya están activas en el backend. La interfaz administrativa completa se habilitará en el siguiente PR (FRONT-03).',
-    backToEvaluations: 'Ir a Mis Evaluaciones',
+    subtitle: 'Gestiona proyectos de evaluación 360°, avance del equipo, ingesta Excel y enlaces de acceso.',
+    managerNotice:
+      'Tu rol de Líder permite consultar proyectos, métricas de avance y exportar resultados en Excel. La ingesta masiva y la emisión de Magic Links son exclusivas de Administradores.',
+    tabs: {
+      projects: 'Proyectos y Avance',
+      import: 'Ingesta Masiva (.xlsx)',
+    },
+    demo: {
+      seedButton: 'Cargar / verificar datos demo',
+      seeding: 'Verificando datos demo…',
+      seedSuccess: (createdUsers: number, createdProjects: number, createdAssignments: number) =>
+        createdUsers === 0 && createdProjects === 0 && createdAssignments === 0
+          ? 'Datos demo verificados: todos los registros ya existían (idempotente).'
+          : `Datos demo cargados: +${String(createdUsers)} usuarios, +${String(createdProjects)} proyectos y +${String(createdAssignments)} asignaciones.`,
+      seedError: 'No fue posible ejecutar la carga de datos demo.',
+    },
+    kpis: {
+      projects: 'Proyectos',
+      activeProjects: (count: number) => `${String(count)} activos`,
+      totalAssignments: 'Asignaciones totales',
+      completed: 'Completadas',
+      pending: 'Pendientes',
+      completionRate: 'Avance global',
+    },
+    projects: {
+      listTitle: 'Proyectos de tu organización',
+      loading: 'Cargando proyectos…',
+      loadError: 'No fue posible cargar los proyectos.',
+      retry: 'Reintentar',
+      emptyTitle: 'Aún no hay proyectos registrados',
+      emptyDescription:
+        'Importa un archivo Excel desde la pestaña de Ingesta Masiva o carga los datos de demostración para comenzar.',
+      statusLabels: {
+        DRAFT: 'Borrador',
+        ACTIVE: 'Activo',
+        CLOSED: 'Cerrado',
+      },
+      assignmentsRatio: (completed: number, total: number) =>
+        `${String(completed)} / ${String(total)} completadas`,
+      selectHint: 'Selecciona un proyecto para ver el detalle de asignaciones y acciones.',
+      detailTitle: 'Detalle del proyecto',
+      detailLoading: 'Cargando asignaciones…',
+      detailError: 'No fue posible cargar el detalle del proyecto.',
+      exportButton: 'Exportar Excel (.xlsx)',
+      exporting: 'Exportando…',
+      exportSuccess: (filename: string) => `Archivo descargado: ${filename}`,
+      exportError: 'No fue posible exportar el archivo Excel.',
+      filterAll: 'Todas',
+      filterPending: 'Pendientes',
+      filterCompleted: 'Completadas',
+      tableEvaluator: 'Evaluador',
+      tableEvaluatee: 'Evaluado',
+      tableRelationship: 'Relación',
+      tableStatus: 'Estado',
+      tableCompletedAt: 'Fecha de cierre',
+      noAssignmentsMatch: 'No hay asignaciones que coincidan con este filtro.',
+      notCompletedYet: '—',
+    },
+    magicLinks: {
+      title: 'Centro de Magic Links',
+      subtitle:
+        'Emite enlaces seguros de un solo uso para los evaluadores con asignaciones pendientes en este proyecto.',
+      issueAllButton: (count: number) =>
+        count === 1
+          ? 'Emitir Magic Link (1 evaluador pendiente)'
+          : `Emitir Magic Links (${String(count)} evaluadores pendientes)`,
+      issuing: 'Generando enlaces…',
+      issueSingleButton: 'Emitir enlace',
+      noPendingEvaluators: 'Todos los evaluadores ya completaron sus asignaciones en este proyecto.',
+      pendingCount: (count: number) => (count === 1 ? '1 pendiente' : `${String(count)} pendientes`),
+      issuedSuccessResend: (count: number) =>
+        count === 1
+          ? 'Se envió 1 enlace de acceso por correo.'
+          : `Se enviaron ${String(count)} enlaces de acceso por correo.`,
+      issuedSuccessPreview: (count: number) =>
+        count === 1
+          ? 'Se generó 1 enlace de vista previa (Modo Demo).'
+          : `Se generaron ${String(count)} enlaces de vista previa (Modo Demo).`,
+      previewBadge: 'Modo Demo — Enlaces listos para probar',
+      copyButton: 'Copiar enlace',
+      copiedButton: 'Copiado',
+      openButton: 'Abrir',
+      issueError: 'No fue posible emitir los enlaces de acceso.',
+    },
+    import: {
+      title: 'Ingesta masiva desde Excel (.xlsx)',
+      subtitle:
+        'Crea o actualiza usuarios, proyectos y asignaciones de forma idempotente dentro de tu organización.',
+      templateButton: 'Descargar plantilla .xlsx',
+      downloadingTemplate: 'Descargando plantilla…',
+      templateError: 'No fue posible descargar la plantilla.',
+      headersTitle: 'Encabezados obligatorios en la Fila 1',
+      headersHint:
+        'Respeta el nombre exacto de las columnas. El campo TenantName debe coincidir con el nombre de tu organización y Role es opcional (valor por defecto: EMPLOYEE).',
+      tenantHint: (tenantName: string) => `Organización actual (TenantName): ${tenantName}`,
+      dropzoneTitle: 'Selecciona o arrastra tu archivo .xlsx',
+      dropzoneHint: 'Formato permitido: .xlsx · Tamaño máximo: 10 MB',
+      chooseFile: 'Elegir archivo',
+      selectedFile: 'Archivo seleccionado',
+      removeFile: 'Quitar',
+      uploadButton: 'Importar archivo Excel',
+      uploading: 'Procesando importación…',
+      resultSuccessTitle: 'Importación completada sin errores (HTTP 200)',
+      resultPartialTitle: 'Importación parcial completada con advertencias (HTTP 207 Multi-Status)',
+      resultPartialHint:
+        'Las filas válidas se procesaron correctamente. Corrige las filas listadas abajo y vuelve a subir el archivo (la carga es idempotente y no duplicará registros existentes).',
+      resultErrorTitle: 'No se pudo procesar el archivo (Error de estructura)',
+      metricProcessed: 'Filas procesadas',
+      metricCreated: 'Asignaciones creadas',
+      metricSkipped: 'Omitidas (existentes)',
+      metricUsers: 'Usuarios nuevos',
+      metricProjects: 'Proyectos nuevos',
+      errorsTitle: (count: number) =>
+        count === 1 ? '1 fila con error' : `${String(count)} filas con errores`,
+      colRow: 'Fila',
+      colField: 'Campo',
+      colCode: 'Código',
+      colMessage: 'Detalle',
+    },
   },
   status: {
     title: 'Estado del servicio',

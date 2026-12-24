@@ -1,0 +1,784 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Download,
+  ExternalLink,
+  FolderKanban,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  Send,
+  Users,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+
+import type { AssignmentRelationship, ProjectStatus } from '../../../shared/types';
+import { es } from '../../i18n/es';
+import { computeGlobalAdminKpis, extractPendingEvaluators } from '../../lib/admin-helpers';
+import {
+  ApiClientError,
+  apiClient,
+  triggerBrowserDownload,
+  type AdminAssignmentItemDto,
+  type AdminProjectSummaryDto,
+  type IssueProjectMagicLinksResponse,
+} from '../../lib/api-client';
+
+type AssignmentFilter = 'ALL' | 'PENDING' | 'COMPLETED';
+
+interface AdminProjectsSectionProps {
+  readonly canIssueMagicLinks: boolean;
+}
+
+function getProjectStatusLabel(status: ProjectStatus): string {
+  switch (status) {
+    case 'DRAFT':
+      return es.admin.projects.statusLabels.DRAFT;
+    case 'ACTIVE':
+      return es.admin.projects.statusLabels.ACTIVE;
+    case 'CLOSED':
+      return es.admin.projects.statusLabels.CLOSED;
+  }
+}
+
+function getProjectStatusClasses(status: ProjectStatus): string {
+  switch (status) {
+    case 'ACTIVE':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+    case 'CLOSED':
+      return 'border-slate-200 bg-slate-100 text-slate-700';
+    case 'DRAFT':
+      return 'border-amber-200 bg-amber-50 text-amber-700';
+  }
+}
+
+function getRelationshipLabel(relationship: AssignmentRelationship): string {
+  switch (relationship) {
+    case 'MANAGER':
+      return es.relationships.MANAGER;
+    case 'PEER':
+      return es.relationships.PEER;
+    case 'DIRECT_REPORT':
+      return es.relationships.DIRECT_REPORT;
+    case 'OTHER':
+      return es.relationships.OTHER;
+  }
+}
+
+function formatDateTime(timestamp: number | null): string {
+  if (timestamp === null) return es.admin.projects.notCompletedYet;
+  return new Intl.DateTimeFormat('es', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(timestamp));
+}
+
+function sanitizeFilenameSlug(name: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug.length > 0 ? `${slug}-export.xlsx` : 'evaluacion-360-export.xlsx';
+}
+
+export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectionProps) {
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('ALL');
+  const [exportingProjectId, setExportingProjectId] = useState<string | null>(null);
+  const [exportFeedback, setExportFeedback] = useState<{
+    readonly type: 'success' | 'error';
+    readonly message: string;
+  } | null>(null);
+  const [issuedResult, setIssuedResult] = useState<IssueProjectMagicLinksResponse | null>(null);
+  const [copiedEvaluatorId, setCopiedEvaluatorId] = useState<string | null>(null);
+  const [issuingEvaluatorId, setIssuingEvaluatorId] = useState<string | null>(null);
+
+  const projectsQuery = useQuery({
+    queryKey: ['admin-projects'],
+    queryFn: () => apiClient.fetchAdminProjects(),
+    staleTime: 15_000,
+  });
+
+  const projects: readonly AdminProjectSummaryDto[] = useMemo(
+    () => projectsQuery.data?.projects ?? [],
+    [projectsQuery.data],
+  );
+
+  const effectiveProjectId = useMemo(() => {
+    if (selectedProjectId && projects.some((p) => p.id === selectedProjectId)) {
+      return selectedProjectId;
+    }
+    return projects.at(0)?.id ?? null;
+  }, [projects, selectedProjectId]);
+
+  const projectDetailQuery = useQuery({
+    queryKey: ['admin-project-detail', effectiveProjectId],
+    queryFn: () => {
+      if (!effectiveProjectId) {
+        return Promise.reject(new Error('No project selected'));
+      }
+      return apiClient.fetchAdminProjectDetail(effectiveProjectId);
+    },
+    enabled: Boolean(effectiveProjectId),
+    staleTime: 15_000,
+  });
+
+  const kpis = useMemo(() => computeGlobalAdminKpis(projects), [projects]);
+
+  const filteredAssignments = useMemo<readonly AdminAssignmentItemDto[]>(() => {
+    const all = projectDetailQuery.data?.assignments ?? [];
+    if (assignmentFilter === 'PENDING') {
+      return all.filter((item) => item.status === 'PENDING');
+    }
+    if (assignmentFilter === 'COMPLETED') {
+      return all.filter((item) => item.status === 'COMPLETED');
+    }
+    return all;
+  }, [assignmentFilter, projectDetailQuery.data]);
+
+  const pendingEvaluators = useMemo(
+    () => extractPendingEvaluators(projectDetailQuery.data?.assignments ?? []),
+    [projectDetailQuery.data],
+  );
+
+  const issueLinksMutation = useMutation({
+    mutationFn: ({ projectId, evaluatorId }: { projectId: string; evaluatorId?: string }) =>
+      apiClient.issueProjectMagicLinks(projectId, evaluatorId),
+    onSuccess: (data) => {
+      setIssuedResult(data);
+      setIssuingEvaluatorId(null);
+    },
+    onError: () => {
+      setIssuingEvaluatorId(null);
+    },
+  });
+
+  const handleSelectProject = (projectId: string) => {
+    setSelectedProjectId(projectId);
+    setAssignmentFilter('ALL');
+    setIssuedResult(null);
+    setExportFeedback(null);
+  };
+
+  const handleExportProject = async (project: AdminProjectSummaryDto) => {
+    setExportingProjectId(project.id);
+    setExportFeedback(null);
+    try {
+      const { blob, filename } = await apiClient.downloadProjectExportXlsx(
+        project.id,
+        sanitizeFilenameSlug(project.name),
+      );
+      triggerBrowserDownload(blob, filename);
+      setExportFeedback({
+        type: 'success',
+        message: es.admin.projects.exportSuccess(filename),
+      });
+    } catch (error) {
+      const message = error instanceof ApiClientError ? error.message : es.admin.projects.exportError;
+      setExportFeedback({ type: 'error', message });
+    } finally {
+      setExportingProjectId(null);
+    }
+  };
+
+  const handleCopyPreviewUrl = async (evaluatorId: string, url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedEvaluatorId(evaluatorId);
+      window.setTimeout(() => {
+        setCopiedEvaluatorId((current) => (current === evaluatorId ? null : current));
+      }, 2_000);
+    } catch {
+      // Clipboard API may be unavailable on non-HTTPS origins; user can still click Open.
+    }
+  };
+
+  if (projectsQuery.isPending) {
+    return (
+      <div className="border-brand-border bg-brand-surface flex flex-col items-center justify-center rounded-2xl border px-6 py-16 text-center shadow-sm">
+        <Loader2 className="text-brand-primary size-7 animate-spin" />
+        <p className="text-brand-muted mt-3 text-sm">{es.admin.projects.loading}</p>
+      </div>
+    );
+  }
+
+  if (projectsQuery.isError) {
+    const errorMessage =
+      projectsQuery.error instanceof ApiClientError
+        ? projectsQuery.error.message
+        : es.admin.projects.loadError;
+    return (
+      <div className="border-brand-danger/30 bg-brand-danger/5 rounded-2xl border p-6 text-center">
+        <AlertCircle className="text-brand-danger mx-auto size-8" />
+        <p className="text-brand-danger mt-2 text-sm font-medium">{errorMessage}</p>
+        <button
+          type="button"
+          onClick={() => {
+            void projectsQuery.refetch();
+          }}
+          className="border-brand-border bg-brand-surface text-brand-ink hover:bg-brand-bg mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors"
+        >
+          <RefreshCw className="size-4" />
+          {es.admin.projects.retry}
+        </button>
+      </div>
+    );
+  }
+
+  if (projects.length === 0) {
+    return (
+      <div className="border-brand-border bg-brand-surface rounded-2xl border px-6 py-12 text-center shadow-sm">
+        <div className="bg-brand-primary/10 text-brand-primary mx-auto flex size-12 items-center justify-center rounded-2xl">
+          <FolderKanban className="size-6" />
+        </div>
+        <h2 className="text-brand-ink mt-4 text-base font-semibold">{es.admin.projects.emptyTitle}</h2>
+        <p className="text-brand-muted mx-auto mt-1.5 max-w-md text-sm">
+          {es.admin.projects.emptyDescription}
+        </p>
+      </div>
+    );
+  }
+
+  const detail = projectDetailQuery.data;
+
+  return (
+    <div className="space-y-6">
+      {/* Global KPI Cards */}
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-sm">
+          <p className="text-brand-muted text-xs font-medium">{es.admin.kpis.projects}</p>
+          <p className="text-brand-ink mt-1 text-2xl font-bold">{kpis.totalProjects}</p>
+          <p className="text-brand-muted mt-1 text-xs">{es.admin.kpis.activeProjects(kpis.activeProjects)}</p>
+        </div>
+        <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-sm">
+          <p className="text-brand-muted text-xs font-medium">{es.admin.kpis.totalAssignments}</p>
+          <p className="text-brand-ink mt-1 text-2xl font-bold">{kpis.totalAssignments}</p>
+          <p className="text-brand-muted mt-1 text-xs">
+            {es.admin.kpis.pending}: {kpis.pendingAssignments}
+          </p>
+        </div>
+        <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-sm">
+          <p className="text-brand-muted text-xs font-medium">{es.admin.kpis.completed}</p>
+          <p className="text-brand-success mt-1 text-2xl font-bold">{kpis.completedAssignments}</p>
+          <p className="text-brand-muted mt-1 text-xs">
+            {es.admin.projects.assignmentsRatio(kpis.completedAssignments, kpis.totalAssignments)}
+          </p>
+        </div>
+        <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-sm">
+          <p className="text-brand-muted text-xs font-medium">{es.admin.kpis.completionRate}</p>
+          <p className="text-brand-primary mt-1 text-2xl font-bold">{kpis.completionRate}%</p>
+          <progress
+            value={kpis.completedAssignments}
+            max={Math.max(1, kpis.totalAssignments)}
+            className="[&::-webkit-progress-bar]:bg-brand-border [&::-webkit-progress-value]:bg-brand-primary [&::-moz-progress-bar]:bg-brand-primary mt-2 h-2 w-full overflow-hidden rounded-full"
+          />
+        </div>
+      </section>
+
+      {exportFeedback && (
+        <div
+          role="status"
+          className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
+            exportFeedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-brand-danger/30 bg-brand-danger/5 text-brand-danger'
+          }`}
+        >
+          {exportFeedback.type === 'success' ? (
+            <CheckCircle2 className="size-4 shrink-0" />
+          ) : (
+            <AlertCircle className="size-4 shrink-0" />
+          )}
+          <span>{exportFeedback.message}</span>
+        </div>
+      )}
+
+      {/* Projects List */}
+      <section className="space-y-3">
+        <h2 className="text-brand-ink text-sm font-semibold">{es.admin.projects.listTitle}</h2>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {projects.map((project) => {
+            const isSelected = project.id === effectiveProjectId;
+            const isExporting = exportingProjectId === project.id;
+            return (
+              <div
+                key={project.id}
+                className={`bg-brand-surface rounded-2xl border p-4 shadow-sm transition-all ${
+                  isSelected
+                    ? 'border-brand-primary ring-brand-primary/20 ring-2'
+                    : 'border-brand-border hover:border-brand-primary/50'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectProject(project.id);
+                    }}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-brand-ink truncate text-base font-semibold">{project.name}</span>
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${getProjectStatusClasses(project.status)}`}
+                      >
+                        {getProjectStatusLabel(project.status)}
+                      </span>
+                    </div>
+                    {project.description && (
+                      <p className="text-brand-muted mt-1 line-clamp-2 text-xs">{project.description}</p>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleExportProject(project);
+                    }}
+                    disabled={isExporting}
+                    aria-label={`${es.admin.projects.exportButton} — ${project.name}`}
+                    className="border-brand-border bg-brand-bg text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors disabled:opacity-60"
+                  >
+                    {isExporting ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Download className="size-4" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {isExporting ? es.admin.projects.exporting : '.xlsx'}
+                    </span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSelectProject(project.id);
+                  }}
+                  className="mt-3 block w-full text-left"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-brand-muted">
+                      {es.admin.projects.assignmentsRatio(
+                        project.metrics.completedAssignments,
+                        project.metrics.totalAssignments,
+                      )}
+                    </span>
+                    <span className="text-brand-ink font-semibold">{project.metrics.completionRate}%</span>
+                  </div>
+                  <progress
+                    value={project.metrics.completedAssignments}
+                    max={Math.max(1, project.metrics.totalAssignments)}
+                    className="[&::-webkit-progress-bar]:bg-brand-border [&::-webkit-progress-value]:bg-brand-primary [&::-moz-progress-bar]:bg-brand-primary mt-1.5 h-2 w-full overflow-hidden rounded-full"
+                  />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Selected Project Detail */}
+      {effectiveProjectId && (
+        <section className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-sm sm:p-6">
+          {projectDetailQuery.isPending ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-sm">
+              <Loader2 className="text-brand-primary size-5 animate-spin" />
+              <span className="text-brand-muted">{es.admin.projects.detailLoading}</span>
+            </div>
+          ) : projectDetailQuery.isError || !detail ? (
+            <div className="py-8 text-center">
+              <p className="text-brand-danger text-sm font-medium">
+                {projectDetailQuery.error instanceof ApiClientError
+                  ? projectDetailQuery.error.message
+                  : es.admin.projects.detailError}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  void projectDetailQuery.refetch();
+                }}
+                className="border-brand-border bg-brand-bg text-brand-ink mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-medium"
+              >
+                <RefreshCw className="size-4" />
+                {es.admin.projects.retry}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {/* Project Detail Header */}
+              <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-brand-ink text-lg font-semibold">{detail.name}</h3>
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${getProjectStatusClasses(detail.status)}`}
+                    >
+                      {getProjectStatusLabel(detail.status)}
+                    </span>
+                  </div>
+                  {detail.description && (
+                    <p className="text-brand-muted mt-1 text-sm">{detail.description}</p>
+                  )}
+                  <p className="text-brand-muted mt-1.5 text-xs">
+                    {es.admin.projects.assignmentsRatio(
+                      detail.metrics.completedAssignments,
+                      detail.metrics.totalAssignments,
+                    )}{' '}
+                    · {detail.metrics.completionRate}%
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleExportProject(detail);
+                  }}
+                  disabled={exportingProjectId === detail.id}
+                  className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors disabled:opacity-60"
+                >
+                  {exportingProjectId === detail.id ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Download className="size-4" />
+                  )}
+                  {exportingProjectId === detail.id
+                    ? es.admin.projects.exporting
+                    : es.admin.projects.exportButton}
+                </button>
+              </div>
+
+              {/* Assignment Filter Pills */}
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    {
+                      id: 'ALL' as const,
+                      label: `${es.admin.projects.filterAll} (${String(detail.metrics.totalAssignments)})`,
+                    },
+                    {
+                      id: 'PENDING' as const,
+                      label: `${es.admin.projects.filterPending} (${String(detail.metrics.pendingAssignments)})`,
+                    },
+                    {
+                      id: 'COMPLETED' as const,
+                      label: `${es.admin.projects.filterCompleted} (${String(detail.metrics.completedAssignments)})`,
+                    },
+                  ] as const
+                ).map((pill) => {
+                  const active = assignmentFilter === pill.id;
+                  return (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => {
+                        setAssignmentFilter(pill.id);
+                      }}
+                      className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-brand-primary bg-brand-primary text-brand-primary-fg'
+                          : 'border-brand-border bg-brand-bg text-brand-ink hover:border-brand-primary/50'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Assignments List (Mobile cards + Desktop table) */}
+              {filteredAssignments.length === 0 ? (
+                <p className="text-brand-muted rounded-xl bg-slate-50 px-4 py-6 text-center text-sm">
+                  {es.admin.projects.noAssignmentsMatch}
+                </p>
+              ) : (
+                <>
+                  {/* Mobile Cards */}
+                  <div className="space-y-2.5 md:hidden">
+                    {filteredAssignments.map((item) => (
+                      <div
+                        key={item.id}
+                        className="border-brand-border bg-brand-bg/50 rounded-xl border p-3.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-brand-muted">{es.admin.projects.tableEvaluator}</p>
+                            <p className="text-brand-ink truncate font-semibold">{item.evaluator.name}</p>
+                            <p className="text-brand-muted truncate">{item.evaluator.email}</p>
+                          </div>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
+                              item.status === 'COMPLETED'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-amber-50 text-amber-700'
+                            }`}
+                          >
+                            {item.status === 'COMPLETED' ? (
+                              <CheckCircle2 className="size-3.5" />
+                            ) : (
+                              <Clock className="size-3.5" />
+                            )}
+                            {item.status === 'COMPLETED'
+                              ? es.evaluations.statusCompleted
+                              : es.evaluations.statusPending}
+                          </span>
+                        </div>
+                        <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-200/70 pt-2.5">
+                          <div className="min-w-0">
+                            <p className="text-brand-muted">{es.admin.projects.tableEvaluatee}</p>
+                            <p className="text-brand-ink truncate font-medium">{item.evaluatee.name}</p>
+                          </div>
+                          <div>
+                            <p className="text-brand-muted">{es.admin.projects.tableRelationship}</p>
+                            <p className="text-brand-ink font-medium">
+                              {getRelationshipLabel(item.relationship)}
+                            </p>
+                          </div>
+                        </div>
+                        {item.completedAt !== null && (
+                          <p className="text-brand-muted mt-2 text-[11px]">
+                            {es.admin.projects.tableCompletedAt}: {formatDateTime(item.completedAt)}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="border-brand-border text-brand-muted border-b text-xs uppercase">
+                          <th className="py-2.5 pr-4 font-semibold">{es.admin.projects.tableEvaluator}</th>
+                          <th className="py-2.5 pr-4 font-semibold">{es.admin.projects.tableEvaluatee}</th>
+                          <th className="py-2.5 pr-4 font-semibold">{es.admin.projects.tableRelationship}</th>
+                          <th className="py-2.5 pr-4 font-semibold">{es.admin.projects.tableStatus}</th>
+                          <th className="py-2.5 font-semibold">{es.admin.projects.tableCompletedAt}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-brand-border divide-y text-xs">
+                        {filteredAssignments.map((item) => (
+                          <tr key={item.id} className="hover:bg-brand-bg/50">
+                            <td className="py-3 pr-4">
+                              <p className="text-brand-ink font-medium">{item.evaluator.name}</p>
+                              <p className="text-brand-muted">{item.evaluator.email}</p>
+                            </td>
+                            <td className="py-3 pr-4">
+                              <p className="text-brand-ink font-medium">{item.evaluatee.name}</p>
+                              <p className="text-brand-muted">{item.evaluatee.email}</p>
+                            </td>
+                            <td className="text-brand-ink py-3 pr-4">
+                              {getRelationshipLabel(item.relationship)}
+                            </td>
+                            <td className="py-3 pr-4">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
+                                  item.status === 'COMPLETED'
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'bg-amber-50 text-amber-700'
+                                }`}
+                              >
+                                {item.status === 'COMPLETED' ? (
+                                  <CheckCircle2 className="size-3.5" />
+                                ) : (
+                                  <Clock className="size-3.5" />
+                                )}
+                                {item.status === 'COMPLETED'
+                                  ? es.evaluations.statusCompleted
+                                  : es.evaluations.statusPending}
+                              </span>
+                            </td>
+                            <td className="text-brand-muted py-3">{formatDateTime(item.completedAt)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
+              {/* Magic Links Center (ADMIN only) */}
+              {canIssueMagicLinks && (
+                <div className="border-brand-border bg-brand-bg/60 rounded-2xl border p-4 sm:p-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h4 className="text-brand-ink flex items-center gap-2 text-sm font-semibold">
+                        <KeyRound className="text-brand-primary size-4" />
+                        {es.admin.magicLinks.title}
+                      </h4>
+                      <p className="text-brand-muted mt-1 text-xs">{es.admin.magicLinks.subtitle}</p>
+                    </div>
+
+                    {pendingEvaluators.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIssuingEvaluatorId(null);
+                          issueLinksMutation.mutate({ projectId: detail.id });
+                        }}
+                        disabled={issueLinksMutation.isPending}
+                        className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-xs font-medium transition-colors disabled:opacity-60"
+                      >
+                        {issueLinksMutation.isPending && issuingEvaluatorId === null ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          <Send className="size-4" />
+                        )}
+                        {issueLinksMutation.isPending && issuingEvaluatorId === null
+                          ? es.admin.magicLinks.issuing
+                          : es.admin.magicLinks.issueAllButton(pendingEvaluators.length)}
+                      </button>
+                    )}
+                  </div>
+
+                  {pendingEvaluators.length === 0 ? (
+                    <p className="text-brand-success mt-3 flex items-center gap-2 text-xs font-medium">
+                      <CheckCircle2 className="size-4 shrink-0" />
+                      {es.admin.magicLinks.noPendingEvaluators}
+                    </p>
+                  ) : (
+                    <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {pendingEvaluators.map((evaluator) => {
+                        const isIssuingThis =
+                          issueLinksMutation.isPending && issuingEvaluatorId === evaluator.id;
+                        return (
+                          <div
+                            key={evaluator.id}
+                            className="border-brand-border bg-brand-surface flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-brand-ink flex items-center gap-1.5 truncate text-xs font-semibold">
+                                <Users className="text-brand-muted size-3.5 shrink-0" />
+                                <span className="truncate">{evaluator.name}</span>
+                              </p>
+                              <p className="text-brand-muted truncate text-[11px]">
+                                {evaluator.email} · {es.admin.magicLinks.pendingCount(evaluator.pendingCount)}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIssuingEvaluatorId(evaluator.id);
+                                issueLinksMutation.mutate({
+                                  projectId: detail.id,
+                                  evaluatorId: evaluator.id,
+                                });
+                              }}
+                              disabled={issueLinksMutation.isPending}
+                              className="border-brand-border bg-brand-bg text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors disabled:opacity-60"
+                            >
+                              {isIssuingThis ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <KeyRound className="size-3.5" />
+                              )}
+                              {es.admin.magicLinks.issueSingleButton}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {issueLinksMutation.isError && (
+                    <div className="border-brand-danger/30 bg-brand-danger/5 text-brand-danger mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
+                      <AlertCircle className="size-4 shrink-0" />
+                      <span>
+                        {issueLinksMutation.error instanceof ApiClientError
+                          ? issueLinksMutation.error.message
+                          : es.admin.magicLinks.issueError}
+                      </span>
+                    </div>
+                  )}
+
+                  {issuedResult?.projectId === detail.id && (
+                    <div className="border-brand-primary/30 bg-brand-surface mt-4 space-y-3 rounded-xl border p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-brand-ink text-xs font-semibold">
+                          {issuedResult.mode === 'preview'
+                            ? es.admin.magicLinks.issuedSuccessPreview(issuedResult.issuedCount)
+                            : es.admin.magicLinks.issuedSuccessResend(issuedResult.issuedCount)}
+                        </p>
+                        {issuedResult.mode === 'preview' && (
+                          <span className="bg-brand-primary/10 text-brand-primary rounded-full px-2.5 py-0.5 text-[11px] font-medium">
+                            {es.admin.magicLinks.previewBadge}
+                          </span>
+                        )}
+                      </div>
+
+                      {issuedResult.links && issuedResult.links.length > 0 && (
+                        <div className="space-y-2">
+                          {issuedResult.links.map((linkItem) => {
+                            const isCopied = copiedEvaluatorId === linkItem.evaluatorId;
+                            return (
+                              <div
+                                key={linkItem.evaluatorId}
+                                className="border-brand-border bg-brand-bg/50 flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-brand-ink truncate text-xs font-semibold">
+                                    {linkItem.evaluatorName}
+                                  </p>
+                                  <p className="text-brand-muted truncate text-[11px]">
+                                    {linkItem.evaluatorEmail} ·{' '}
+                                    {es.admin.magicLinks.pendingCount(linkItem.pendingAssignments)}
+                                  </p>
+                                </div>
+
+                                {linkItem.previewUrl && (
+                                  <div className="flex shrink-0 items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (linkItem.previewUrl) {
+                                          void handleCopyPreviewUrl(
+                                            linkItem.evaluatorId,
+                                            linkItem.previewUrl,
+                                          );
+                                        }
+                                      }}
+                                      className="border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors"
+                                    >
+                                      {isCopied ? (
+                                        <Check className="text-brand-success size-3.5" />
+                                      ) : (
+                                        <Copy className="size-3.5" />
+                                      )}
+                                      {isCopied
+                                        ? es.admin.magicLinks.copiedButton
+                                        : es.admin.magicLinks.copyButton}
+                                    </button>
+                                    <a
+                                      href={linkItem.previewUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors"
+                                    >
+                                      <ExternalLink className="size-3.5" />
+                                      {es.admin.magicLinks.openButton}
+                                    </a>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

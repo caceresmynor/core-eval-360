@@ -14,7 +14,7 @@ _(Todas las tareas de Fase 2 están en Doing o Done.)_
 
 ### Fase 3 — UI/UX Mobile-First White-Label
 
-- [ ] **FRONT-03:** Panel Admin: ingesta con tabla de errores 207, progreso por proyecto, exportación y preview de Magic Links en modo demo.
+_(Todas las tareas de Fase 3 están en Doing o Done.)_
 
 ### Fase 4 — Calidad, Hardening y Portabilidad AWS
 
@@ -23,8 +23,7 @@ _(Todas las tareas de Fase 2 están en Doing o Done.)_
 
 ## 🚀 Doing
 
-- [ ] **FRONT-01:** Shell White-Label con tokens de tema `--brand-*` por Tenant + flujo de Auth/Magic Links. → `feature/FRONT-01-FRONT-02-evaluator-portal`
-- [ ] **FRONT-02:** Portal Evaluador con Vista Dual Matriz ↔ Individual, Mobile-First y sin pérdida de progreso. → `feature/FRONT-01-FRONT-02-evaluator-portal`
+- [ ] **FRONT-03:** Panel Admin: ingesta con tabla de errores 207, progreso por proyecto, exportación y preview de Magic Links en modo demo. → `feature/FRONT-03-admin-panel`
 
 ## ✅ Done
 
@@ -35,3 +34,5 @@ _(Todas las tareas de Fase 2 están en Doing o Done.)_
 - [x] **BACK-03:** API del Portal Evaluador (Vista Dual: asignaciones, preguntas, guardado incremental de respuestas) y API del Panel Admin (proyectos, progreso). → [`feature/SEC-01-BACK-03-auth-evaluation-api`](https://github.com/caceresmynor/core-eval-360/pull/4) (PR #4)
 - [x] **BACK-01:** Ingesta masiva Excel `POST /api/import` (`read-excel-file`) con caché `Map`, idempotencia, respuestas HTTP 207/400 y procesamiento por chunks. → [`feature/BACK-01-BACK-02-excel-import-export`](https://github.com/caceresmynor/core-eval-360/pull/5) (PR #5)
 - [x] **BACK-02:** Plantilla `.xlsx` estática descargable + exportación de data cruda (`write-excel-file`) con protección contra _Formula Injection_. → [`feature/BACK-01-BACK-02-excel-import-export`](https://github.com/caceresmynor/core-eval-360/pull/5) (PR #5)
+- [x] **FRONT-01:** Shell White-Label con tokens de tema `--brand-*` por Tenant + flujo de Auth/Magic Links. → [`feature/FRONT-01-FRONT-02-evaluator-portal`](https://github.com/caceresmynor/core-eval-360/pull/6) (PR #6)
+- [x] **FRONT-02:** Portal Evaluador con Vista Dual Matriz ↔ Individual, Mobile-First y sin pérdida de progreso. → [`feature/FRONT-01-FRONT-02-evaluator-portal`](https://github.com/caceresmynor/core-eval-360/pull/6) (PR #6)
