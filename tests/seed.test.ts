@@ -1,11 +1,43 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { DEMO_TENANT, type SeedSummary } from '../src/domain/services/seed-service';
-import { loadConfig } from '../src/infra/config';
+import { DEMO_TENANT, type ResetDemoSummary, type SeedSummary } from '../src/domain/services/seed-service';
+import { loadConfig, type Bindings } from '../src/infra/config';
 import { createContainer } from '../src/infra/container';
+import { AUTH } from '../src/shared/constants';
 import type { ErrorEnvelope, SuccessEnvelope } from '../src/shared/envelope';
 import { createTestApp, FIXED_NOW, testEnv } from './helpers';
 import { createTestSqliteDb, type TestSqliteDb } from './sqlite-d1';
+
+async function loginAs(
+  app: ReturnType<typeof createTestApp>['app'],
+  env: Bindings,
+  email: string,
+): Promise<string> {
+  const reqRes = await app.request(
+    '/api/auth/magic-link',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    },
+    env,
+  );
+  const reqBody = await reqRes.json<SuccessEnvelope<{ previewUrl?: string }>>();
+  const token = new URL(reqBody.data.previewUrl ?? '').searchParams.get('token') ?? '';
+
+  const verifyRes = await app.request(
+    '/api/auth/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    },
+    env,
+  );
+  const setCookie = verifyRes.headers.get('set-cookie') ?? '';
+  const match = /ce360_session=([^;]+)/.exec(setCookie);
+  return match?.[1] ? `${AUTH.sessionCookieName}=${match[1]}` : '';
+}
 
 describe('SeedService (DB-02) & POST /api/dev/seed', () => {
   let db: TestSqliteDb;
@@ -117,5 +149,104 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
     const body2 = await res2.json<SuccessEnvelope<SeedSummary>>();
     expect(res2.status).toBe(200);
     expect(body2.data.assignments).toEqual({ created: 0, existing: 10 });
+  });
+});
+
+describe('POST /api/dev/reset (DEMO-01)', () => {
+  let db: TestSqliteDb;
+
+  beforeEach(() => {
+    db = createTestSqliteDb({ migrate: true });
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it('returns 403 FORBIDDEN when DEMO_MODE is not enabled', async () => {
+    const { app } = createTestApp();
+    const res = await app.request('/api/dev/reset', { method: 'POST' }, testEnv({ DB: db.d1 }));
+    const body = await res.json<ErrorEnvelope>();
+
+    expect(res.status).toBe(403);
+    expect(body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('returns 401 when unauthenticated and 403 for MANAGER and EMPLOYEE roles', async () => {
+    const { app } = createTestApp();
+    const env = testEnv({ DEMO_MODE: 'true', EMAIL_MODE: 'preview', DB: db.d1 });
+
+    await app.request('/api/dev/seed', { method: 'POST' }, env);
+
+    const unauthRes = await app.request('/api/dev/reset', { method: 'POST' }, env);
+    expect(unauthRes.status).toBe(401);
+
+    const managerCookie = await loginAs(app, env, 'manager@demo.example');
+    const managerRes = await app.request(
+      '/api/dev/reset',
+      { method: 'POST', headers: { Cookie: managerCookie } },
+      env,
+    );
+    expect(managerRes.status).toBe(403);
+
+    const employeeCookie = await loginAs(app, env, 'employee1@demo.example');
+    const employeeRes = await app.request(
+      '/api/dev/reset',
+      { method: 'POST', headers: { Cookie: employeeCookie } },
+      env,
+    );
+    expect(employeeRes.status).toBe(403);
+  });
+
+  it('wipes demo tenant data, clears session cookie, empties demo-users, and allows re-seeding', async () => {
+    const { app } = createTestApp();
+    const env = testEnv({ DEMO_MODE: 'true', EMAIL_MODE: 'preview', DB: db.d1 });
+
+    const seedRes = await app.request('/api/dev/seed', { method: 'POST' }, env);
+    expect(seedRes.status).toBe(200);
+
+    const adminCookie = await loginAs(app, env, 'admin@demo.example');
+
+    const resetRes = await app.request(
+      '/api/dev/reset',
+      { method: 'POST', headers: { Cookie: adminCookie } },
+      env,
+    );
+    expect(resetRes.status).toBe(200);
+    const resetBody = await resetRes.json<SuccessEnvelope<ResetDemoSummary>>();
+    expect(resetBody.data).toEqual({
+      success: true,
+      reset: true,
+      tenantSlug: DEMO_TENANT.slug,
+    });
+
+    // Session cookie must be cleared
+    const setCookie = resetRes.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain(`${AUTH.sessionCookieName}=;`);
+    expect(setCookie).toContain('Max-Age=0');
+
+    // Old session is no longer valid
+    const meRes = await app.request('/api/auth/me', { headers: { Cookie: adminCookie } }, env);
+    expect(meRes.status).toBe(401);
+
+    // demo-users must return empty list
+    const demoUsersRes = await app.request('/api/auth/demo-users', {}, env);
+    expect(demoUsersRes.status).toBe(200);
+    const demoUsersBody = await demoUsersRes.json<SuccessEnvelope<{ users: unknown[] }>>();
+    expect(demoUsersBody.data.users).toEqual([]);
+
+    // Re-seeding immediately recreates all demo records
+    const reseedRes = await app.request('/api/dev/seed', { method: 'POST' }, env);
+    expect(reseedRes.status).toBe(200);
+    const reseedBody = await reseedRes.json<SuccessEnvelope<SeedSummary>>();
+    expect(reseedBody.data).toMatchObject({
+      tenantSlug: DEMO_TENANT.slug,
+      tenants: { created: 1, existing: 0 },
+      users: { created: 5, existing: 0 },
+      competencies: { created: 2, existing: 0 },
+      questions: { created: 4, existing: 0 },
+      projects: { created: 1, existing: 0 },
+      assignments: { created: 10, existing: 0 },
+    });
   });
 });
