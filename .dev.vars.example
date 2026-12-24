@@ -2,3 +2,8 @@
 APP_ENV=development
 LOG_LEVEL=debug
 DEMO_MODE=true
+EMAIL_MODE=preview
+# Optional:
+# APP_BASE_URL=http://localhost:5173
+# RESEND_API_KEY=re_...
+# EMAIL_FROM=no-reply@example.com

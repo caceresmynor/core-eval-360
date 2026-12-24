@@ -6,13 +6,12 @@
 
 ### Fase 1 — Fundación, BD y Seguridad
 
-- [ ] **SEC-01:** Auth con Magic Links + sesiones seguras + RBAC _default-deny_ + aislamiento Multi-Tenant + `audit_logs` + rate limiting.
+_(Todas las tareas de Fase 1 están en Doing o Done.)_
 
 ### Fase 2 — Motor de Datos y APIs Core
 
 - [ ] **BACK-01:** Ingesta masiva Excel `POST /api/import` (`read-excel-file`) con caché `Map`, idempotencia, respuestas HTTP 207/400 y procesamiento por chunks.
 - [ ] **BACK-02:** Plantilla `.xlsx` estática descargable + exportación de data cruda (`write-excel-file`) con protección contra _Formula Injection_.
-- [ ] **BACK-03:** API del Portal Evaluador (Vista Dual: asignaciones, preguntas, guardado incremental de respuestas) y API del Panel Admin (proyectos, progreso).
 
 ### Fase 3 — UI/UX Mobile-First White-Label
 
@@ -27,9 +26,11 @@
 
 ## 🚀 Doing
 
-- [ ] **DB-01:** Esquema Drizzle portable (SQLite/D1 ↔ PostgreSQL) con las 7 entidades (`tenants`, `users`, `competencies`, `questions`, `projects`, `assignments`, `answers`) + `magic_link_tokens`, `sessions`, `audit_logs`; restricciones `CHECK`, claves únicas y migraciones D1. Habilitar binding `DB` en `wrangler.jsonc`. → `feature/DB-01-DB-02-drizzle-d1-seed`
-- [ ] **DB-02:** Seed demo idempotente: 1 Tenant, 5 Users, 2 Competencies, 4 Questions, 1 Project y 10 Assignments cruzados (sin auto-asignación). → `feature/DB-01-DB-02-drizzle-d1-seed`
+- [ ] **SEC-01:** Auth con Magic Links + sesiones seguras + RBAC _default-deny_ + aislamiento Multi-Tenant + `audit_logs` + rate limiting. → `feature/SEC-01-BACK-03-auth-evaluation-api`
+- [ ] **BACK-03:** API del Portal Evaluador (Vista Dual: asignaciones, preguntas, guardado incremental de respuestas) y API del Panel Admin (proyectos, progreso). → `feature/SEC-01-BACK-03-auth-evaluation-api`
 
 ## ✅ Done
 
 - [x] **INF-01:** Bootstrap Enterprise: documentos rectores (`AGENTS.md`, `docs/CONTEXT.md`, `docs/SECURITY.md`, `backlog.md`), Vite + `@cloudflare/vite-plugin` + Hono + React 19 + Tailwind v4, estructura hexagonal, `GET /api/health`, tests (health, errores, Architecture Fitness) y CI DevSecOps (Trivy). → [`feature/INF-01-enterprise-bootstrap`](https://github.com/caceresmynor/core-eval-360/pull/1) (PR #1)
+- [x] **DB-01:** Esquema Drizzle portable (SQLite/D1 ↔ PostgreSQL) con las 7 entidades (`tenants`, `users`, `competencies`, `questions`, `projects`, `assignments`, `answers`) + `magic_link_tokens`, `sessions`, `audit_logs`; restricciones `CHECK`, claves únicas y migraciones D1. Habilitar binding `DB` en `wrangler.jsonc`. → [`feature/DB-01-DB-02-drizzle-d1-seed`](https://github.com/caceresmynor/core-eval-360/pull/3) (PR #3)
+- [x] **DB-02:** Seed demo idempotente: 1 Tenant, 5 Users, 2 Competencies, 4 Questions, 1 Project y 10 Assignments cruzados (sin auto-asignación). → [`feature/DB-01-DB-02-drizzle-d1-seed`](https://github.com/caceresmynor/core-eval-360/pull/3) (PR #3)
