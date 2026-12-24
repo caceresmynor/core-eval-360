@@ -1,0 +1,82 @@
+import { Hono } from 'hono';
+
+import { ConflictError, ValidationError } from '../../domain/errors';
+import { successEnvelope } from '../../shared/envelope';
+import { issueProjectMagicLinksBodySchema } from '../../shared/schemas';
+import { getVerifiedAuth, requireAuth, requireRole, resolveBaseUrl } from '../middleware/auth';
+import type { AppEnv } from '../types';
+
+/**
+ * Admin Panel endpoints (BACK-03), protected by default-deny RBAC:
+ * - GET  /api/admin/projects                 (ADMIN, MANAGER)
+ * - GET  /api/admin/projects/:id             (ADMIN, MANAGER)
+ * - POST /api/admin/projects/:id/magic-links (ADMIN only)
+ */
+export function adminProjectRoutes() {
+  const router = new Hono<AppEnv>();
+
+  router.get('/admin/projects', requireAuth(), requireRole('ADMIN', 'MANAGER'), async (c) => {
+    const { tenantId } = getVerifiedAuth(c);
+    const persistence = c.var.container.persistence;
+    if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
+
+    const projects = await persistence.adminProjectService.listProjects(tenantId);
+    return c.json(successEnvelope({ projects }, c.var.requestId), 200);
+  });
+
+  router.get('/admin/projects/:id', requireAuth(), requireRole('ADMIN', 'MANAGER'), async (c) => {
+    const { tenantId } = getVerifiedAuth(c);
+    const persistence = c.var.container.persistence;
+    if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
+
+    const projectId = c.req.param('id').trim();
+    if (!projectId) throw new ValidationError('Identificador de proyecto inválido.');
+
+    const project = await persistence.adminProjectService.getProjectDetail(tenantId, projectId);
+    return c.json(successEnvelope(project, c.var.requestId), 200);
+  });
+
+  router.post('/admin/projects/:id/magic-links', requireAuth(), requireRole('ADMIN'), async (c) => {
+    const { user, tenantId } = getVerifiedAuth(c);
+    const persistence = c.var.container.persistence;
+    if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
+
+    const projectId = c.req.param('id').trim();
+    if (!projectId) throw new ValidationError('Identificador de proyecto inválido.');
+
+    let evaluatorId: string | undefined;
+    const contentLength = c.req.header('content-length');
+    const contentType = c.req.header('content-type') ?? '';
+    if (contentType.includes('application/json') && contentLength !== '0') {
+      const text = await c.req.text();
+      if (text.trim().length > 0) {
+        const raw: unknown = JSON.parse(text);
+        const parsed = issueProjectMagicLinksBodySchema.safeParse(raw);
+        if (!parsed.success) {
+          throw new ValidationError('Los parámetros enviados no son válidos.', {
+            issues: parsed.error.issues.map((i) => ({
+              path: i.path.join('.') || '(root)',
+              message: i.message,
+            })),
+          });
+        }
+        evaluatorId = parsed.data.evaluatorId;
+      }
+    }
+
+    const result = await persistence.adminProjectService.issueProjectMagicLinks(
+      tenantId,
+      user.id,
+      projectId,
+      {
+        evaluatorId,
+        baseUrl: resolveBaseUrl(c),
+        requestId: c.var.requestId,
+      },
+    );
+
+    return c.json(successEnvelope(result, c.var.requestId), 200);
+  });
+
+  return router;
+}
