@@ -55,6 +55,9 @@ export interface CreateUserRecord {
 export interface IUserRepository {
   findById(tenantId: string, id: string): Promise<User | null>;
   findByEmail(tenantId: string, email: string): Promise<User | null>;
+  /** Unauthenticated login lookup (email is globally unique). Never use for business authorization. */
+  findByEmailForAuth(email: string): Promise<User | null>;
+  findByIds(tenantId: string, ids: readonly string[]): Promise<readonly User[]>;
   listByTenant(tenantId: string): Promise<readonly User[]>;
   create(input: CreateUserRecord): Promise<User>;
   updateRole(tenantId: string, id: string, role: UserRole, now: number): Promise<User | null>;
@@ -139,6 +142,7 @@ export interface IAssignmentRepository {
     evaluatorId: string,
     evaluateeId: string,
   ): Promise<Assignment | null>;
+  listByTenant(tenantId: string): Promise<readonly Assignment[]>;
   listByProject(tenantId: string, projectId: string): Promise<readonly Assignment[]>;
   listByEvaluator(tenantId: string, evaluatorId: string): Promise<readonly Assignment[]>;
   create(input: CreateAssignmentRecord): Promise<Assignment>;
@@ -159,6 +163,7 @@ export interface UpsertAnswerRecord {
 export interface IAnswerRepository {
   findById(tenantId: string, id: string): Promise<Answer | null>;
   listByAssignment(tenantId: string, assignmentId: string): Promise<readonly Answer[]>;
+  listByAssignmentIds(tenantId: string, assignmentIds: readonly string[]): Promise<readonly Answer[]>;
   upsert(input: UpsertAnswerRecord): Promise<Answer>;
   deleteByAssignment(tenantId: string, assignmentId: string): Promise<number>;
 }
@@ -193,6 +198,8 @@ export interface CreateMagicLinkRecord {
 
 export interface IMagicLinkRepository {
   findByTokenHash(tokenHash: string): Promise<MagicLinkToken | null>;
+  countRecentByUser(tenantId: string, userId: string, sinceMs: number): Promise<number>;
+  countRecentByIpHash(ipHash: string, sinceMs: number): Promise<number>;
   create(input: CreateMagicLinkRecord): Promise<MagicLinkToken>;
   markUsed(tenantId: string, id: string, usedAt: number): Promise<boolean>;
 }

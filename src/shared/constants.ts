@@ -37,6 +37,16 @@ export const ASSIGNMENT_STATUSES = ['PENDING', 'COMPLETED'] as const;
 /** Rating scale bounds for `RATING` questions (inclusive). */
 export const RATING_SCALE = { min: 1, max: 7 } as const;
 
+/** Authentication and session policy defaults (see docs/SECURITY.md §2). */
+export const AUTH = {
+  sessionCookieName: 'ce360_session',
+  magicLinkTtlMs: 15 * 60 * 1000,
+  sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
+  magicLinkRateWindowMs: 15 * 60 * 1000,
+  magicLinkRateMaxRequests: 5,
+  openAnswerMaxLength: 2_000,
+} as const;
+
 /** Exact, ordered header row of the bulk import Excel template. */
 export const IMPORT_EXCEL_HEADERS = [
   'EvaluatorEmail',

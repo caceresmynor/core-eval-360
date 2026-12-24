@@ -61,6 +61,14 @@ export class ConflictError extends AppError {
   }
 }
 
+export class RateLimitError extends AppError {
+  readonly code = ERROR_CODES.TOO_MANY_REQUESTS;
+
+  constructor(message = 'Demasiadas solicitudes. Intenta nuevamente en unos minutos.', details?: JsonValue) {
+    super(message, details);
+  }
+}
+
 export function isAppError(value: unknown): value is AppError {
   return value instanceof AppError;
 }

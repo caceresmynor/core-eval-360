@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import type {
   CreateAssignmentRecord,
@@ -167,6 +167,15 @@ export class D1AssignmentRepository implements IAssignmentRepository {
     return rows[0] ? toAssignment(rows[0]) : null;
   }
 
+  async listByTenant(tenantId: string): Promise<readonly Assignment[]> {
+    const rows = await this.db
+      .select()
+      .from(assignments)
+      .where(eq(assignments.tenantId, tenantId))
+      .orderBy(asc(assignments.createdAt));
+    return rows.map(toAssignment);
+  }
+
   async listByProject(tenantId: string, projectId: string): Promise<readonly Assignment[]> {
     const rows = await this.db
       .select()
@@ -243,6 +252,17 @@ export class D1AnswerRepository implements IAnswerRepository {
       .select()
       .from(answers)
       .where(and(eq(answers.tenantId, tenantId), eq(answers.assignmentId, assignmentId)))
+      .orderBy(asc(answers.createdAt));
+    return rows.map(toAnswer);
+  }
+
+  async listByAssignmentIds(tenantId: string, assignmentIds: readonly string[]): Promise<readonly Answer[]> {
+    if (assignmentIds.length === 0) return [];
+    const uniqueIds = [...new Set(assignmentIds)];
+    const rows = await this.db
+      .select()
+      .from(answers)
+      .where(and(eq(answers.tenantId, tenantId), inArray(answers.assignmentId, uniqueIds)))
       .orderBy(asc(answers.createdAt));
     return rows.map(toAnswer);
   }
