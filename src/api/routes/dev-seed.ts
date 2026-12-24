@@ -1,19 +1,28 @@
 import { Hono } from 'hono';
+import { defineMiddleware } from 'hono/handler';
 
 import { ConflictError, ForbiddenError } from '../../domain/errors';
 import { successEnvelope } from '../../shared/envelope';
+import { clearSessionCookie, requireAuth, requireRole } from '../middleware/auth';
 import type { AppEnv } from '../types';
 
+const requireDemoMode = () =>
+  defineMiddleware<AppEnv>(async (c, next) => {
+    if (!c.var.config.demoMode) {
+      throw new ForbiddenError('El endpoint de demo está deshabilitado.');
+    }
+    await next();
+  });
+
 /**
- * Demo-only idempotent seed endpoint (DB-02).
- * Strictly gated by `DEMO_MODE === "true"` (fail-closed: returns 403 otherwise).
+ * Demo-only endpoints (DB-02, DEMO-01):
+ * - POST /api/dev/seed  (gated by DEMO_MODE === "true")
+ * - POST /api/dev/reset (double lock: DEMO_MODE === "true" + ADMIN session)
  */
 export function devSeedRoutes() {
-  return new Hono<AppEnv>().post('/dev/seed', async (c) => {
-    if (!c.var.config.demoMode) {
-      throw new ForbiddenError('El endpoint de seed demo está deshabilitado.');
-    }
+  const router = new Hono<AppEnv>();
 
+  router.post('/dev/seed', requireDemoMode(), async (c) => {
     const persistence = c.var.container.persistence;
     if (!persistence) {
       throw new ConflictError('La base de datos no está enlazada.');
@@ -33,4 +42,21 @@ export function devSeedRoutes() {
 
     return c.json(successEnvelope(summary, c.var.requestId), 200);
   });
+
+  router.post('/dev/reset', requireDemoMode(), requireAuth(), requireRole('ADMIN'), async (c) => {
+    const persistence = c.var.container.persistence;
+    if (!persistence) {
+      throw new ConflictError('La base de datos no está enlazada.');
+    }
+
+    const result = await persistence.seedService.resetDemoData();
+    clearSessionCookie(c);
+    c.var.logger.info('demo.reset.completed', {
+      tenantSlug: result.tenantSlug,
+    });
+
+    return c.json(successEnvelope(result, c.var.requestId), 200);
+  });
+
+  return router;
 }

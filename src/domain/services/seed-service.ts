@@ -26,6 +26,12 @@ export interface SeedSummary {
   readonly assignments: EntitySeedCount;
 }
 
+export interface ResetDemoSummary {
+  readonly success: true;
+  readonly reset: true;
+  readonly tenantSlug: string;
+}
+
 export interface SeedServiceDeps {
   readonly tenants: ITenantRepository;
   readonly users: IUserRepository;
@@ -302,6 +308,19 @@ export class SeedService {
       questions: { created: questionsCreated, existing: questionsExisting },
       projects: { created: projectsCreated, existing: projectsExisting },
       assignments: { created: assignmentsCreated, existing: assignmentsExisting },
+    };
+  }
+
+  /**
+   * Purges all data belonging to the demo tenant (`slug = "demo-org"`) so the
+   * initial empty-database onboarding flow can be demonstrated again.
+   */
+  async resetDemoData(): Promise<ResetDemoSummary> {
+    await this.deps.tenants.deleteBySlugCascade(DEMO_TENANT.slug);
+    return {
+      success: true,
+      reset: true,
+      tenantSlug: DEMO_TENANT.slug,
     };
   }
 }

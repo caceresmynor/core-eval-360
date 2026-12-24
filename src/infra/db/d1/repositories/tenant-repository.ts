@@ -3,7 +3,18 @@ import { eq } from 'drizzle-orm';
 import type { CreateTenantRecord, ITenantRepository } from '../../../../domain/ports/repositories';
 import type { Tenant } from '../../../../shared/entities';
 import type { D1Drizzle } from '../client';
-import { tenants } from '../schema.sqlite';
+import {
+  answers,
+  assignments,
+  auditLogs,
+  competencies,
+  magicLinkTokens,
+  projects,
+  questions,
+  sessions,
+  tenants,
+  users,
+} from '../schema.sqlite';
 
 function toTenant(row: typeof tenants.$inferSelect): Tenant {
   return {
@@ -56,5 +67,24 @@ export class D1TenantRepository implements ITenantRepository {
       .where(eq(tenants.id, id))
       .returning();
     return rows[0] ? toTenant(rows[0]) : null;
+  }
+
+  async deleteBySlugCascade(slug: string): Promise<boolean> {
+    const tenant = await this.findBySlug(slug);
+    if (!tenant) return false;
+
+    const tenantId = tenant.id;
+    // Explicit reverse FK order ensures full cleanup in SQLite/D1 regardless of PRAGMA foreign_keys.
+    await this.db.delete(answers).where(eq(answers.tenantId, tenantId));
+    await this.db.delete(assignments).where(eq(assignments.tenantId, tenantId));
+    await this.db.delete(questions).where(eq(questions.tenantId, tenantId));
+    await this.db.delete(competencies).where(eq(competencies.tenantId, tenantId));
+    await this.db.delete(projects).where(eq(projects.tenantId, tenantId));
+    await this.db.delete(magicLinkTokens).where(eq(magicLinkTokens.tenantId, tenantId));
+    await this.db.delete(sessions).where(eq(sessions.tenantId, tenantId));
+    await this.db.delete(users).where(eq(users.tenantId, tenantId));
+    await this.db.delete(auditLogs).where(eq(auditLogs.tenantId, tenantId));
+    await this.db.delete(tenants).where(eq(tenants.id, tenantId));
+    return true;
   }
 }

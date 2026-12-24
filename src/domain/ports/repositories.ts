@@ -39,6 +39,8 @@ export interface ITenantRepository {
   findBySlug(slug: string): Promise<Tenant | null>;
   create(input: CreateTenantRecord): Promise<Tenant>;
   updateBranding(id: string, brandingJson: string | null, now: number): Promise<Tenant | null>;
+  /** Deletes a tenant and all of its dependent rows in reverse FK order. */
+  deleteBySlugCascade(slug: string): Promise<boolean>;
 }
 
 export interface CreateUserRecord {
