@@ -106,8 +106,8 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
           role="status"
           className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
             seedFeedback.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-brand-danger/30 bg-brand-danger/5 text-brand-danger'
+              ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
+              : 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger'
           }`}
         >
           {seedFeedback.type === 'success' ? (

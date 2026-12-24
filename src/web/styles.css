@@ -1,53 +1,78 @@
 @import 'tailwindcss';
 
 /*
- * White-Label design tokens.
- * Every brandable value is a `--brand-*` CSS variable. FRONT-01 will override
- * them per Tenant at runtime (see src/web/theme/brand.ts). Components must use
- * the Tailwind utilities mapped below (e.g. `bg-brand-primary`), never raw colors.
+ * White-Label Corporate Design Tokens (Light-First).
+ * Every brandable value is a `--brand-*` CSS variable so Tenants can override
+ * them at runtime via CSSOM (`src/web/theme/brand.ts`) under strict CSP.
+ * Light Mode is the default; Dark Mode activates only via `[data-theme="dark"]`.
  */
-:root {
-  --brand-primary: #1e3a8a;
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --brand-primary: #2563eb;
+  --brand-primary-hover: #1d4ed8;
   --brand-primary-contrast: #ffffff;
-  --brand-background: #f4f5f7;
+  --brand-accent-soft: #eff6ff;
+  --brand-accent-text: #1d4ed8;
+  --brand-background: #f8fafc;
   --brand-surface: #ffffff;
-  --brand-text: #111827;
-  --brand-muted: #5b6472;
-  --brand-border: #e3e6eb;
-  --brand-success: #15803d;
+  --brand-text: #0f172a;
+  --brand-muted: #475569;
+  --brand-border: #e2e8f0;
+  --brand-success: #059669;
+  --brand-success-bg: #ecfdf5;
   --brand-warning: #b45309;
-  --brand-danger: #b91c1c;
-  --brand-radius: 0.875rem;
+  --brand-warning-bg: #fffbeb;
+  --brand-danger: #dc2626;
+  --brand-danger-bg: #fef2f2;
+  --brand-progress-track: #e2e8f0;
+  --brand-radius: 0.75rem;
   --brand-font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --brand-primary: #93b4ff;
-    --brand-primary-contrast: #0b1220;
-    --brand-background: #0b0f17;
-    --brand-surface: #141a24;
-    --brand-text: #e8ebf0;
-    --brand-muted: #9aa3b2;
-    --brand-border: #262f3d;
-    --brand-success: #4ade80;
-    --brand-warning: #fbbf24;
-    --brand-danger: #f87171;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --brand-primary: #3b82f6;
+  --brand-primary-hover: #60a5fa;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #172554;
+  --brand-accent-text: #93c5fd;
+  --brand-background: #0b1120;
+  --brand-surface: #111827;
+  --brand-text: #f1f5f9;
+  --brand-muted: #94a3b8;
+  --brand-border: #243044;
+  --brand-success: #34d399;
+  --brand-success-bg: #052e23;
+  --brand-warning: #fbbf24;
+  --brand-warning-bg: #3b2307;
+  --brand-danger: #f87171;
+  --brand-danger-bg: #3b1116;
+  --brand-progress-track: #1e293b;
 }
 
 @theme inline {
   --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-hover: var(--brand-primary-hover);
   --color-brand-primary-contrast: var(--brand-primary-contrast);
+  --color-brand-primary-fg: var(--brand-primary-contrast);
+  --color-brand-accent-soft: var(--brand-accent-soft);
+  --color-brand-accent-text: var(--brand-accent-text);
   --color-brand-background: var(--brand-background);
+  --color-brand-bg: var(--brand-background);
   --color-brand-surface: var(--brand-surface);
   --color-brand-text: var(--brand-text);
+  --color-brand-ink: var(--brand-text);
   --color-brand-muted: var(--brand-muted);
   --color-brand-border: var(--brand-border);
   --color-brand-success: var(--brand-success);
+  --color-brand-success-bg: var(--brand-success-bg);
   --color-brand-warning: var(--brand-warning);
+  --color-brand-warning-bg: var(--brand-warning-bg);
   --color-brand-danger: var(--brand-danger);
+  --color-brand-danger-bg: var(--brand-danger-bg);
+  --color-brand-progress-track: var(--brand-progress-track);
   --radius-brand: var(--brand-radius);
   --font-sans: var(--brand-font-sans);
 }
@@ -59,5 +84,29 @@
 
   body {
     @apply bg-brand-background text-brand-text min-h-dvh font-sans antialiased;
+  }
+
+  progress.brand-progress {
+    appearance: none;
+    -webkit-appearance: none;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: var(--brand-progress-track);
+  }
+
+  progress.brand-progress::-webkit-progress-bar {
+    border-radius: 9999px;
+    background-color: var(--brand-progress-track);
+  }
+
+  progress.brand-progress::-webkit-progress-value {
+    border-radius: 9999px;
+    background-color: var(--brand-primary);
+    transition: width 200ms ease;
+  }
+
+  progress.brand-progress::-moz-progress-bar {
+    border-radius: 9999px;
+    background-color: var(--brand-primary);
   }
 }

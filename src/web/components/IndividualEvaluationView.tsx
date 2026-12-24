@@ -219,29 +219,45 @@ export function IndividualEvaluationView({
                   </p>
 
                   {q.type === 'RATING' ? (
-                    <div role="radiogroup" aria-label={q.prompt} className="mt-3 flex flex-wrap gap-2">
-                      {scale.map((num) => {
-                        const selected = entry?.ratingValue === num;
-                        return (
-                          <button
-                            key={num}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            disabled={isCompleted}
-                            onClick={() => {
-                              setRating(current.id, q.id, num);
-                            }}
-                            className={`rounded-brand grid min-h-11 min-w-11 flex-1 place-items-center border text-sm font-semibold transition-colors sm:flex-none ${
-                              selected
-                                ? 'border-brand-primary bg-brand-primary text-brand-primary-contrast'
-                                : 'border-brand-border bg-brand-background text-brand-text hover:border-brand-primary/60'
-                            } disabled:cursor-not-allowed disabled:opacity-75`}
-                          >
-                            {num}
-                          </button>
-                        );
-                      })}
+                    <div className="mt-3">
+                      <div
+                        role="radiogroup"
+                        aria-label={q.prompt}
+                        className={`grid gap-1.5 sm:gap-2 ${
+                          scale.length <= 5
+                            ? 'grid-cols-5'
+                            : scale.length === 6
+                              ? 'grid-cols-6'
+                              : 'grid-cols-7'
+                        }`}
+                      >
+                        {scale.map((num) => {
+                          const selected = entry?.ratingValue === num;
+                          return (
+                            <button
+                              key={num}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              disabled={isCompleted}
+                              onClick={() => {
+                                setRating(current.id, q.id, num);
+                              }}
+                              className={`rounded-brand grid min-h-11 w-full place-items-center border text-sm font-semibold transition-colors ${
+                                selected
+                                  ? 'border-brand-primary bg-brand-primary text-brand-primary-contrast shadow-xs'
+                                  : 'border-brand-border bg-brand-background text-brand-text hover:border-brand-primary hover:bg-brand-accent-soft hover:text-brand-accent-text'
+                              } disabled:cursor-not-allowed disabled:opacity-70`}
+                            >
+                              {num}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="text-brand-muted mt-1.5 flex items-center justify-between text-[11px] font-medium">
+                        <span>{t.evaluations.scaleLowLabel(q.scaleMin)}</span>
+                        <span>{t.evaluations.scaleHighLabel(q.scaleMax)}</span>
+                      </div>
                     </div>
                   ) : (
                     <textarea

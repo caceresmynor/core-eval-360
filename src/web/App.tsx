@@ -13,6 +13,7 @@ import { LoginPage } from './pages/LoginPage';
 import { StatusPage } from './pages/StatusPage';
 import { VerifyMagicLinkPage } from './pages/VerifyMagicLinkPage';
 import { useEvaluationStore } from './stores/evaluation-store';
+import { ThemeProvider } from './theme/ThemeProvider';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -122,10 +123,12 @@ function AppShell() {
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider>
-        <AppShell />
-      </RouterProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider>
+          <AppShell />
+        </RouterProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

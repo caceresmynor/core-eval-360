@@ -48,11 +48,11 @@ function getProjectStatusLabel(status: ProjectStatus): string {
 function getProjectStatusClasses(status: ProjectStatus): string {
   switch (status) {
     case 'ACTIVE':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+      return 'border-brand-success/30 bg-brand-success-bg text-brand-success';
     case 'CLOSED':
-      return 'border-slate-200 bg-slate-100 text-slate-700';
+      return 'border-brand-border bg-brand-background text-brand-muted';
     case 'DRAFT':
-      return 'border-amber-200 bg-amber-50 text-amber-700';
+      return 'border-brand-warning/30 bg-brand-warning-bg text-brand-warning';
   }
 }
 
@@ -277,7 +277,7 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
           <progress
             value={kpis.completedAssignments}
             max={Math.max(1, kpis.totalAssignments)}
-            className="[&::-webkit-progress-bar]:bg-brand-border [&::-webkit-progress-value]:bg-brand-primary [&::-moz-progress-bar]:bg-brand-primary mt-2 h-2 w-full overflow-hidden rounded-full"
+            className="brand-progress mt-2 h-2 w-full"
           />
         </div>
       </section>
@@ -287,8 +287,8 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
           role="status"
           className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
             exportFeedback.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-brand-danger/30 bg-brand-danger/5 text-brand-danger'
+              ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
+              : 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger'
           }`}
         >
           {exportFeedback.type === 'success' ? (
@@ -376,7 +376,7 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                   <progress
                     value={project.metrics.completedAssignments}
                     max={Math.max(1, project.metrics.totalAssignments)}
-                    className="[&::-webkit-progress-bar]:bg-brand-border [&::-webkit-progress-value]:bg-brand-primary [&::-moz-progress-bar]:bg-brand-primary mt-1.5 h-2 w-full overflow-hidden rounded-full"
+                    className="brand-progress mt-1.5 h-2 w-full"
                   />
                 </button>
               </div>
@@ -414,7 +414,7 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
           ) : (
             <div className="space-y-6">
               {/* Project Detail Header */}
-              <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="border-brand-border flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-brand-ink text-lg font-semibold">{detail.name}</h3>
@@ -495,7 +495,7 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
 
               {/* Assignments List (Mobile cards + Desktop table) */}
               {filteredAssignments.length === 0 ? (
-                <p className="text-brand-muted rounded-xl bg-slate-50 px-4 py-6 text-center text-sm">
+                <p className="bg-brand-background text-brand-muted rounded-xl px-4 py-6 text-center text-sm">
                   {es.admin.projects.noAssignmentsMatch}
                 </p>
               ) : (
@@ -516,8 +516,8 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                           <span
                             className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
                               item.status === 'COMPLETED'
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-amber-50 text-amber-700'
+                                ? 'bg-brand-success-bg text-brand-success'
+                                : 'bg-brand-warning-bg text-brand-warning'
                             }`}
                           >
                             {item.status === 'COMPLETED' ? (
@@ -530,7 +530,7 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                               : es.evaluations.statusPending}
                           </span>
                         </div>
-                        <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-200/70 pt-2.5">
+                        <div className="border-brand-border mt-2.5 grid grid-cols-2 gap-2 border-t pt-2.5">
                           <div className="min-w-0">
                             <p className="text-brand-muted">{es.admin.projects.tableEvaluatee}</p>
                             <p className="text-brand-ink truncate font-medium">{item.evaluatee.name}</p>
@@ -581,8 +581,8 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                               <span
                                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
                                   item.status === 'COMPLETED'
-                                    ? 'bg-emerald-50 text-emerald-700'
-                                    : 'bg-amber-50 text-amber-700'
+                                    ? 'bg-brand-success-bg text-brand-success'
+                                    : 'bg-brand-warning-bg text-brand-warning'
                                 }`}
                               >
                                 {item.status === 'COMPLETED' ? (
