@@ -8,6 +8,7 @@
   },
   "include": [
     "tests",
+    "scripts",
     "src/shared",
     "src/domain",
     "src/infra",

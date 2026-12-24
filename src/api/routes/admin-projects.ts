@@ -78,5 +78,46 @@ export function adminProjectRoutes() {
     return c.json(successEnvelope(result, c.var.requestId), 200);
   });
 
+  router.get('/admin/projects/:id/export', requireAuth(), requireRole('ADMIN', 'MANAGER'), async (c) => {
+    const { user, tenantId } = getVerifiedAuth(c);
+    const persistence = c.var.container.persistence;
+    if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
+
+    const projectId = c.req.param('id').trim();
+    if (!projectId) throw new ValidationError('Identificador de proyecto inválido.');
+
+    const format = (c.req.query('format') ?? 'xlsx').trim().toLowerCase();
+    if (format !== 'xlsx' && format !== 'json') {
+      throw new ValidationError('Parámetro "format" inválido. Valores permitidos: xlsx, json.');
+    }
+
+    if (format === 'json') {
+      const result = await persistence.exportService.exportProjectJson(
+        tenantId,
+        user.id,
+        projectId,
+        c.var.requestId,
+      );
+      return c.json(successEnvelope(result, c.var.requestId), 200);
+    }
+
+    const exported = await persistence.exportService.exportProjectXlsx(
+      tenantId,
+      user.id,
+      projectId,
+      c.var.requestId,
+    );
+
+    const body = new Uint8Array(exported.bytes).buffer;
+    return new Response(body, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="${exported.filename}"`,
+        'Content-Length': String(exported.bytes.byteLength),
+      },
+    });
+  });
+
   return router;
 }

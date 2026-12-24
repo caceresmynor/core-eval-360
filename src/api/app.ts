@@ -18,6 +18,7 @@ import { authRoutes } from './routes/auth';
 import { devSeedRoutes } from './routes/dev-seed';
 import { evaluationRoutes } from './routes/evaluations';
 import { healthRoutes } from './routes/health';
+import { importRoutes } from './routes/import';
 import type { AppEnv } from './types';
 
 export interface AppDependencies {
@@ -63,6 +64,7 @@ export function createApp(deps: AppDependencies = {}) {
   app.route(API_PREFIX, authRoutes());
   app.route(API_PREFIX, evaluationRoutes());
   app.route(API_PREFIX, adminProjectRoutes());
+  app.route(API_PREFIX, importRoutes());
 
   app.onError(createErrorHandler(fallbackLogger));
   app.notFound(notFoundHandler);

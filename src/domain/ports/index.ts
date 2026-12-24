@@ -18,6 +18,12 @@ export type { IIdGenerator } from './id-generator';
 export type { ILogger, LogContext, LogLevel } from './logger';
 export type { IMailer, MagicLinkMailPayload, MailDispatchResult } from './mailer';
 export type {
+  ISpreadsheetReader,
+  ISpreadsheetWriter,
+  SpreadsheetCellValue,
+  SpreadsheetRow,
+} from './spreadsheet';
+export type {
   CreateAssignmentRecord,
   CreateAuditLogRecord,
   CreateCompetencyRecord,
