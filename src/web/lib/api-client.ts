@@ -10,6 +10,7 @@ import type {
   ImportUploadResult,
   IssueProjectMagicLinksResponse,
   MagicLinkResponse,
+  ResetDemoResponseDto,
   SaveDraftResponse,
   SeedSummaryDto,
   SubmitAssignmentResponse,
@@ -40,6 +41,7 @@ export type {
   IssueProjectMagicLinksResponse,
   MagicLinkResponse,
   ProjectMetricsDto,
+  ResetDemoResponseDto,
   SaveDraftResponse,
   SeedSummaryDto,
   SubmitAssignmentResponse,
@@ -183,6 +185,11 @@ export const apiClient = {
 
   runDemoSeed: () =>
     requestJson<SeedSummaryDto>('/api/dev/seed', {
+      method: 'POST',
+    }),
+
+  resetDemoData: () =>
+    requestJson<ResetDemoResponseDto>('/api/dev/reset', {
       method: 'POST',
     }),
 

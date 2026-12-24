@@ -204,3 +204,9 @@ export interface SeedSummaryDto {
   readonly projects: EntitySeedCountDto;
   readonly assignments: EntitySeedCountDto;
 }
+
+export interface ResetDemoResponseDto {
+  readonly success: true;
+  readonly reset: true;
+  readonly tenantSlug: string;
+}

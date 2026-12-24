@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Database,
   FileSpreadsheet,
   FolderKanban,
   Info,
   Loader2,
+  RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -17,6 +19,8 @@ import { AdminProjectsSection } from '../components/admin/AdminProjectsSection';
 import { es } from '../i18n/es';
 import { getAdminPermissions, type AdminTabId } from '../lib/admin-helpers';
 import { ApiClientError, apiClient } from '../lib/api-client';
+import { useRouter } from '../lib/router-context';
+import { useEvaluationStore } from '../stores/evaluation-store';
 
 interface AdminPageProps {
   readonly userRole: UserRole;
@@ -25,8 +29,11 @@ interface AdminPageProps {
 
 export function AdminPage({ userRole, tenantName }: AdminPageProps) {
   const qc = useQueryClient();
+  const { navigate } = useRouter();
+  const resetEvaluations = useEvaluationStore((s) => s.reset);
   const permissions = getAdminPermissions(userRole);
   const [activeTab, setActiveTab] = useState<AdminTabId>('projects');
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [seedFeedback, setSeedFeedback] = useState<{
     readonly type: 'success' | 'error';
     readonly message: string;
@@ -63,6 +70,23 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
     },
   });
 
+  const resetMutation = useMutation({
+    mutationFn: () => apiClient.resetDemoData(),
+    onSuccess: () => {
+      setConfirmResetOpen(false);
+      resetEvaluations();
+      qc.clear();
+      navigate('/login', { replace: true });
+    },
+    onError: (error) => {
+      setConfirmResetOpen(false);
+      setSeedFeedback({
+        type: 'error',
+        message: error instanceof ApiClientError ? error.message : es.admin.demo.resetError,
+      });
+    },
+  });
+
   const resolvedTab: AdminTabId = permissions.availableTabs.includes(activeTab) ? activeTab : 'projects';
 
   return (
@@ -81,26 +105,47 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
         </div>
 
         {demoCheckQuery.isSuccess && (
-          <button
-            type="button"
-            onClick={() => {
-              setSeedFeedback(null);
-              seedMutation.mutate();
-            }}
-            disabled={seedMutation.isPending}
-            className="border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-medium shadow-sm transition-colors disabled:opacity-60"
-          >
-            {seedMutation.isPending ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Database className="size-4" />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSeedFeedback(null);
+                seedMutation.mutate();
+              }}
+              disabled={seedMutation.isPending || resetMutation.isPending}
+              className="border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-medium shadow-sm transition-colors disabled:opacity-60"
+            >
+              {seedMutation.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Database className="size-4" />
+              )}
+              {seedMutation.isPending ? es.admin.demo.seeding : es.admin.demo.seedButton}
+            </button>
+
+            {userRole === 'ADMIN' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSeedFeedback(null);
+                  setConfirmResetOpen(true);
+                }}
+                disabled={seedMutation.isPending || resetMutation.isPending}
+                className="border-brand-danger/40 bg-brand-surface text-brand-danger hover:bg-brand-danger-bg inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-medium shadow-sm transition-colors disabled:opacity-60"
+              >
+                {resetMutation.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <RotateCcw className="size-4" />
+                )}
+                {resetMutation.isPending ? es.admin.demo.resetting : es.admin.demo.resetButton}
+              </button>
             )}
-            {seedMutation.isPending ? es.admin.demo.seeding : es.admin.demo.seedButton}
-          </button>
+          </div>
         )}
       </header>
 
-      {/* Demo Seed Feedback */}
+      {/* Demo Seed / Reset Feedback */}
       {seedFeedback && (
         <div
           role="status"
@@ -171,6 +216,56 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
         <AdminImportSection tenantName={tenantName} />
       ) : (
         <AdminProjectsSection canIssueMagicLinks={permissions.canIssueMagicLinks} />
+      )}
+
+      {/* Reset Demo Data Confirmation Modal */}
+      {confirmResetOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-demo-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="border-brand-border bg-brand-surface text-brand-text w-full max-w-md rounded-2xl border p-6 shadow-xl">
+            <div className="flex items-start gap-3">
+              <div className="bg-brand-danger-bg text-brand-danger flex size-10 shrink-0 items-center justify-center rounded-xl">
+                <AlertTriangle className="size-5" />
+              </div>
+              <div>
+                <h2 id="reset-demo-modal-title" className="text-base font-semibold">
+                  {es.admin.demo.resetModalTitle}
+                </h2>
+                <p className="text-brand-muted mt-2 text-sm leading-relaxed">
+                  {es.admin.demo.resetModalBody}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmResetOpen(false);
+                }}
+                disabled={resetMutation.isPending}
+                className="border-brand-border bg-brand-surface text-brand-ink hover:bg-brand-background inline-flex min-h-11 items-center justify-center rounded-xl border px-4 text-sm font-medium transition-colors disabled:opacity-60"
+              >
+                {es.admin.demo.resetCancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetMutation.mutate();
+                }}
+                disabled={resetMutation.isPending}
+                className="bg-brand-danger hover:opacity-90 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white transition-opacity disabled:opacity-60"
+              >
+                {resetMutation.isPending && <Loader2 className="size-4 animate-spin" />}
+                {resetMutation.isPending ? es.admin.demo.resetting : es.admin.demo.resetConfirm}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
