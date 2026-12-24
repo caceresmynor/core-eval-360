@@ -108,3 +108,99 @@ export interface SubmitAssignmentResponse {
   readonly status: 'COMPLETED';
   readonly completedAt: number;
 }
+
+export interface ProjectMetricsDto {
+  readonly totalAssignments: number;
+  readonly completedAssignments: number;
+  readonly pendingAssignments: number;
+  readonly completionRate: number;
+}
+
+export interface AdminProjectSummaryDto {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly status: ProjectStatus;
+  readonly startsAt: number | null;
+  readonly endsAt: number | null;
+  readonly createdAt: number;
+  readonly metrics: ProjectMetricsDto;
+}
+
+export interface AdminProjectsResponse {
+  readonly projects: readonly AdminProjectSummaryDto[];
+}
+
+export interface AdminAssignmentItemDto {
+  readonly id: string;
+  readonly evaluator: AuthUserDto;
+  readonly evaluatee: AuthUserDto;
+  readonly relationship: AssignmentRelationship;
+  readonly status: AssignmentStatus;
+  readonly completedAt: number | null;
+}
+
+export interface AdminProjectDetailDto extends AdminProjectSummaryDto {
+  readonly assignments: readonly AdminAssignmentItemDto[];
+}
+
+export interface IssuedMagicLinkItemDto {
+  readonly evaluatorId: string;
+  readonly evaluatorName: string;
+  readonly evaluatorEmail: string;
+  readonly pendingAssignments: number;
+  readonly previewUrl?: string;
+}
+
+export interface IssueProjectMagicLinksResponse {
+  readonly projectId: string;
+  readonly issuedCount: number;
+  readonly mode: 'preview' | 'resend';
+  readonly links?: readonly IssuedMagicLinkItemDto[];
+}
+
+export type ImportRowErrorCode =
+  | 'INVALID_EMAIL'
+  | 'REQUIRED_FIELD'
+  | 'INVALID_ROLE'
+  | 'SELF_ASSIGNMENT_FORBIDDEN'
+  | 'CROSS_TENANT_FORBIDDEN'
+  | 'EMAIL_BELONGS_TO_OTHER_TENANT';
+
+export interface ImportRowErrorDto {
+  readonly row: number;
+  readonly field: string;
+  readonly code: ImportRowErrorCode;
+  readonly message: string;
+}
+
+export interface ImportSummaryDto {
+  readonly success: boolean;
+  readonly totalRowsProcessed: number;
+  readonly assignmentsCreated: number;
+  readonly assignmentsSkipped: number;
+  readonly usersCreated: number;
+  readonly projectsCreated: number;
+  readonly errors: readonly ImportRowErrorDto[];
+}
+
+export interface ImportUploadResult {
+  readonly status: 200 | 207;
+  readonly summary: ImportSummaryDto;
+}
+
+export interface EntitySeedCountDto {
+  readonly created: number;
+  readonly existing: number;
+}
+
+export interface SeedSummaryDto {
+  readonly tenantSlug: string;
+  readonly tenantId: string;
+  readonly tenants: EntitySeedCountDto;
+  readonly users: EntitySeedCountDto;
+  readonly competencies: EntitySeedCountDto;
+  readonly questions: EntitySeedCountDto;
+  readonly projects: EntitySeedCountDto;
+  readonly assignments: EntitySeedCountDto;
+}

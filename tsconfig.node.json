@@ -15,6 +15,7 @@
     "src/api",
     "src/web/stores",
     "src/web/lib/api-types.ts",
+    "src/web/lib/admin-helpers.ts",
     "vite.config.ts",
     "vitest.config.ts",
     "drizzle.config.ts",
