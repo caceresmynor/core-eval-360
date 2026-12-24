@@ -102,12 +102,12 @@ export default tseslint.config(
     },
   },
 
-  // Tests and tooling run on Node.js.
+  // Tests, scripts and tooling run on Node.js.
   {
-    files: ['tests/**/*.ts', '*.config.{ts,js}', 'eslint.config.js'],
+    files: ['tests/**/*.ts', 'scripts/**/*.ts', '*.config.{ts,js}', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
     rules: {
-      // Tests read fixed, repository-local paths.
+      // Tests and build scripts read/write fixed, repository-local paths.
       'security/detect-non-literal-fs-filename': 'off',
     },
   },
