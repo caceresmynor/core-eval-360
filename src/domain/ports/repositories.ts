@@ -1,0 +1,225 @@
+import type {
+  Answer,
+  Assignment,
+  AuditLog,
+  Competency,
+  MagicLinkToken,
+  Project,
+  Question,
+  Session,
+  Tenant,
+  User,
+} from '../../shared/entities';
+import type {
+  AssignmentRelationship,
+  AssignmentStatus,
+  ProjectStatus,
+  QuestionType,
+  UserRole,
+} from '../../shared/types';
+
+/**
+ * Pure hexagonal repository ports (zero infrastructure imports).
+ *
+ * Zero-Trust Multi-Tenant rule (AGENTS.md §3):
+ * Every business repository method requires an explicit `tenantId` parameter
+ * that implementations MUST enforce in the SQL `WHERE` clause.
+ */
+
+export interface CreateTenantRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly brandingJson?: string | null;
+  readonly now: number;
+}
+
+export interface ITenantRepository {
+  findById(id: string): Promise<Tenant | null>;
+  findBySlug(slug: string): Promise<Tenant | null>;
+  create(input: CreateTenantRecord): Promise<Tenant>;
+  updateBranding(id: string, brandingJson: string | null, now: number): Promise<Tenant | null>;
+}
+
+export interface CreateUserRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly email: string;
+  readonly name: string;
+  readonly role: UserRole;
+  readonly passwordHash?: string | null;
+  readonly isActive?: boolean;
+  readonly now: number;
+}
+
+export interface IUserRepository {
+  findById(tenantId: string, id: string): Promise<User | null>;
+  findByEmail(tenantId: string, email: string): Promise<User | null>;
+  listByTenant(tenantId: string): Promise<readonly User[]>;
+  create(input: CreateUserRecord): Promise<User>;
+  updateRole(tenantId: string, id: string, role: UserRole, now: number): Promise<User | null>;
+  deactivate(tenantId: string, id: string, now: number): Promise<boolean>;
+}
+
+export interface CreateCompetencyRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly name: string;
+  readonly description?: string | null;
+  readonly displayOrder?: number;
+  readonly now: number;
+}
+
+export interface ICompetencyRepository {
+  findById(tenantId: string, id: string): Promise<Competency | null>;
+  findByName(tenantId: string, name: string): Promise<Competency | null>;
+  listByTenant(tenantId: string): Promise<readonly Competency[]>;
+  create(input: CreateCompetencyRecord): Promise<Competency>;
+  delete(tenantId: string, id: string): Promise<boolean>;
+}
+
+export interface CreateQuestionRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly competencyId: string;
+  readonly prompt: string;
+  readonly type: QuestionType;
+  readonly scaleMin?: number;
+  readonly scaleMax?: number;
+  readonly isRequired?: boolean;
+  readonly displayOrder?: number;
+  readonly now: number;
+}
+
+export interface IQuestionRepository {
+  findById(tenantId: string, id: string): Promise<Question | null>;
+  findByPrompt(tenantId: string, competencyId: string, prompt: string): Promise<Question | null>;
+  listByTenant(tenantId: string): Promise<readonly Question[]>;
+  listByCompetency(tenantId: string, competencyId: string): Promise<readonly Question[]>;
+  create(input: CreateQuestionRecord): Promise<Question>;
+  delete(tenantId: string, id: string): Promise<boolean>;
+}
+
+export interface CreateProjectRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly name: string;
+  readonly description?: string | null;
+  readonly status?: ProjectStatus;
+  readonly startsAt?: number | null;
+  readonly endsAt?: number | null;
+  readonly now: number;
+}
+
+export interface IProjectRepository {
+  findById(tenantId: string, id: string): Promise<Project | null>;
+  findByName(tenantId: string, name: string): Promise<Project | null>;
+  listByTenant(tenantId: string): Promise<readonly Project[]>;
+  create(input: CreateProjectRecord): Promise<Project>;
+  updateStatus(tenantId: string, id: string, status: ProjectStatus, now: number): Promise<Project | null>;
+  delete(tenantId: string, id: string): Promise<boolean>;
+}
+
+export interface CreateAssignmentRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly evaluatorId: string;
+  readonly evaluateeId: string;
+  readonly relationship?: AssignmentRelationship;
+  readonly status?: AssignmentStatus;
+  readonly now: number;
+}
+
+export interface IAssignmentRepository {
+  findById(tenantId: string, id: string): Promise<Assignment | null>;
+  findByNaturalKey(
+    tenantId: string,
+    projectId: string,
+    evaluatorId: string,
+    evaluateeId: string,
+  ): Promise<Assignment | null>;
+  listByProject(tenantId: string, projectId: string): Promise<readonly Assignment[]>;
+  listByEvaluator(tenantId: string, evaluatorId: string): Promise<readonly Assignment[]>;
+  create(input: CreateAssignmentRecord): Promise<Assignment>;
+  markCompleted(tenantId: string, id: string, completedAt: number): Promise<Assignment | null>;
+  delete(tenantId: string, id: string): Promise<boolean>;
+}
+
+export interface UpsertAnswerRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly assignmentId: string;
+  readonly questionId: string;
+  readonly ratingValue?: number | null;
+  readonly textValue?: string | null;
+  readonly now: number;
+}
+
+export interface IAnswerRepository {
+  findById(tenantId: string, id: string): Promise<Answer | null>;
+  listByAssignment(tenantId: string, assignmentId: string): Promise<readonly Answer[]>;
+  upsert(input: UpsertAnswerRecord): Promise<Answer>;
+  deleteByAssignment(tenantId: string, assignmentId: string): Promise<number>;
+}
+
+export interface CreateSessionRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly userId: string;
+  readonly tokenHash: string;
+  readonly expiresAt: number;
+  readonly userAgent?: string | null;
+  readonly now: number;
+}
+
+export interface ISessionRepository {
+  findByTokenHash(tokenHash: string): Promise<Session | null>;
+  listByUser(tenantId: string, userId: string): Promise<readonly Session[]>;
+  create(input: CreateSessionRecord): Promise<Session>;
+  revoke(tenantId: string, id: string, revokedAt: number): Promise<boolean>;
+  revokeAllForUser(tenantId: string, userId: string, revokedAt: number): Promise<number>;
+}
+
+export interface CreateMagicLinkRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly userId: string;
+  readonly tokenHash: string;
+  readonly expiresAt: number;
+  readonly createdIpHash?: string | null;
+  readonly now: number;
+}
+
+export interface IMagicLinkRepository {
+  findByTokenHash(tokenHash: string): Promise<MagicLinkToken | null>;
+  create(input: CreateMagicLinkRecord): Promise<MagicLinkToken>;
+  markUsed(tenantId: string, id: string, usedAt: number): Promise<boolean>;
+}
+
+export interface CreateAuditLogRecord {
+  readonly id: string;
+  readonly tenantId: string | null;
+  readonly actorUserId?: string | null;
+  readonly action: string;
+  readonly resourceType: string;
+  readonly resourceId?: string | null;
+  readonly metadataJson?: string | null;
+  readonly requestId?: string | null;
+  readonly now: number;
+}
+
+export interface IAuditLogRepository {
+  append(input: CreateAuditLogRecord): Promise<AuditLog>;
+  listByTenant(tenantId: string, limit?: number): Promise<readonly AuditLog[]>;
+}
+
+export interface DbHealthStatus {
+  readonly connected: boolean;
+  readonly schemaReady: boolean;
+}
+
+/** Port for checking database connectivity and migration readiness. */
+export interface IHealthProbe {
+  checkDatabase(): Promise<DbHealthStatus>;
+}

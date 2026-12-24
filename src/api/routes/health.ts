@@ -6,17 +6,19 @@ import type { AppEnv } from '../types';
 
 /** Public liveness endpoint. Exposes no secrets, configuration values or PII. */
 export function healthRoutes(clock: IClock) {
-  return new Hono<AppEnv>().get('/health', (c) =>
-    c.json(
+  return new Hono<AppEnv>().get('/health', async (c) => {
+    const dbStatus = await c.var.container.healthProbe.checkDatabase();
+    return c.json(
       buildHealthReport(
         {
-          // Equivalent to `Boolean(c.env?.DB)`, but validated by Zod in `loadConfig`.
           dbBound: c.var.config.dbBound,
+          dbConnected: dbStatus.connected,
+          schemaReady: dbStatus.schemaReady,
           requestId: c.var.requestId,
         },
         clock,
       ),
       200,
-    ),
-  );
+    );
+  });
 }

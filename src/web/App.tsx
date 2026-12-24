@@ -1,12 +1,20 @@
+import type { HealthResponse } from '../shared/types';
 import { StatusRow, type Tone } from './components/StatusRow';
 import { useHealth, type HealthState } from './hooks/use-health';
 import { es } from './i18n/es';
 
 const t = es;
 
+function databaseStatus(data: HealthResponse): { tone: Tone; label: string } {
+  if (!data.dbBound) return { tone: 'warning', label: t.status.dbPendingBinding };
+  if (!data.dbConnected) return { tone: 'danger', label: t.status.dbDisconnected };
+  if (!data.schemaReady) return { tone: 'warning', label: t.status.dbPendingMigration };
+  return { tone: 'success', label: t.status.dbReady };
+}
+
 function overall(state: HealthState): { tone: Tone; label: string } {
   if (state.kind === 'error') return { tone: 'danger', label: t.status.overallDown };
-  if (state.kind === 'ready' && !state.data.dbBound) {
+  if (state.kind === 'ready' && (!state.data.dbConnected || !state.data.schemaReady)) {
     return { tone: 'warning', label: t.status.overallDegraded };
   }
   return { tone: 'success', label: t.status.overallOk };
@@ -29,6 +37,7 @@ function formatTimestamp(iso: string): string {
 export function App() {
   const { state, refreshing, refresh } = useHealth();
   const summary = overall(state);
+  const dbStatus = state.kind === 'ready' ? databaseStatus(state.data) : null;
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)] sm:px-6">
@@ -86,11 +95,9 @@ export function App() {
                 ) : (
                   <dl className="divide-brand-border mt-2 divide-y">
                     <StatusRow label={t.status.api} value={t.status.operational} tone="success" />
-                    <StatusRow
-                      label={t.status.database}
-                      value={state.data.dbBound ? t.status.dbBound : t.status.dbPending}
-                      tone={state.data.dbBound ? 'success' : 'warning'}
-                    />
+                    {dbStatus && (
+                      <StatusRow label={t.status.database} value={dbStatus.label} tone={dbStatus.tone} />
+                    )}
                     <StatusRow label={t.status.version} value={state.data.version} mono />
                     <StatusRow label={t.status.requestId} value={state.data.requestId} mono />
                     <StatusRow label={t.status.checkedAt} value={formatTimestamp(state.data.timestamp)} />

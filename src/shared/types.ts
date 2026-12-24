@@ -1,4 +1,11 @@
-import type { ASSIGNMENT_STATUSES, QUESTION_TYPES, SERVICE_NAME, USER_ROLES } from './constants';
+import type {
+  ASSIGNMENT_RELATIONSHIPS,
+  ASSIGNMENT_STATUSES,
+  PROJECT_STATUSES,
+  QUESTION_TYPES,
+  SERVICE_NAME,
+  USER_ROLES,
+} from './constants';
 
 /** Nominal ("branded") type helper to avoid mixing structurally identical IDs. */
 export type Brand<T, B extends string> = T & { readonly __brand: B };
@@ -12,6 +19,8 @@ export type UnixMillis = Brand<number, 'UnixMillis'>;
 
 export type UserRole = (typeof USER_ROLES)[number];
 export type QuestionType = (typeof QUESTION_TYPES)[number];
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+export type AssignmentRelationship = (typeof ASSIGNMENT_RELATIONSHIPS)[number];
 export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
 
 /** JSON-serialisable value (used for log context and error details). */
@@ -24,6 +33,8 @@ export interface HealthResponse {
   service: typeof SERVICE_NAME;
   version: string;
   dbBound: boolean;
+  dbConnected: boolean;
+  schemaReady: boolean;
   requestId: string;
   timestamp: string;
 }

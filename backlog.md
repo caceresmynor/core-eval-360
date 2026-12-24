@@ -6,8 +6,6 @@
 
 ### Fase 1 — Fundación, BD y Seguridad
 
-- [ ] **DB-01:** Esquema Drizzle portable (SQLite/D1 ↔ PostgreSQL) con las 7 entidades (`tenants`, `users`, `competencies`, `questions`, `projects`, `assignments`, `answers`) + `magic_link_tokens`, `sessions`, `audit_logs`; restricciones `CHECK`, claves únicas y migraciones D1. Habilitar binding `DB` en `wrangler.jsonc`.
-- [ ] **DB-02:** Seed demo idempotente: 1 Tenant, 5 Users, 2 Competencies, 4 Questions, 1 Project y 10 Assignments cruzados (sin auto-asignación).
 - [ ] **SEC-01:** Auth con Magic Links + sesiones seguras + RBAC _default-deny_ + aislamiento Multi-Tenant + `audit_logs` + rate limiting.
 
 ### Fase 2 — Motor de Datos y APIs Core
@@ -29,7 +27,8 @@
 
 ## 🚀 Doing
 
-_(Sin tareas en progreso.)_
+- [ ] **DB-01:** Esquema Drizzle portable (SQLite/D1 ↔ PostgreSQL) con las 7 entidades (`tenants`, `users`, `competencies`, `questions`, `projects`, `assignments`, `answers`) + `magic_link_tokens`, `sessions`, `audit_logs`; restricciones `CHECK`, claves únicas y migraciones D1. Habilitar binding `DB` en `wrangler.jsonc`. → `feature/DB-01-DB-02-drizzle-d1-seed`
+- [ ] **DB-02:** Seed demo idempotente: 1 Tenant, 5 Users, 2 Competencies, 4 Questions, 1 Project y 10 Assignments cruzados (sin auto-asignación). → `feature/DB-01-DB-02-drizzle-d1-seed`
 
 ## ✅ Done
 

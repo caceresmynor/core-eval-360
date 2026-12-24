@@ -19,23 +19,32 @@
   "vars": {
     "APP_ENV": "production",
     "LOG_LEVEL": "info",
+    "DEMO_MODE": "true",
   },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "core-eval-360-db",
+      "database_id": "70673794-1089-4939-bde1-1454b5c258a6",
+      "migrations_dir": "migrations",
+    },
+  ],
 
   "previews": {
     "vars": {
       "APP_ENV": "preview",
       "LOG_LEVEL": "info",
+      "DEMO_MODE": "true",
     },
+    // NOTE: In commercial/production phase, point previews to a dedicated staging D1 database.
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "core-eval-360-db",
+        "database_id": "70673794-1089-4939-bde1-1454b5c258a6",
+        "migrations_dir": "migrations",
+      },
+    ],
   },
-
-  // DB-01: create the database and uncomment this block.
-  //   pnpm wrangler d1 create core-eval-360
-  // "d1_databases": [
-  //   {
-  //     "binding": "DB",
-  //     "database_name": "core-eval-360",
-  //     "database_id": "<paste-database-id>",
-  //     "migrations_dir": "migrations",
-  //   },
-  // ],
 }

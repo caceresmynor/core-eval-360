@@ -28,6 +28,10 @@ export const USER_ROLES = ['ADMIN', 'MANAGER', 'EMPLOYEE'] as const;
 
 export const QUESTION_TYPES = ['RATING', 'OPEN'] as const;
 
+export const PROJECT_STATUSES = ['DRAFT', 'ACTIVE', 'CLOSED'] as const;
+
+export const ASSIGNMENT_RELATIONSHIPS = ['MANAGER', 'PEER', 'DIRECT_REPORT', 'OTHER'] as const;
+
 export const ASSIGNMENT_STATUSES = ['PENDING', 'COMPLETED'] as const;
 
 /** Rating scale bounds for `RATING` questions (inclusive). */

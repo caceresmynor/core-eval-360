@@ -4,12 +4,14 @@ import type { IClock } from '../ports/clock';
 
 export interface HealthInput {
   dbBound: boolean;
+  dbConnected: boolean;
+  schemaReady: boolean;
   requestId: string;
 }
 
 /**
  * Builds the service health report. Pure domain logic: infrastructure facts
- * (e.g. whether a DB binding exists) are provided by the caller.
+ * (DB binding, connectivity and migration status) are provided by the caller.
  */
 export function buildHealthReport(input: HealthInput, clock: IClock): HealthResponse {
   return {
@@ -17,6 +19,8 @@ export function buildHealthReport(input: HealthInput, clock: IClock): HealthResp
     service: SERVICE_NAME,
     version: APP_VERSION,
     dbBound: input.dbBound,
+    dbConnected: input.dbConnected,
+    schemaReady: input.schemaReady,
     requestId: input.requestId,
     timestamp: new Date(clock.now()).toISOString(),
   };
