@@ -1,15 +1,7 @@
 import type { IMailer, MagicLinkMailPayload, MailDispatchResult } from '../../domain/ports/mailer';
+import { buildMagicLinkEmailTemplate } from '../../domain/services/email-template';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
 
 export interface ResendMailerOptions {
   readonly apiKey: string;
@@ -17,9 +9,36 @@ export interface ResendMailerOptions {
   readonly fetchFn?: typeof fetch;
 }
 
+function parseProviderErrorMessage(raw: unknown): string | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const msg: unknown = Reflect.get(raw, 'message');
+  return typeof msg === 'string' && msg.trim().length > 0 ? msg.trim() : null;
+}
+
+function formatResendFailure(status: number, providerMessage: string | null): string {
+  const lower = (providerMessage ?? '').toLowerCase();
+  if (
+    status === 403 &&
+    (lower.includes('testing emails') || lower.includes('verify a domain') || lower.includes('own email'))
+  ) {
+    return 'Resend en modo sandbox (403): verifica tu dominio en Resend o envía únicamente a tu correo verificado.';
+  }
+  if (status === 422) {
+    return 'Resend rechazó el remitente o destinatario (422): verifica RESEND_FROM_EMAIL y el formato del correo.';
+  }
+  if (status === 401) {
+    return 'Credencial RESEND_API_KEY inválida o revocada (401).';
+  }
+  if (status === 429) {
+    return 'Límite de envíos de Resend alcanzado temporalmente (429). Intenta nuevamente en unos minutos.';
+  }
+  return `El proveedor de correo rechazó la solicitud (HTTP ${String(status)}).`;
+}
+
 /**
  * Production mailer adapter using Resend HTTP API via Web Standard `fetch`.
  * 100% portable between Cloudflare Workers and Node.js 22 (and swappable for AWS SES).
+ * Never throws unhandled provider errors or leaks API keys.
  */
 export class ResendMailer implements IMailer {
   private readonly apiKey: string;
@@ -33,51 +52,54 @@ export class ResendMailer implements IMailer {
   }
 
   async sendMagicLink(payload: MagicLinkMailPayload): Promise<MailDispatchResult> {
-    const safeTenant = escapeHtml(payload.tenantName);
-    const safeName = escapeHtml(payload.toName);
-    const safeUrl = escapeHtml(payload.magicLinkUrl);
-    const projectLine = payload.projectName
-      ? `<p>Proyecto: <strong>${escapeHtml(payload.projectName)}</strong></p>`
-      : '';
+    const rendered = buildMagicLinkEmailTemplate(payload);
 
-    const subject = payload.projectName
-      ? `${payload.tenantName} — Tu enlace de acceso (${payload.projectName})`
-      : `${payload.tenantName} — Tu enlace de acceso`;
-
-    const html = [
-      `<p>Hola ${safeName},</p>`,
-      `<p>Usa el siguiente enlace de un solo uso para ingresar a <strong>${safeTenant}</strong>:</p>`,
-      projectLine,
-      `<p><a href="${safeUrl}">Ingresar ahora</a></p>`,
-      `<p>Este enlace expira en ${String(payload.expiresInMinutes)} minutos.</p>`,
-    ].join('');
-
-    const text = [
-      `Hola ${payload.toName},`,
-      `Usa este enlace de un solo uso para ingresar a ${payload.tenantName}:`,
-      payload.magicLinkUrl,
-      `Este enlace expira en ${String(payload.expiresInMinutes)} minutos.`,
-    ].join('\n\n');
-
-    const response = await this.fetchFn(RESEND_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: this.from,
-        to: [payload.toEmail],
-        subject,
-        html,
-        text,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Email provider rejected request with status ${String(response.status)}`);
+    let response: Response;
+    try {
+      response = await this.fetchFn(RESEND_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: this.from,
+          to: [payload.toEmail],
+          subject: rendered.subject,
+          html: rendered.html,
+          text: rendered.text,
+        }),
+      });
+    } catch {
+      return {
+        mode: 'resend',
+        status: 'failed',
+        delivered: false,
+        errorReason: 'No fue posible conectar con el proveedor de correo (Resend).',
+      };
     }
 
-    return { mode: 'resend', delivered: true };
+    if (!response.ok) {
+      let providerMessage: string | null;
+      try {
+        const errorBody: unknown = await response.json();
+        providerMessage = parseProviderErrorMessage(errorBody);
+      } catch {
+        providerMessage = null;
+      }
+
+      return {
+        mode: 'resend',
+        status: 'failed',
+        delivered: false,
+        errorReason: formatResendFailure(response.status, providerMessage),
+      };
+    }
+
+    return {
+      mode: 'resend',
+      status: 'sent',
+      delivered: true,
+    };
   }
 }

@@ -45,6 +45,8 @@ export function adminProjectRoutes() {
     if (!projectId) throw new ValidationError('Identificador de proyecto inválido.');
 
     let evaluatorId: string | undefined;
+    let channel: 'email' | 'whatsapp' | 'both' | undefined;
+    let isReminder: boolean | undefined;
     const contentLength = c.req.header('content-length');
     const contentType = c.req.header('content-type') ?? '';
     if (contentType.includes('application/json') && contentLength !== '0') {
@@ -61,6 +63,8 @@ export function adminProjectRoutes() {
           });
         }
         evaluatorId = parsed.data.evaluatorId;
+        channel = parsed.data.channel;
+        isReminder = parsed.data.isReminder;
       }
     }
 
@@ -70,6 +74,8 @@ export function adminProjectRoutes() {
       projectId,
       {
         evaluatorId,
+        channel,
+        isReminder,
         baseUrl: resolveBaseUrl(c),
         requestId: c.var.requestId,
       },

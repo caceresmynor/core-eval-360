@@ -12,13 +12,20 @@ export interface MagicLinkMailPayload {
   readonly magicLinkUrl: string;
   readonly expiresInMinutes: number;
   readonly projectName?: string;
+  readonly isReminder?: boolean;
+  readonly pendingAssignments?: number;
 }
+
+export type MailDeliveryStatus = 'sent' | 'preview' | 'failed';
 
 export interface MailDispatchResult {
   readonly mode: 'preview' | 'resend';
+  readonly status: MailDeliveryStatus;
   readonly delivered: boolean;
   /** Populated ONLY in preview mode for live demos/tests. Never logged. */
   readonly previewUrl?: string;
+  /** Safe, human-readable error reason when `status === 'failed'`. Never contains secrets. */
+  readonly errorReason?: string;
 }
 
 export interface IMailer {

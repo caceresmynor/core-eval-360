@@ -14,8 +14,11 @@ export interface Bindings {
   EMAIL_MODE?: string;
   APP_BASE_URL?: string;
   RESEND_API_KEY?: string;
+  RESEND_FROM_EMAIL?: string;
   EMAIL_FROM?: string;
 }
+
+export const DEFAULT_RESEND_FROM_EMAIL = 'Evaluación 360° <onboarding@resend.dev>' as const;
 
 export const APP_ENVIRONMENTS = ['development', 'test', 'preview', 'production'] as const;
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
@@ -52,6 +55,7 @@ const configSchema = z.object({
   EMAIL_MODE: z.enum(EMAIL_MODES).default('preview'),
   APP_BASE_URL: optionalBaseUrl,
   RESEND_API_KEY: optionalNonEmptyString,
+  RESEND_FROM_EMAIL: optionalNonEmptyString,
   EMAIL_FROM: optionalNonEmptyString,
   DB: d1BindingSchema.optional(),
 });
@@ -101,6 +105,7 @@ export function loadConfig(env: Bindings | undefined): AppConfig {
     EMAIL_MODE: source.EMAIL_MODE,
     APP_BASE_URL: source.APP_BASE_URL,
     RESEND_API_KEY: source.RESEND_API_KEY,
+    RESEND_FROM_EMAIL: source.RESEND_FROM_EMAIL,
     EMAIL_FROM: source.EMAIL_FROM,
     DB: source.DB,
   });
@@ -118,7 +123,7 @@ export function loadConfig(env: Bindings | undefined): AppConfig {
     emailMode: parsed.data.EMAIL_MODE,
     appBaseUrl: parsed.data.APP_BASE_URL,
     resendApiKey: parsed.data.RESEND_API_KEY,
-    emailFrom: parsed.data.EMAIL_FROM ?? 'no-reply@example.com',
+    emailFrom: parsed.data.RESEND_FROM_EMAIL ?? parsed.data.EMAIL_FROM ?? DEFAULT_RESEND_FROM_EMAIL,
     db: parsed.data.DB,
     dbBound: parsed.data.DB !== undefined,
   });
