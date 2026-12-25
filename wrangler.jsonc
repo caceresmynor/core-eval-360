@@ -22,7 +22,7 @@
     "LOG_LEVEL": "info",
     "DEMO_MODE": "true",
     "EMAIL_MODE": "preview",
-    "RESEND_FROM_EMAIL": "Evaluación 360° <onboarding@resend.dev>",
+    "RESEND_FROM_EMAIL": "Evaluacion 360 <onboarding@resend.dev>",
   },
 
   "d1_databases": [
@@ -40,7 +40,7 @@
       "LOG_LEVEL": "info",
       "DEMO_MODE": "true",
       "EMAIL_MODE": "preview",
-      "RESEND_FROM_EMAIL": "Evaluación 360° <onboarding@resend.dev>",
+      "RESEND_FROM_EMAIL": "Evaluacion 360 <onboarding@resend.dev>",
     },
     // NOTE: In commercial/production phase, point previews to a dedicated staging D1 database.
     "d1_databases": [

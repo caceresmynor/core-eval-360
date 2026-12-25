@@ -18,7 +18,7 @@ export interface Bindings {
   EMAIL_FROM?: string;
 }
 
-export const DEFAULT_RESEND_FROM_EMAIL = 'Evaluación 360° <onboarding@resend.dev>' as const;
+export const DEFAULT_RESEND_FROM_EMAIL = 'Evaluacion 360 <onboarding@resend.dev>' as const;
 
 export const APP_ENVIRONMENTS = ['development', 'test', 'preview', 'production'] as const;
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;

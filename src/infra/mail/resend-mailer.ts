@@ -35,46 +35,73 @@ function formatResendFailure(status: number, providerMessage: string | null): st
   return `El proveedor de correo rechazó la solicitud (HTTP ${String(status)}).`;
 }
 
+function logMailFailure(errorCode: string, httpStatus?: number): void {
+  // Structured error log strictly without PII, emails, tokens, or API keys.
+  // eslint-disable-next-line no-console
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      msg: 'mail.resend.failed',
+      errorCode,
+      ...(httpStatus !== undefined ? { httpStatus } : {}),
+      timestamp: new Date().toISOString(),
+    }),
+  );
+}
+
 /**
  * Production mailer adapter using Resend HTTP API via Web Standard `fetch`.
- * 100% portable between Cloudflare Workers and Node.js 22 (and swappable for AWS SES).
- * Never throws unhandled provider errors or leaks API keys.
+ * 100% portable between Cloudflare Workers (`workerd`) and Node.js 22 (and swappable for AWS SES).
+ *
+ * IMPORTANT: Always invoke `globalThis.fetch` unbound (never as `this.fetchFn(...)`),
+ * because Cloudflare Workers throws `TypeError: Illegal invocation` when `fetch` receives
+ * a non-global `this` binding.
  */
 export class ResendMailer implements IMailer {
   private readonly apiKey: string;
   private readonly from: string;
-  private readonly fetchFn: typeof fetch;
+  private readonly fetchOverride: typeof fetch | undefined;
 
   constructor(options: ResendMailerOptions) {
     this.apiKey = options.apiKey;
     this.from = options.from;
-    this.fetchFn = options.fetchFn ?? fetch;
+    this.fetchOverride = options.fetchFn;
   }
 
   async sendMagicLink(payload: MagicLinkMailPayload): Promise<MailDispatchResult> {
     const rendered = buildMagicLinkEmailTemplate(payload);
+    const requestInit: RequestInit = {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: this.from,
+        to: [payload.toEmail],
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+      }),
+    };
 
     let response: Response;
     try {
-      response = await this.fetchFn(RESEND_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: this.from,
-          to: [payload.toEmail],
-          subject: rendered.subject,
-          html: rendered.html,
-          text: rendered.text,
-        }),
-      });
-    } catch {
+      const fetchCall = this.fetchOverride;
+      response = fetchCall
+        ? await fetchCall(RESEND_ENDPOINT, requestInit)
+        : await globalThis.fetch(RESEND_ENDPOINT, requestInit);
+    } catch (err) {
+      const errorCode =
+        err instanceof TypeError && err.message.toLowerCase().includes('illegal invocation')
+          ? 'FETCH_ILLEGAL_INVOCATION'
+          : 'NETWORK_ERROR';
+      logMailFailure(errorCode);
       return {
         mode: 'resend',
         status: 'failed',
         delivered: false,
+        errorCode,
         errorReason: 'No fue posible conectar con el proveedor de correo (Resend).',
       };
     }
@@ -88,10 +115,15 @@ export class ResendMailer implements IMailer {
         providerMessage = null;
       }
 
+      const errorCode = `HTTP_${String(response.status)}`;
+      logMailFailure(errorCode, response.status);
+
       return {
         mode: 'resend',
         status: 'failed',
         delivered: false,
+        httpStatus: response.status,
+        errorCode,
         errorReason: formatResendFailure(response.status, providerMessage),
       };
     }

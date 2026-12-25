@@ -138,7 +138,12 @@ export class AuthService {
       action: 'AUTH_MAGIC_LINK_REQUESTED',
       resourceType: 'magic_link_token',
       resourceId: tokenId,
-      metadataJson: JSON.stringify({ mode: mailResult.mode }),
+      metadataJson: JSON.stringify({
+        mode: mailResult.mode,
+        deliveryStatus: mailResult.status,
+        ...(mailResult.httpStatus !== undefined ? { httpStatus: mailResult.httpStatus } : {}),
+        ...(mailResult.errorCode !== undefined ? { errorCode: mailResult.errorCode } : {}),
+      }),
       requestId: metadata.requestId ?? null,
       now,
     });
