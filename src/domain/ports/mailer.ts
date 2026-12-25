@@ -26,6 +26,10 @@ export interface MailDispatchResult {
   readonly previewUrl?: string;
   /** Safe, human-readable error reason when `status === 'failed'`. Never contains secrets. */
   readonly errorReason?: string;
+  /** Non-PII diagnostic HTTP status returned by the mail provider when failed. */
+  readonly httpStatus?: number;
+  /** Non-PII machine-readable failure code (e.g. NETWORK_ERROR, HTTP_403). */
+  readonly errorCode?: string;
 }
 
 export interface IMailer {
