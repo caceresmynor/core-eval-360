@@ -12,6 +12,7 @@ function toUser(row: typeof users.$inferSelect): User {
     tenantId: row.tenantId,
     email: row.email,
     name: row.name,
+    phone: row.phone,
     role: row.role as UserRole,
     passwordHash: row.passwordHash,
     isActive: row.isActive === 1,
@@ -77,6 +78,7 @@ export class D1UserRepository implements IUserRepository {
       tenantId: input.tenantId,
       email: input.email.trim().toLowerCase(),
       name: input.name.trim(),
+      phone: input.phone ?? null,
       role: input.role,
       passwordHash: input.passwordHash ?? null,
       isActive: input.isActive === false ? 0 : 1,
@@ -93,6 +95,15 @@ export class D1UserRepository implements IUserRepository {
     const rows = await this.db
       .update(users)
       .set({ role, updatedAt: now })
+      .where(and(eq(users.tenantId, tenantId), eq(users.id, id)))
+      .returning();
+    return rows[0] ? toUser(rows[0]) : null;
+  }
+
+  async updatePhone(tenantId: string, id: string, phone: string | null, now: number): Promise<User | null> {
+    const rows = await this.db
+      .update(users)
+      .set({ phone, updatedAt: now })
       .where(and(eq(users.tenantId, tenantId), eq(users.id, id)))
       .returning();
     return rows[0] ? toUser(rows[0]) : null;

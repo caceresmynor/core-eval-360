@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -120,16 +120,21 @@ export function createNodeSqliteD1(
 
   if (options.autoMigrate !== false) {
     const migrationsDir = options.migrationsDir ?? resolve(process.cwd(), 'migrations');
-    const initialSqlPath = join(migrationsDir, '0001_initial.sql');
-    // Path is restricted to the fixed migrations directory + literal filename.
+    // Path is restricted to the fixed migrations directory.
     // eslint-disable-next-line security/detect-non-literal-fs-filename
-    if (existsSync(initialSqlPath)) {
+    if (existsSync(migrationsDir)) {
       const hasTenants = sqlite
         .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tenants'")
         .get();
       if (!hasTenants) {
         // eslint-disable-next-line security/detect-non-literal-fs-filename
-        sqlite.exec(readFileSync(initialSqlPath, 'utf8'));
+        const files = readdirSync(migrationsDir)
+          .filter((f) => f.endsWith('.sql'))
+          .sort();
+        for (const file of files) {
+          // eslint-disable-next-line security/detect-non-literal-fs-filename
+          sqlite.exec(readFileSync(join(migrationsDir, file), 'utf8'));
+        }
       }
     }
   }
@@ -240,6 +245,7 @@ export function bindingsFromEnv(env: NodeJS.ProcessEnv, db?: D1Database): Bindin
     EMAIL_MODE: env['EMAIL_MODE'] ?? 'preview',
     ...(env['APP_BASE_URL'] ? { APP_BASE_URL: env['APP_BASE_URL'] } : {}),
     ...(env['RESEND_API_KEY'] ? { RESEND_API_KEY: env['RESEND_API_KEY'] } : {}),
+    ...(env['RESEND_FROM_EMAIL'] ? { RESEND_FROM_EMAIL: env['RESEND_FROM_EMAIL'] } : {}),
     ...(env['EMAIL_FROM'] ? { EMAIL_FROM: env['EMAIL_FROM'] } : {}),
     ...(db ? { DB: db } : {}),
   };

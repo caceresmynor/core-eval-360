@@ -119,6 +119,8 @@ export const saveDraftAnswersBodySchema = z.strictObject({
 
 export const issueProjectMagicLinksBodySchema = z.strictObject({
   evaluatorId: z.string().trim().min(1).max(128).optional(),
+  channel: z.enum(['email', 'whatsapp', 'both']).optional(),
+  isReminder: z.boolean().optional(),
 });
 
 export const importRowInputSchema = z.strictObject({
@@ -130,6 +132,8 @@ export const importRowInputSchema = z.strictObject({
   ProjectName: z.string().max(200).optional(),
   TenantName: z.string().max(200).optional(),
   Role: z.string().max(64).optional(),
+  EvaluatorPhone: z.string().max(64).optional(),
+  EvaluateePhone: z.string().max(64).optional(),
 });
 
 export const importRowsBodySchema = z.strictObject({

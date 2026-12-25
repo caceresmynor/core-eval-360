@@ -48,6 +48,7 @@ export interface CreateUserRecord {
   readonly tenantId: string;
   readonly email: string;
   readonly name: string;
+  readonly phone?: string | null;
   readonly role: UserRole;
   readonly passwordHash?: string | null;
   readonly isActive?: boolean;
@@ -63,6 +64,7 @@ export interface IUserRepository {
   listByTenant(tenantId: string): Promise<readonly User[]>;
   create(input: CreateUserRecord): Promise<User>;
   updateRole(tenantId: string, id: string, role: UserRole, now: number): Promise<User | null>;
+  updatePhone(tenantId: string, id: string, phone: string | null, now: number): Promise<User | null>;
   deactivate(tenantId: string, id: string, now: number): Promise<boolean>;
 }
 

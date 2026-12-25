@@ -1,6 +1,7 @@
 import type {
   ASSIGNMENT_RELATIONSHIPS,
   ASSIGNMENT_STATUSES,
+  DISTRIBUTION_CHANNELS,
   PROJECT_STATUSES,
   QUESTION_TYPES,
   SERVICE_NAME,
@@ -22,6 +23,7 @@ export type QuestionType = (typeof QUESTION_TYPES)[number];
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 export type AssignmentRelationship = (typeof ASSIGNMENT_RELATIONSHIPS)[number];
 export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
+export type DistributionChannel = (typeof DISTRIBUTION_CHANNELS)[number];
 
 /** JSON-serialisable value (used for log context and error details). */
 export type JsonPrimitive = string | number | boolean | null;

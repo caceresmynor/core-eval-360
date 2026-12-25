@@ -22,7 +22,7 @@ _(Todas las tareas de Fase 4 están en Doing o Done.)_
 
 ## 🚀 Doing
 
-_(Sin tareas pendientes — 100 % del backlog MVP v2 Enterprise completado en `2.0.0-rc.1`.)_
+_(Sin tareas pendientes.)_
 
 ## ✅ Done
 
@@ -39,3 +39,4 @@ _(Sin tareas pendientes — 100 % del backlog MVP v2 Enterprise completado en `2
 - [x] **FRONT-04:** Pulido visual y UX Enterprise Mobile-First: paleta corporativa Light-First + toggle Claro/Oscuro, escala 1–7 simétrica y Vista Matriz adaptativa móvil sin recortes. → [`feature/FRONT-04-enterprise-ui-polish`](https://github.com/caceresmynor/core-eval-360/pull/8) (PR #8)
 - [x] **QA-01:** Pruebas unitarias, de integración E2E de ciclo completo y negativas de fuga Multi-Tenant/RBAC. → [`feature/QA-01-INF-02-hardening-portability`](https://github.com/caceresmynor/core-eval-360/pull/9) (PR #9)
 - [x] **INF-02:** Hardening SAST (Opengrep), guía `docs/MIGRATION_AWS_PG.md`, `Dockerfile` multi-stage y validación de runtime Node.js 22. → [`feature/QA-01-INF-02-hardening-portability`](https://github.com/caceresmynor/core-eval-360/pull/9) (PR #9)
+- [x] **DIST-01:** Distribución real de invitaciones y recordatorios por Correo HTML (Resend), WhatsApp 1-Clic (`wa.me`), teléfono opcional (`users.phone`) y TTL diferenciado de 72h para enlaces Admin. → [`feature/DIST-01-email-whatsapp-reminders`](https://github.com/caceresmynor/core-eval-360/pull/11) (PR #11)

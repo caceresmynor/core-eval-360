@@ -9,7 +9,7 @@ import type { ImportSummary } from '../src/domain/services/import-service';
 import { sanitizeSpreadsheetCell } from '../src/domain/utils/spreadsheet-security';
 import type { Bindings } from '../src/infra/config';
 import { ExcelSpreadsheetReader, ExcelSpreadsheetWriter } from '../src/infra/excel/excel-adapter';
-import { AUTH, IMPORT_EXCEL_HEADERS, LIMITS } from '../src/shared/constants';
+import { AUTH, IMPORT_EXCEL_HEADERS, IMPORT_TEMPLATE_HEADERS, LIMITS } from '../src/shared/constants';
 import type { ErrorEnvelope, SuccessEnvelope } from '../src/shared/envelope';
 import { createTestApp, FIXED_NOW, testEnv } from './helpers';
 import { createTestSqliteDb, type TestSqliteDb } from './sqlite-d1';
@@ -107,13 +107,13 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     expect(tplRes.headers.get('content-disposition')).toContain('core-eval-360-template.xlsx');
     const tplBytes = new Uint8Array(await tplRes.arrayBuffer());
     const tplRows = await reader.readFirstSheet(tplBytes);
-    expect(tplRows[0]).toEqual([...IMPORT_EXCEL_HEADERS]);
+    expect(tplRows[0]).toEqual([...IMPORT_TEMPLATE_HEADERS]);
     expect(tplRows.length).toBe(3);
 
     // Static template on disk is also valid and matches headers
     const staticBytes = new Uint8Array(readFileSync(STATIC_TEMPLATE_PATH));
     const staticRows = await reader.readFirstSheet(staticBytes);
-    expect(staticRows[0]).toEqual([...IMPORT_EXCEL_HEADERS]);
+    expect(staticRows[0]).toEqual([...IMPORT_TEMPLATE_HEADERS]);
 
     // 1. Multipart .xlsx import with new users + new project
     const xlsxBytes = await writer.writeSheet('Import', [

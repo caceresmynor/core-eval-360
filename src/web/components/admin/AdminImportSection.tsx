@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 
-import { IMPORT_EXCEL_HEADERS } from '../../../shared/constants';
+import { IMPORT_EXCEL_HEADERS, IMPORT_OPTIONAL_HEADERS } from '../../../shared/constants';
 import { es } from '../../i18n/es';
 import { validateExcelFile } from '../../lib/admin-helpers';
 import {
@@ -160,6 +160,19 @@ export function AdminImportSection({ tenantName }: AdminImportSectionProps) {
               <code
                 key={header}
                 className="border-brand-border bg-brand-surface text-brand-ink rounded-lg border px-2.5 py-1 font-mono text-xs"
+              >
+                {header}
+              </code>
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span className="text-brand-muted text-[11px] font-medium">
+              {es.admin.import.optionalHeadersLabel}
+            </span>
+            {IMPORT_OPTIONAL_HEADERS.map((header) => (
+              <code
+                key={header}
+                className="border-brand-border/80 bg-brand-surface/70 text-brand-muted rounded-lg border border-dashed px-2 py-0.5 font-mono text-[11px]"
               >
                 {header}
               </code>

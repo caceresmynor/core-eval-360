@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const INITIAL_MIGRATION_PATH = join(ROOT, 'migrations', '0001_initial.sql');
+const MIGRATIONS_DIR = join(ROOT, 'migrations');
 
 function toSqlParams(values: readonly unknown[]): SQLInputValue[] {
   return values.map((v) => {
@@ -114,8 +114,13 @@ export function createTestSqliteDb(options: { migrate?: boolean } = {}): TestSql
   } as unknown as D1Database;
 
   const applyMigrations = () => {
-    const sql = readFileSync(INITIAL_MIGRATION_PATH, 'utf8');
-    sqlite.exec(sql);
+    const files = readdirSync(MIGRATIONS_DIR)
+      .filter((f) => f.endsWith('.sql'))
+      .sort();
+    for (const file of files) {
+      const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf8');
+      sqlite.exec(sql);
+    }
   };
 
   if (options.migrate !== false) {

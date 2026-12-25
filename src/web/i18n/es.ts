@@ -183,29 +183,39 @@ export const es = {
       notCompletedYet: '—',
     },
     magicLinks: {
-      title: 'Centro de Magic Links',
+      title: 'Centro de Distribución y Recordatorios',
       subtitle:
-        'Emite enlaces seguros de un solo uso para los evaluadores con asignaciones pendientes en este proyecto.',
-      issueAllButton: (count: number) =>
+        'Envía invitaciones o recordatorios por correo HTML y WhatsApp 1-Clic con enlaces personales de un solo uso (válidos 72 horas).',
+      pendingSummary: (count: number) =>
         count === 1
-          ? 'Emitir Magic Link (1 evaluador pendiente)'
-          : `Emitir Magic Links (${String(count)} evaluadores pendientes)`,
-      issuing: 'Generando enlaces…',
-      issueSingleButton: 'Emitir enlace',
+          ? '1 evaluador con evaluaciones pendientes'
+          : `${String(count)} evaluadores con evaluaciones pendientes`,
+      sendRemindersEmailAll: 'Enviar recordatorio por correo a pendientes',
+      sendingReminders: 'Enviando recordatorios…',
+      whatsappAction: 'WhatsApp',
+      openWhatsappReady: 'Abrir WhatsApp',
+      emailAction: 'Correo',
+      copyAction: 'Copiar enlace',
+      copiedAction: 'Copiado',
+      openAction: 'Abrir enlace',
+      noPhoneBadge: 'Sin teléfono (selector WhatsApp)',
       noPendingEvaluators: 'Todos los evaluadores ya completaron sus asignaciones en este proyecto.',
       pendingCount: (count: number) => (count === 1 ? '1 pendiente' : `${String(count)} pendientes`),
-      issuedSuccessResend: (count: number) =>
-        count === 1
-          ? 'Se envió 1 enlace de acceso por correo.'
-          : `Se enviaron ${String(count)} enlaces de acceso por correo.`,
-      issuedSuccessPreview: (count: number) =>
-        count === 1
-          ? 'Se generó 1 enlace de vista previa (Modo Demo).'
-          : `Se generaron ${String(count)} enlaces de vista previa (Modo Demo).`,
+      statusSent: 'Enviado',
+      statusPreview: 'Vista previa',
+      statusFailed: 'Error de entrega',
+      resultSummaryEmail: (sent: number, preview: number, failed: number) => {
+        const parts: string[] = [];
+        if (sent > 0) parts.push(`${String(sent)} enviados`);
+        if (preview > 0) parts.push(`${String(preview)} en vista previa`);
+        if (failed > 0) parts.push(`${String(failed)} con error`);
+        return parts.length > 0 ? `Resultado de envío: ${parts.join(' · ')}.` : 'Proceso completado.';
+      },
+      resultSummaryWhatsapp: (name: string) =>
+        `Enlace de WhatsApp generado para ${name} (válido 72h, un solo uso).`,
+      resultSummaryCopied: (name: string) =>
+        `Enlace de acceso de ${name} copiado al portapapeles (válido 72h).`,
       previewBadge: 'Modo Demo — Enlaces listos para probar',
-      copyButton: 'Copiar enlace',
-      copiedButton: 'Copiado',
-      openButton: 'Abrir',
       issueError: 'No fue posible emitir los enlaces de acceso.',
     },
     import: {
@@ -216,8 +226,9 @@ export const es = {
       downloadingTemplate: 'Descargando plantilla…',
       templateError: 'No fue posible descargar la plantilla.',
       headersTitle: 'Encabezados obligatorios en la Fila 1',
+      optionalHeadersLabel: 'Columnas opcionales para WhatsApp 1-Clic:',
       headersHint:
-        'Respeta el nombre exacto de las columnas. El campo TenantName debe coincidir con el nombre de tu organización y Role es opcional (valor por defecto: EMPLOYEE).',
+        'Respeta el nombre exacto de las columnas. El campo TenantName debe coincidir con el nombre de tu organización, Role es opcional (valor por defecto: EMPLOYEE) y los teléfonos son opcionales en formato internacional (+502...).',
       tenantHint: (tenantName: string) => `Organización actual (TenantName): ${tenantName}`,
       dropzoneTitle: 'Selecciona o arrastra tu archivo .xlsx',
       dropzoneHint: 'Formato permitido: .xlsx · Tamaño máximo: 10 MB',

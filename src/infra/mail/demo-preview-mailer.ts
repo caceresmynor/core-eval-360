@@ -12,6 +12,7 @@ export class DemoPreviewMailer implements IMailer {
     this.sent.push({ tenantName: payload.tenantName, previewUrl: payload.magicLinkUrl });
     return Promise.resolve({
       mode: 'preview',
+      status: 'preview',
       delivered: true,
       previewUrl: payload.magicLinkUrl,
     });

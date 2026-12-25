@@ -211,14 +211,32 @@ export const apiClient = {
   fetchAdminProjectDetail: (projectId: string) =>
     requestJson<AdminProjectDetailDto>(`/api/admin/projects/${encodeURIComponent(projectId)}`),
 
-  issueProjectMagicLinks: (projectId: string, evaluatorId?: string) =>
-    requestJson<IssueProjectMagicLinksResponse>(
+  issueProjectMagicLinks: (
+    projectId: string,
+    options?: {
+      readonly evaluatorId?: string;
+      readonly channel?: 'email' | 'whatsapp' | 'both';
+      readonly isReminder?: boolean;
+    },
+  ) => {
+    const payload: {
+      evaluatorId?: string;
+      channel?: 'email' | 'whatsapp' | 'both';
+      isReminder?: boolean;
+    } = {};
+    if (options?.evaluatorId) payload.evaluatorId = options.evaluatorId;
+    if (options?.channel) payload.channel = options.channel;
+    if (options?.isReminder !== undefined) payload.isReminder = options.isReminder;
+    const hasBody = Object.keys(payload).length > 0;
+
+    return requestJson<IssueProjectMagicLinksResponse>(
       `/api/admin/projects/${encodeURIComponent(projectId)}/magic-links`,
       {
         method: 'POST',
-        ...(evaluatorId ? { body: JSON.stringify({ evaluatorId }) } : {}),
+        ...(hasBody ? { body: JSON.stringify(payload) } : {}),
       },
-    ),
+    );
+  },
 
   downloadProjectExportXlsx: (projectId: string, fallbackFilename = 'evaluacion-360-export.xlsx') =>
     requestBinary(
