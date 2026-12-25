@@ -131,36 +131,63 @@ export interface AdminProjectsResponse {
   readonly projects: readonly AdminProjectSummaryDto[];
 }
 
+export interface AdminAssignmentUserDto extends AuthUserDto {
+  readonly phone?: string | null;
+}
+
 export interface AdminAssignmentItemDto {
   readonly id: string;
-  readonly evaluator: AuthUserDto;
-  readonly evaluatee: AuthUserDto;
+  readonly evaluator: AdminAssignmentUserDto;
+  readonly evaluatee: AdminAssignmentUserDto;
   readonly relationship: AssignmentRelationship;
   readonly status: AssignmentStatus;
   readonly completedAt: number | null;
 }
 
+export interface AdminPendingEvaluatorDto {
+  readonly evaluatorId: string;
+  readonly evaluatorName: string;
+  readonly evaluatorEmail: string;
+  readonly evaluatorPhone: string | null;
+  readonly pendingCount: number;
+}
+
 export interface AdminProjectDetailDto extends AdminProjectSummaryDto {
   readonly assignments: readonly AdminAssignmentItemDto[];
+  readonly pendingEvaluators?: readonly AdminPendingEvaluatorDto[];
 }
+
+export type MailDeliveryStatusDto = 'sent' | 'preview' | 'failed';
 
 export interface IssuedMagicLinkItemDto {
   readonly evaluatorId: string;
   readonly evaluatorName: string;
   readonly evaluatorEmail: string;
+  readonly evaluatorPhone?: string | null;
   readonly pendingAssignments: number;
+  readonly pendingCount?: number;
+  readonly emailStatus?: MailDeliveryStatusDto;
+  readonly errorReason?: string;
   readonly previewUrl?: string;
+  readonly magicLinkUrl?: string;
+  readonly whatsappUrl?: string;
 }
 
 export interface IssueProjectMagicLinksResponse {
   readonly projectId: string;
+  readonly channel?: 'email' | 'whatsapp' | 'both';
+  readonly isReminder?: boolean;
   readonly issuedCount: number;
+  readonly sentCount?: number;
+  readonly previewCount?: number;
+  readonly failedCount?: number;
   readonly mode: 'preview' | 'resend';
   readonly links?: readonly IssuedMagicLinkItemDto[];
 }
 
 export type ImportRowErrorCode =
   | 'INVALID_EMAIL'
+  | 'INVALID_PHONE'
   | 'REQUIRED_FIELD'
   | 'INVALID_ROLE'
   | 'SELF_ASSIGNMENT_FORBIDDEN'

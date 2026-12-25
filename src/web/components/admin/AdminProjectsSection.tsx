@@ -10,6 +10,9 @@ import {
   FolderKanban,
   KeyRound,
   Loader2,
+  Mail,
+  MessageCircle,
+  Phone,
   RefreshCw,
   Send,
   Users,
@@ -97,8 +100,12 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
     readonly message: string;
   } | null>(null);
   const [issuedResult, setIssuedResult] = useState<IssueProjectMagicLinksResponse | null>(null);
+  const [distributionNotice, setDistributionNotice] = useState<string | null>(null);
   const [copiedEvaluatorId, setCopiedEvaluatorId] = useState<string | null>(null);
-  const [issuingEvaluatorId, setIssuingEvaluatorId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    readonly evaluatorId: string | null;
+    readonly kind: 'email' | 'whatsapp' | 'copy';
+  } | null>(null);
 
   const projectsQuery = useQuery({
     queryKey: ['admin-projects'],
@@ -143,20 +150,74 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
     return all;
   }, [assignmentFilter, projectDetailQuery.data]);
 
-  const pendingEvaluators = useMemo(
-    () => extractPendingEvaluators(projectDetailQuery.data?.assignments ?? []),
-    [projectDetailQuery.data],
-  );
+  const pendingEvaluators = useMemo(() => {
+    const serverList = projectDetailQuery.data?.pendingEvaluators;
+    if (serverList) {
+      return serverList.map((item) => ({
+        id: item.evaluatorId,
+        name: item.evaluatorName,
+        email: item.evaluatorEmail,
+        phone: item.evaluatorPhone,
+        pendingCount: item.pendingCount,
+      }));
+    }
+    return extractPendingEvaluators(projectDetailQuery.data?.assignments ?? []).map((item) => ({
+      ...item,
+      phone: null as string | null,
+    }));
+  }, [projectDetailQuery.data]);
+
+  const handleCopyLink = async (evaluatorId: string, url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedEvaluatorId(evaluatorId);
+      window.setTimeout(() => {
+        setCopiedEvaluatorId((current) => (current === evaluatorId ? null : current));
+      }, 2_000);
+    } catch {
+      // Clipboard API may be unavailable on non-HTTPS origins; user can still click Open.
+    }
+  };
 
   const issueLinksMutation = useMutation({
-    mutationFn: ({ projectId, evaluatorId }: { projectId: string; evaluatorId?: string }) =>
-      apiClient.issueProjectMagicLinks(projectId, evaluatorId),
-    onSuccess: (data) => {
+    mutationFn: (vars: {
+      readonly projectId: string;
+      readonly evaluatorId?: string;
+      readonly channel: 'email' | 'whatsapp' | 'both';
+      readonly isReminder: boolean;
+      readonly actionKind: 'email' | 'whatsapp' | 'copy';
+    }) =>
+      apiClient.issueProjectMagicLinks(vars.projectId, {
+        ...(vars.evaluatorId ? { evaluatorId: vars.evaluatorId } : {}),
+        channel: vars.channel,
+        isReminder: vars.isReminder,
+      }),
+    onSuccess: (data, vars) => {
       setIssuedResult(data);
-      setIssuingEvaluatorId(null);
+      setPendingAction(null);
+      const firstLink = data.links?.[0];
+
+      if (vars.actionKind === 'whatsapp' && firstLink?.whatsappUrl) {
+        setDistributionNotice(es.admin.magicLinks.resultSummaryWhatsapp(firstLink.evaluatorName));
+        window.open(firstLink.whatsappUrl, '_blank', 'noopener,noreferrer');
+      } else if (vars.actionKind === 'copy' && firstLink) {
+        const urlToCopy = firstLink.magicLinkUrl ?? firstLink.previewUrl;
+        if (urlToCopy) {
+          void handleCopyLink(firstLink.evaluatorId, urlToCopy);
+          setDistributionNotice(es.admin.magicLinks.resultSummaryCopied(firstLink.evaluatorName));
+        }
+      } else {
+        setDistributionNotice(
+          es.admin.magicLinks.resultSummaryEmail(
+            data.sentCount ?? 0,
+            data.previewCount ?? 0,
+            data.failedCount ?? 0,
+          ),
+        );
+      }
     },
     onError: () => {
-      setIssuingEvaluatorId(null);
+      setPendingAction(null);
     },
   });
 
@@ -164,6 +225,7 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
     setSelectedProjectId(projectId);
     setAssignmentFilter('ALL');
     setIssuedResult(null);
+    setDistributionNotice(null);
     setExportFeedback(null);
   };
 
@@ -185,18 +247,6 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
       setExportFeedback({ type: 'error', message });
     } finally {
       setExportingProjectId(null);
-    }
-  };
-
-  const handleCopyPreviewUrl = async (evaluatorId: string, url: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedEvaluatorId(evaluatorId);
-      window.setTimeout(() => {
-        setCopiedEvaluatorId((current) => (current === evaluatorId ? null : current));
-      }, 2_000);
-    } catch {
-      // Clipboard API may be unavailable on non-HTTPS origins; user can still click Open.
     }
   };
 
@@ -604,7 +654,7 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                 </>
               )}
 
-              {/* Magic Links Center (ADMIN only) */}
+              {/* Distribution & Reminders Center (ADMIN only) */}
               {canIssueMagicLinks && (
                 <div className="border-brand-border bg-brand-bg/60 rounded-2xl border p-4 sm:p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -614,26 +664,37 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                         {es.admin.magicLinks.title}
                       </h4>
                       <p className="text-brand-muted mt-1 text-xs">{es.admin.magicLinks.subtitle}</p>
+                      {pendingEvaluators.length > 0 && (
+                        <p className="text-brand-primary mt-1.5 text-xs font-semibold">
+                          {es.admin.magicLinks.pendingSummary(pendingEvaluators.length)}
+                        </p>
+                      )}
                     </div>
 
                     {pendingEvaluators.length > 0 && (
                       <button
                         type="button"
                         onClick={() => {
-                          setIssuingEvaluatorId(null);
-                          issueLinksMutation.mutate({ projectId: detail.id });
+                          setDistributionNotice(null);
+                          setPendingAction({ evaluatorId: null, kind: 'email' });
+                          issueLinksMutation.mutate({
+                            projectId: detail.id,
+                            channel: 'email',
+                            isReminder: true,
+                            actionKind: 'email',
+                          });
                         }}
                         disabled={issueLinksMutation.isPending}
-                        className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-xs font-medium transition-colors disabled:opacity-60"
+                        className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors disabled:opacity-60"
                       >
-                        {issueLinksMutation.isPending && issuingEvaluatorId === null ? (
+                        {issueLinksMutation.isPending && pendingAction?.evaluatorId === null ? (
                           <Loader2 className="size-4 animate-spin" />
                         ) : (
                           <Send className="size-4" />
                         )}
-                        {issueLinksMutation.isPending && issuingEvaluatorId === null
-                          ? es.admin.magicLinks.issuing
-                          : es.admin.magicLinks.issueAllButton(pendingEvaluators.length)}
+                        {issueLinksMutation.isPending && pendingAction?.evaluatorId === null
+                          ? es.admin.magicLinks.sendingReminders
+                          : es.admin.magicLinks.sendRemindersEmailAll}
                       </button>
                     )}
                   </div>
@@ -644,43 +705,121 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                       {es.admin.magicLinks.noPendingEvaluators}
                     </p>
                   ) : (
-                    <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="mt-4 space-y-2.5">
                       {pendingEvaluators.map((evaluator) => {
-                        const isIssuingThis =
-                          issueLinksMutation.isPending && issuingEvaluatorId === evaluator.id;
+                        const isBusyWhatsapp =
+                          issueLinksMutation.isPending &&
+                          pendingAction?.evaluatorId === evaluator.id &&
+                          pendingAction.kind === 'whatsapp';
+                        const isBusyEmail =
+                          issueLinksMutation.isPending &&
+                          pendingAction?.evaluatorId === evaluator.id &&
+                          pendingAction.kind === 'email';
+                        const isBusyCopy =
+                          issueLinksMutation.isPending &&
+                          pendingAction?.evaluatorId === evaluator.id &&
+                          pendingAction.kind === 'copy';
+                        const isCopied = copiedEvaluatorId === evaluator.id;
+
                         return (
                           <div
                             key={evaluator.id}
-                            className="border-brand-border bg-brand-surface flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5"
+                            className="border-brand-border bg-brand-surface flex flex-col gap-3 rounded-xl border p-3.5 lg:flex-row lg:items-center lg:justify-between"
                           >
                             <div className="min-w-0">
-                              <p className="text-brand-ink flex items-center gap-1.5 truncate text-xs font-semibold">
-                                <Users className="text-brand-muted size-3.5 shrink-0" />
-                                <span className="truncate">{evaluator.name}</span>
-                              </p>
-                              <p className="text-brand-muted truncate text-[11px]">
-                                {evaluator.email} · {es.admin.magicLinks.pendingCount(evaluator.pendingCount)}
-                              </p>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-brand-ink flex items-center gap-1.5 truncate text-xs font-semibold">
+                                  <Users className="text-brand-muted size-3.5 shrink-0" />
+                                  <span className="truncate">{evaluator.name}</span>
+                                </p>
+                                <span className="bg-brand-warning-bg text-brand-warning rounded-full px-2 py-0.5 text-[11px] font-medium">
+                                  {es.admin.magicLinks.pendingCount(evaluator.pendingCount)}
+                                </span>
+                              </div>
+                              <div className="text-brand-muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                                <span className="truncate">{evaluator.email}</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Phone className="size-3 shrink-0" />
+                                  {evaluator.phone ?? es.admin.magicLinks.noPhoneBadge}
+                                </span>
+                              </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setIssuingEvaluatorId(evaluator.id);
-                                issueLinksMutation.mutate({
-                                  projectId: detail.id,
-                                  evaluatorId: evaluator.id,
-                                });
-                              }}
-                              disabled={issueLinksMutation.isPending}
-                              className="border-brand-border bg-brand-bg text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors disabled:opacity-60"
-                            >
-                              {isIssuingThis ? (
-                                <Loader2 className="size-3.5 animate-spin" />
-                              ) : (
-                                <KeyRound className="size-3.5" />
-                              )}
-                              {es.admin.magicLinks.issueSingleButton}
-                            </button>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDistributionNotice(null);
+                                  setPendingAction({ evaluatorId: evaluator.id, kind: 'whatsapp' });
+                                  issueLinksMutation.mutate({
+                                    projectId: detail.id,
+                                    evaluatorId: evaluator.id,
+                                    channel: 'whatsapp',
+                                    isReminder: true,
+                                    actionKind: 'whatsapp',
+                                  });
+                                }}
+                                disabled={issueLinksMutation.isPending}
+                                className="border-brand-success/40 bg-brand-success-bg text-brand-success hover:opacity-90 inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-opacity disabled:opacity-60"
+                              >
+                                {isBusyWhatsapp ? (
+                                  <Loader2 className="size-3.5 animate-spin" />
+                                ) : (
+                                  <MessageCircle className="size-3.5" />
+                                )}
+                                {es.admin.magicLinks.whatsappAction}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDistributionNotice(null);
+                                  setPendingAction({ evaluatorId: evaluator.id, kind: 'email' });
+                                  issueLinksMutation.mutate({
+                                    projectId: detail.id,
+                                    evaluatorId: evaluator.id,
+                                    channel: 'email',
+                                    isReminder: true,
+                                    actionKind: 'email',
+                                  });
+                                }}
+                                disabled={issueLinksMutation.isPending}
+                                className="border-brand-border bg-brand-bg text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors disabled:opacity-60"
+                              >
+                                {isBusyEmail ? (
+                                  <Loader2 className="size-3.5 animate-spin" />
+                                ) : (
+                                  <Mail className="size-3.5" />
+                                )}
+                                {es.admin.magicLinks.emailAction}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDistributionNotice(null);
+                                  setPendingAction({ evaluatorId: evaluator.id, kind: 'copy' });
+                                  issueLinksMutation.mutate({
+                                    projectId: detail.id,
+                                    evaluatorId: evaluator.id,
+                                    channel: 'whatsapp',
+                                    isReminder: true,
+                                    actionKind: 'copy',
+                                  });
+                                }}
+                                disabled={issueLinksMutation.isPending}
+                                className="border-brand-border bg-brand-bg text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors disabled:opacity-60"
+                              >
+                                {isBusyCopy ? (
+                                  <Loader2 className="size-3.5 animate-spin" />
+                                ) : isCopied ? (
+                                  <Check className="text-brand-success size-3.5" />
+                                ) : (
+                                  <Copy className="size-3.5" />
+                                )}
+                                {isCopied ? es.admin.magicLinks.copiedAction : es.admin.magicLinks.copyAction}
+                              </button>
+                            </div>
                           </div>
                         );
                       })}
@@ -688,7 +827,7 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                   )}
 
                   {issueLinksMutation.isError && (
-                    <div className="border-brand-danger/30 bg-brand-danger/5 text-brand-danger mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
+                    <div className="border-brand-danger/30 bg-brand-danger-bg text-brand-danger mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
                       <AlertCircle className="size-4 shrink-0" />
                       <span>
                         {issueLinksMutation.error instanceof ApiClientError
@@ -702,12 +841,15 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                     <div className="border-brand-primary/30 bg-brand-surface mt-4 space-y-3 rounded-xl border p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-brand-ink text-xs font-semibold">
-                          {issuedResult.mode === 'preview'
-                            ? es.admin.magicLinks.issuedSuccessPreview(issuedResult.issuedCount)
-                            : es.admin.magicLinks.issuedSuccessResend(issuedResult.issuedCount)}
+                          {distributionNotice ??
+                            es.admin.magicLinks.resultSummaryEmail(
+                              issuedResult.sentCount ?? 0,
+                              issuedResult.previewCount ?? 0,
+                              issuedResult.failedCount ?? 0,
+                            )}
                         </p>
-                        {issuedResult.mode === 'preview' && (
-                          <span className="bg-brand-primary/10 text-brand-primary rounded-full px-2.5 py-0.5 text-[11px] font-medium">
+                        {issuedResult.mode === 'preview' && issuedResult.channel !== 'whatsapp' && (
+                          <span className="bg-brand-accent-soft text-brand-accent-text rounded-full px-2.5 py-0.5 text-[11px] font-medium">
                             {es.admin.magicLinks.previewBadge}
                           </span>
                         )}
@@ -717,55 +859,88 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                         <div className="space-y-2">
                           {issuedResult.links.map((linkItem) => {
                             const isCopied = copiedEvaluatorId === linkItem.evaluatorId;
+                            const directUrl = linkItem.magicLinkUrl ?? linkItem.previewUrl;
                             return (
                               <div
                                 key={linkItem.evaluatorId}
-                                className="border-brand-border bg-brand-bg/50 flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between"
+                                className="border-brand-border bg-brand-bg/50 flex flex-col gap-2.5 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between"
                               >
                                 <div className="min-w-0">
-                                  <p className="text-brand-ink truncate text-xs font-semibold">
-                                    {linkItem.evaluatorName}
-                                  </p>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <p className="text-brand-ink truncate text-xs font-semibold">
+                                      {linkItem.evaluatorName}
+                                    </p>
+                                    {linkItem.emailStatus && (
+                                      <span
+                                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                          linkItem.emailStatus === 'sent'
+                                            ? 'bg-brand-success-bg text-brand-success'
+                                            : linkItem.emailStatus === 'preview'
+                                              ? 'bg-brand-accent-soft text-brand-accent-text'
+                                              : 'bg-brand-danger-bg text-brand-danger'
+                                        }`}
+                                      >
+                                        {linkItem.emailStatus === 'sent'
+                                          ? es.admin.magicLinks.statusSent
+                                          : linkItem.emailStatus === 'preview'
+                                            ? es.admin.magicLinks.statusPreview
+                                            : es.admin.magicLinks.statusFailed}
+                                      </span>
+                                    )}
+                                  </div>
                                   <p className="text-brand-muted truncate text-[11px]">
                                     {linkItem.evaluatorEmail} ·{' '}
                                     {es.admin.magicLinks.pendingCount(linkItem.pendingAssignments)}
                                   </p>
+                                  {linkItem.errorReason && (
+                                    <p className="text-brand-danger mt-1 text-[11px]">
+                                      {linkItem.errorReason}
+                                    </p>
+                                  )}
                                 </div>
 
-                                {linkItem.previewUrl && (
-                                  <div className="flex shrink-0 items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        if (linkItem.previewUrl) {
-                                          void handleCopyPreviewUrl(
-                                            linkItem.evaluatorId,
-                                            linkItem.previewUrl,
-                                          );
-                                        }
-                                      }}
-                                      className="border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors"
-                                    >
-                                      {isCopied ? (
-                                        <Check className="text-brand-success size-3.5" />
-                                      ) : (
-                                        <Copy className="size-3.5" />
-                                      )}
-                                      {isCopied
-                                        ? es.admin.magicLinks.copiedButton
-                                        : es.admin.magicLinks.copyButton}
-                                    </button>
+                                <div className="flex flex-wrap shrink-0 items-center gap-2">
+                                  {linkItem.whatsappUrl && (
                                     <a
-                                      href={linkItem.previewUrl}
+                                      href={linkItem.whatsappUrl}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors"
+                                      className="border-brand-success/40 bg-brand-success-bg text-brand-success hover:opacity-90 inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-opacity"
                                     >
-                                      <ExternalLink className="size-3.5" />
-                                      {es.admin.magicLinks.openButton}
+                                      <MessageCircle className="size-3.5" />
+                                      {es.admin.magicLinks.openWhatsappReady}
                                     </a>
-                                  </div>
-                                )}
+                                  )}
+                                  {directUrl && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          void handleCopyLink(linkItem.evaluatorId, directUrl);
+                                        }}
+                                        className="border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors"
+                                      >
+                                        {isCopied ? (
+                                          <Check className="text-brand-success size-3.5" />
+                                        ) : (
+                                          <Copy className="size-3.5" />
+                                        )}
+                                        {isCopied
+                                          ? es.admin.magicLinks.copiedAction
+                                          : es.admin.magicLinks.copyAction}
+                                      </button>
+                                      <a
+                                        href={directUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors"
+                                      >
+                                        <ExternalLink className="size-3.5" />
+                                        {es.admin.magicLinks.openAction}
+                                      </a>
+                                    </>
+                                  )}
+                                </div>
                               </div>
                             );
                           })}
