@@ -34,6 +34,7 @@ export const users = sqliteTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     email: text('email').notNull(),
     name: text('name').notNull(),
+    phone: text('phone'),
     role: text('role').notNull(),
     passwordHash: text('password_hash'),
     isActive: integer('is_active').notNull().default(1),

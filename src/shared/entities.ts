@@ -25,6 +25,7 @@ export interface User {
   readonly tenantId: string;
   readonly email: string;
   readonly name: string;
+  readonly phone: string | null;
   readonly role: UserRole;
   readonly passwordHash: string | null;
   readonly isActive: boolean;

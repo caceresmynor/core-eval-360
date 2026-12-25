@@ -33,10 +33,13 @@ export interface ImportRowInput {
   readonly ProjectName?: string | undefined;
   readonly TenantName?: string | undefined;
   readonly Role?: string | undefined;
+  readonly EvaluatorPhone?: string | undefined;
+  readonly EvaluateePhone?: string | undefined;
 }
 
 export type ImportRowErrorCode =
   | 'INVALID_EMAIL'
+  | 'INVALID_PHONE'
   | 'REQUIRED_FIELD'
   | 'INVALID_ROLE'
   | 'SELF_ASSIGNMENT_FORBIDDEN'
@@ -66,9 +69,24 @@ export interface ImportExecutionOptions {
   readonly requestId?: string | undefined;
 }
 
-// Linear-time email validation (no nested quantifiers -> ReDoS-safe).
+// Linear-time patterns (no nested quantifiers -> ReDoS-safe).
 const SIMPLE_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_FORMAT_PATTERN = /^\+?[0-9]{8,15}$/;
 const VALID_ROLES = new Set<string>(USER_ROLES);
+
+export function normalizeOptionalPhone(
+  raw: string | undefined,
+): { readonly valid: true; readonly value: string | null } | { readonly valid: false; readonly value: null } {
+  const trimmed = (raw ?? '').trim();
+  if (trimmed === '') {
+    return { valid: true, value: null };
+  }
+  const normalized = trimmed.replace(/[\s\-().]+/g, '');
+  if (!PHONE_FORMAT_PATTERN.test(normalized)) {
+    return { valid: false, value: null };
+  }
+  return { valid: true, value: normalized };
+}
 
 function cellToString(cell: SpreadsheetCellValue | undefined): string {
   if (cell === null || cell === undefined) return '';
@@ -129,12 +147,18 @@ export class ImportService {
       );
     }
 
+    const evaluatorPhoneIdx = normalizedHeaders.indexOf('EvaluatorPhone');
+    const evaluateePhoneIdx = normalizedHeaders.indexOf('EvaluateePhone');
+
     const dataRows: ImportRowInput[] = [];
     for (let i = 1; i < rawRows.length; i += 1) {
       const cells = rawRows.at(i) ?? [];
       const values = expectedHeaders.map((_, colIndex) => cellToString(cells.at(colIndex)));
+      const evaluatorPhone = evaluatorPhoneIdx >= 0 ? cellToString(cells.at(evaluatorPhoneIdx)) : '';
+      const evaluateePhone = evaluateePhoneIdx >= 0 ? cellToString(cells.at(evaluateePhoneIdx)) : '';
+
       // Ignore completely blank trailing rows
-      if (values.every((v) => v === '')) continue;
+      if (values.every((v) => v === '') && evaluatorPhone === '' && evaluateePhone === '') continue;
 
       dataRows.push({
         row: i + 1,
@@ -145,6 +169,8 @@ export class ImportService {
         ProjectName: values[4] ?? '',
         TenantName: values[5] ?? '',
         Role: values[6] ?? '',
+        ...(evaluatorPhone !== '' ? { EvaluatorPhone: evaluatorPhone } : {}),
+        ...(evaluateePhone !== '' ? { EvaluateePhone: evaluateePhone } : {}),
       });
     }
 
@@ -303,6 +329,26 @@ export class ImportService {
         }
       }
 
+      const evalPhoneCheck = normalizeOptionalPhone(input.EvaluatorPhone);
+      if (!evalPhoneCheck.valid) {
+        rowErrors.push({
+          row: rowNum,
+          field: 'EvaluatorPhone',
+          code: 'INVALID_PHONE',
+          message: 'El teléfono del evaluador debe tener entre 8 y 15 dígitos (con prefijo + opcional).',
+        });
+      }
+
+      const targetPhoneCheck = normalizeOptionalPhone(input.EvaluateePhone);
+      if (!targetPhoneCheck.valid) {
+        rowErrors.push({
+          row: rowNum,
+          field: 'EvaluateePhone',
+          code: 'INVALID_PHONE',
+          message: 'El teléfono del evaluado debe tener entre 8 y 15 dígitos (con prefijo + opcional).',
+        });
+      }
+
       if (rowErrors.length > 0 || !targetTenant) {
         errors.push(...rowErrors);
         continue;
@@ -310,12 +356,13 @@ export class ImportService {
 
       const targetTenantId = targetTenant.id;
 
-      // Resolve evaluator (cache -> global email check -> create)
+      // Resolve evaluator (cache -> global email check -> create / update phone)
       const evaluatorResult = await this.resolveOrCreateUser(
         targetTenantId,
         evaluatorEmail,
         evaluatorName,
         resolvedRole,
+        evalPhoneCheck.value,
         userCache,
         now,
       );
@@ -330,12 +377,13 @@ export class ImportService {
       }
       if (evaluatorResult.created) usersCreated += 1;
 
-      // Resolve evaluatee (cache -> global email check -> create)
+      // Resolve evaluatee (cache -> global email check -> create / update phone)
       const evaluateeResult = await this.resolveOrCreateUser(
         targetTenantId,
         evaluateeEmail,
         evaluateeName,
         'EMPLOYEE',
+        targetPhoneCheck.value,
         userCache,
         now,
       );
@@ -441,20 +489,35 @@ export class ImportService {
     email: string,
     name: string,
     role: UserRole,
+    phone: string | null,
     cache: Map<string, User>,
     now: number,
   ): Promise<{ readonly ok: true; readonly user: User; readonly created: boolean } | { readonly ok: false }> {
     const cached = cache.get(email);
     if (cached) {
-      return cached.tenantId === tenantId ? { ok: true, user: cached, created: false } : { ok: false };
+      if (cached.tenantId !== tenantId) return { ok: false };
+      if (phone !== null && cached.phone !== phone) {
+        const updated = await this.deps.users.updatePhone(tenantId, cached.id, phone, now);
+        if (updated) {
+          cache.set(email, updated);
+          return { ok: true, user: updated, created: false };
+        }
+      }
+      return { ok: true, user: cached, created: false };
     }
 
     const globalUser = await this.deps.users.findByEmailForAuth(email);
     if (globalUser) {
       cache.set(email, globalUser);
-      return globalUser.tenantId === tenantId
-        ? { ok: true, user: globalUser, created: false }
-        : { ok: false };
+      if (globalUser.tenantId !== tenantId) return { ok: false };
+      if (phone !== null && globalUser.phone !== phone) {
+        const updated = await this.deps.users.updatePhone(tenantId, globalUser.id, phone, now);
+        if (updated) {
+          cache.set(email, updated);
+          return { ok: true, user: updated, created: false };
+        }
+      }
+      return { ok: true, user: globalUser, created: false };
     }
 
     const created = await this.deps.users.create({
@@ -462,6 +525,7 @@ export class ImportService {
       tenantId,
       email,
       name,
+      phone,
       role,
       now,
     });

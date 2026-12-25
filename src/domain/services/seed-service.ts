@@ -47,6 +47,7 @@ interface DemoUserSpec {
   readonly key: 'admin' | 'manager' | 'emp1' | 'emp2' | 'emp3';
   readonly email: string;
   readonly name: string;
+  readonly phone: string | null;
   readonly role: UserRole;
 }
 
@@ -76,11 +77,41 @@ export const DEMO_TENANT = {
 } as const;
 
 const DEMO_USERS: readonly DemoUserSpec[] = [
-  { key: 'admin', email: 'admin@demo.example', name: 'Ana Administración', role: 'ADMIN' },
-  { key: 'manager', email: 'manager@demo.example', name: 'Carlos Dirección', role: 'MANAGER' },
-  { key: 'emp1', email: 'employee1@demo.example', name: 'Elena Producto', role: 'EMPLOYEE' },
-  { key: 'emp2', email: 'employee2@demo.example', name: 'Diego Ingeniería', role: 'EMPLOYEE' },
-  { key: 'emp3', email: 'employee3@demo.example', name: 'Sofía Operaciones', role: 'EMPLOYEE' },
+  {
+    key: 'admin',
+    email: 'admin@demo.example',
+    name: 'Ana Administración',
+    phone: '+50255500001',
+    role: 'ADMIN',
+  },
+  {
+    key: 'manager',
+    email: 'manager@demo.example',
+    name: 'Carlos Dirección',
+    phone: '+50255500002',
+    role: 'MANAGER',
+  },
+  {
+    key: 'emp1',
+    email: 'employee1@demo.example',
+    name: 'Elena Producto',
+    phone: '+50255500003',
+    role: 'EMPLOYEE',
+  },
+  {
+    key: 'emp2',
+    email: 'employee2@demo.example',
+    name: 'Diego Ingeniería',
+    phone: '+50255500004',
+    role: 'EMPLOYEE',
+  },
+  {
+    key: 'emp3',
+    email: 'employee3@demo.example',
+    name: 'Sofía Operaciones',
+    phone: null,
+    role: 'EMPLOYEE',
+  },
 ];
 
 const DEMO_COMPETENCIES: readonly DemoCompetencySpec[] = [
@@ -192,6 +223,7 @@ export class SeedService {
           tenantId,
           email: spec.email,
           name: spec.name,
+          phone: spec.phone,
           role: spec.role,
           now,
         });

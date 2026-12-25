@@ -41,13 +41,16 @@ export const RATING_SCALE = { min: 1, max: 7 } as const;
 export const AUTH = {
   sessionCookieName: 'ce360_session',
   magicLinkTtlMs: 15 * 60 * 1000,
+  adminMagicLinkTtlMs: 72 * 60 * 60 * 1000,
   sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
   magicLinkRateWindowMs: 15 * 60 * 1000,
   magicLinkRateMaxRequests: 5,
   openAnswerMaxLength: 2_000,
 } as const;
 
-/** Exact, ordered header row of the bulk import Excel template. */
+export const DISTRIBUTION_CHANNELS = ['email', 'whatsapp', 'both'] as const;
+
+/** Exact, ordered required header row of the bulk import Excel file (7 columns). */
 export const IMPORT_EXCEL_HEADERS = [
   'EvaluatorEmail',
   'EvaluatorName',
@@ -57,3 +60,9 @@ export const IMPORT_EXCEL_HEADERS = [
   'TenantName',
   'Role',
 ] as const;
+
+/** Optional phone columns supported for 1-click WhatsApp distribution (columns 8-9). */
+export const IMPORT_OPTIONAL_HEADERS = ['EvaluatorPhone', 'EvaluateePhone'] as const;
+
+/** Full header row included in the downloadable official Excel template. */
+export const IMPORT_TEMPLATE_HEADERS = [...IMPORT_EXCEL_HEADERS, ...IMPORT_OPTIONAL_HEADERS] as const;
