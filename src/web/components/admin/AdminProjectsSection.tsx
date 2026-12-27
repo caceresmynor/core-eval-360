@@ -17,12 +17,23 @@ import {
   Phone,
   Plus,
   RefreshCw,
+  Scale,
   Send,
   Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import type { AssignmentRelationship, ProjectStatus } from '../../../shared/types';
+import type {
+  AssignmentRelationship,
+  PerspectiveWeights,
+  ProjectStatus,
+  WeightedPerspectiveKey,
+} from '../../../shared/types';
+import {
+  DEFAULT_PERSPECTIVE_WEIGHTS,
+  isValidPerspectiveWeights,
+  PERSPECTIVE_WEIGHT_PRESETS,
+} from '../../../shared/weights';
 import { es } from '../../i18n/es';
 import { computeGlobalAdminKpis, extractPendingEvaluators } from '../../lib/admin-helpers';
 import {
@@ -65,6 +76,8 @@ function getProjectStatusClasses(status: ProjectStatus): string {
 
 function getRelationshipLabel(relationship: AssignmentRelationship): string {
   switch (relationship) {
+    case 'SELF':
+      return es.relationships.SELF;
     case 'MANAGER':
       return es.relationships.MANAGER;
     case 'PEER':
@@ -95,6 +108,17 @@ function sanitizeFilenameSlug(name: string): string {
   return slug.length > 0 ? `${slug}-export.xlsx` : 'evaluacion-360-export.xlsx';
 }
 
+function presetLabel(id: 'balanced_50_30_20' | 'hierarchical_70_20_10' | 'equal'): string {
+  switch (id) {
+    case 'balanced_50_30_20':
+      return es.admin.projects.weights.presetBalanced;
+    case 'hierarchical_70_20_10':
+      return es.admin.projects.weights.presetManagerHeavy;
+    case 'equal':
+      return es.admin.projects.weights.presetEqual;
+  }
+}
+
 export function AdminProjectsSection({
   canIssueMagicLinks,
   canManageProjects = false,
@@ -113,6 +137,14 @@ export function AdminProjectsSection({
   const [newProjectDesc, setNewProjectDesc] = useState('');
   const [newProjectStatus, setNewProjectStatus] = useState<'DRAFT' | 'ACTIVE'>('ACTIVE');
   const [loadStandardTemplate, setLoadStandardTemplate] = useState(true);
+  const [weightsDraft, setWeightsDraft] = useState<{
+    readonly projectId: string;
+    readonly weights: PerspectiveWeights;
+  } | null>(null);
+  const [weightsFeedback, setWeightsFeedback] = useState<{
+    readonly type: 'success' | 'error';
+    readonly message: string;
+  } | null>(null);
   const [issuedResult, setIssuedResult] = useState<IssueProjectMagicLinksResponse | null>(null);
   const [distributionNotice, setDistributionNotice] = useState<string | null>(null);
   const [copiedEvaluatorId, setCopiedEvaluatorId] = useState<string | null>(null);
@@ -178,6 +210,28 @@ export function AdminProjectsSection({
       setExportFeedback({
         type: 'error',
         message: error instanceof ApiClientError ? error.message : es.admin.projects.statusUpdateError,
+      });
+    },
+  });
+
+  const updateWeightsMutation = useMutation({
+    mutationFn: (vars: { readonly projectId: string; readonly weights: PerspectiveWeights }) =>
+      apiClient.updateAdminProject(vars.projectId, { weights: vars.weights }),
+    onSuccess: (result) => {
+      setWeightsDraft(null);
+      setWeightsFeedback({
+        type: 'success',
+        message: es.admin.projects.weights.saveSuccess,
+      });
+      void qc.invalidateQueries({ queryKey: ['admin-projects'] });
+      void qc.invalidateQueries({ queryKey: ['admin-project-detail', result.project.id] });
+      void qc.invalidateQueries({ queryKey: ['admin-project-report'] });
+      void qc.invalidateQueries({ queryKey: ['admin-individual-report'] });
+    },
+    onError: (error) => {
+      setWeightsFeedback({
+        type: 'error',
+        message: error instanceof ApiClientError ? error.message : es.admin.projects.weights.saveError,
       });
     },
   });
@@ -312,6 +366,8 @@ export function AdminProjectsSection({
     setIssuedResult(null);
     setDistributionNotice(null);
     setExportFeedback(null);
+    setWeightsDraft(null);
+    setWeightsFeedback(null);
   };
 
   const handleExportProject = async (project: AdminProjectSummaryDto) => {
@@ -793,6 +849,175 @@ export function AdminProjectsSection({
                 </button>
               </div>
 
+              {/* Perspective Weighting Editor (ADMIN only) */}
+              {canManageProjects &&
+                (() => {
+                  const serverWeights = detail.weights ?? DEFAULT_PERSPECTIVE_WEIGHTS;
+                  const activeWeights =
+                    weightsDraft?.projectId === detail.id ? weightsDraft.weights : serverWeights;
+                  const weightsSum =
+                    Math.round(
+                      (activeWeights.MANAGER + activeWeights.DIRECT_REPORT + activeWeights.PEER) * 100,
+                    ) / 100;
+                  const isValidWeights = isValidPerspectiveWeights(activeWeights);
+                  const isDirty =
+                    activeWeights.MANAGER !== serverWeights.MANAGER ||
+                    activeWeights.DIRECT_REPORT !== serverWeights.DIRECT_REPORT ||
+                    activeWeights.PEER !== serverWeights.PEER;
+                  const wCopy = es.admin.projects.weights;
+
+                  const setWeightField = (key: WeightedPerspectiveKey, rawValue: string) => {
+                    const parsed = rawValue === '' ? 0 : Number(rawValue);
+                    const safeValue = Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 0;
+                    setWeightsFeedback(null);
+                    setWeightsDraft({
+                      projectId: detail.id,
+                      weights: {
+                        ...activeWeights,
+                        [key]: safeValue,
+                      },
+                    });
+                  };
+
+                  return (
+                    <div className="border-brand-border bg-brand-bg/60 space-y-3.5 rounded-2xl border p-4 sm:p-5">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                          <h4 className="text-brand-ink flex items-center gap-2 text-sm font-semibold">
+                            <Scale className="text-brand-primary size-4" />
+                            {wCopy.title}
+                          </h4>
+                          <p className="text-brand-muted mt-1 text-xs">{wCopy.subtitle}</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-brand-muted sr-only">{wCopy.presetsLabel}</span>
+                          {PERSPECTIVE_WEIGHT_PRESETS.map((preset) => {
+                            const matches =
+                              activeWeights.MANAGER === preset.weights.MANAGER &&
+                              activeWeights.DIRECT_REPORT === preset.weights.DIRECT_REPORT &&
+                              activeWeights.PEER === preset.weights.PEER;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => {
+                                  setWeightsFeedback(null);
+                                  setWeightsDraft({
+                                    projectId: detail.id,
+                                    weights: { ...preset.weights },
+                                  });
+                                }}
+                                className={`min-h-9 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                                  matches
+                                    ? 'border-brand-primary bg-brand-accent-soft text-brand-accent-text font-semibold'
+                                    : 'border-brand-border bg-brand-surface text-brand-muted hover:border-brand-primary/50 hover:text-brand-ink'
+                                }`}
+                              >
+                                {presetLabel(preset.id)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        {(
+                          [
+                            { key: 'MANAGER' as const, label: wCopy.managerLabel, id: 'weight-manager' },
+                            {
+                              key: 'DIRECT_REPORT' as const,
+                              label: wCopy.directReportLabel,
+                              id: 'weight-direct-report',
+                            },
+                            { key: 'PEER' as const, label: wCopy.peerLabel, id: 'weight-peer' },
+                          ] as const
+                        ).map((field) => (
+                          <div
+                            key={field.key}
+                            className="border-brand-border bg-brand-surface rounded-xl border p-3"
+                          >
+                            <label htmlFor={field.id} className="text-brand-muted block text-xs font-medium">
+                              {field.label}
+                            </label>
+                            <div className="mt-1.5 flex items-center gap-1.5">
+                              <input
+                                id={field.id}
+                                type="number"
+                                min={0}
+                                max={100}
+                                step={1}
+                                value={activeWeights[field.key]}
+                                onChange={(e) => {
+                                  setWeightField(field.key, e.target.value);
+                                }}
+                                className="border-brand-border bg-brand-background text-brand-ink focus:border-brand-primary min-h-10 w-full rounded-lg border px-3 text-sm font-semibold tabular-nums outline-none"
+                              />
+                              <span className="text-brand-muted text-sm font-semibold">%</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
+                                isValidWeights
+                                  ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
+                                  : 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger'
+                              }`}
+                            >
+                              {wCopy.sumLabel(weightsSum)}
+                            </span>
+                            {!isValidWeights && (
+                              <span className="text-brand-danger text-xs font-medium">
+                                {wCopy.sumInvalid}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-brand-muted text-[11px]">{wCopy.selfZeroNote}</p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!isValidWeights || !isDirty || updateWeightsMutation.isPending}
+                          onClick={() => {
+                            setWeightsFeedback(null);
+                            updateWeightsMutation.mutate({
+                              projectId: detail.id,
+                              weights: activeWeights,
+                            });
+                          }}
+                          className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {updateWeightsMutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
+                          {updateWeightsMutation.isPending ? wCopy.saving : wCopy.saveButton}
+                        </button>
+                      </div>
+
+                      {weightsFeedback && (
+                        <div
+                          role="status"
+                          className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                            weightsFeedback.type === 'success'
+                              ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
+                              : 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger'
+                          }`}
+                        >
+                          {weightsFeedback.type === 'success' ? (
+                            <CheckCircle2 className="size-4 shrink-0" />
+                          ) : (
+                            <AlertCircle className="size-4 shrink-0" />
+                          )}
+                          <span>{weightsFeedback.message}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
               {/* Distribution & Reminders Center (ADMIN only — placed BEFORE assignments for quick action) */}
               {canIssueMagicLinks && (
                 <div className="border-brand-border bg-brand-bg/60 rounded-2xl border p-4 sm:p-5">
@@ -838,7 +1063,12 @@ export function AdminProjectsSection({
                     )}
                   </div>
 
-                  {pendingEvaluators.length === 0 ? (
+                  {detail.metrics.totalAssignments === 0 ? (
+                    <p className="text-brand-muted mt-3 flex items-center gap-2 text-xs font-medium">
+                      <AlertCircle className="size-4 shrink-0" />
+                      {es.admin.magicLinks.noAssignmentsLoaded}
+                    </p>
+                  ) : pendingEvaluators.length === 0 ? (
                     <p className="text-brand-success mt-3 flex items-center gap-2 text-xs font-medium">
                       <CheckCircle2 className="size-4 shrink-0" />
                       {es.admin.magicLinks.noPendingEvaluators}

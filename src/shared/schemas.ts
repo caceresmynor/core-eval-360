@@ -83,10 +83,17 @@ export const createAssignmentInputSchema = z
     relationship: assignmentRelationshipSchema.optional(),
     status: assignmentStatusSchema.optional(),
   })
-  .refine((data) => data.evaluatorId !== data.evaluateeId, {
-    error: 'Self-assignment is not allowed (evaluatorId must differ from evaluateeId).',
-    path: ['evaluateeId'],
-  });
+  .refine(
+    (data) => {
+      const rel = data.relationship ?? 'PEER';
+      return rel === 'SELF' ? data.evaluatorId === data.evaluateeId : data.evaluatorId !== data.evaluateeId;
+    },
+    {
+      error:
+        'Self-assignment is only allowed when relationship is SELF (and SELF requires evaluatorId === evaluateeId).',
+      path: ['evaluateeId'],
+    },
+  );
 
 export const upsertAnswerInputSchema = z.strictObject({
   assignmentId: uuidSchema,
@@ -135,6 +142,7 @@ export const importRowInputSchema = z.strictObject({
   Role: z.string().max(64).optional(),
   EvaluatorPhone: z.string().max(64).optional(),
   EvaluateePhone: z.string().max(64).optional(),
+  RelationType: z.string().max(64).optional(),
 });
 
 export const importRowsBodySchema = z.strictObject({
@@ -147,6 +155,16 @@ export const reportQuerySchema = z.object({
     .optional()
     .transform((value): 1 | 2 | 3 => (value ? (Number(value) as 1 | 2 | 3) : 3)),
 });
+
+export const perspectiveWeightsSchema = z
+  .strictObject({
+    MANAGER: z.number().min(0).max(100),
+    DIRECT_REPORT: z.number().min(0).max(100),
+    PEER: z.number().min(0).max(100),
+  })
+  .refine((w) => Math.abs(w.MANAGER + w.DIRECT_REPORT + w.PEER - 100) <= 0.01, {
+    error: 'Los pesos de Jefe, Colaboradores y Pares deben sumar exactamente 100%.',
+  });
 
 export const brandThemePaletteSchema = z.enum(BRAND_THEME_PALETTES);
 
@@ -169,6 +187,7 @@ export const adminCreateProjectBodySchema = z.strictObject({
   description: z.string().trim().max(1_000).nullable().optional(),
   status: z.enum(['DRAFT', 'ACTIVE']).optional(),
   loadStandardTemplate: z.boolean().optional(),
+  weights: perspectiveWeightsSchema.optional(),
 });
 
 export const adminUpdateProjectBodySchema = z
@@ -176,10 +195,18 @@ export const adminUpdateProjectBodySchema = z
     name: z.string().trim().min(2).max(160).optional(),
     description: z.string().trim().max(1_000).nullable().optional(),
     status: projectStatusSchema.optional(),
+    weights: perspectiveWeightsSchema.optional(),
   })
-  .refine((data) => data.name !== undefined || data.description !== undefined || data.status !== undefined, {
-    error: 'Debes enviar al menos un campo para actualizar el proyecto.',
-  });
+  .refine(
+    (data) =>
+      data.name !== undefined ||
+      data.description !== undefined ||
+      data.status !== undefined ||
+      data.weights !== undefined,
+    {
+      error: 'Debes enviar al menos un campo para actualizar el proyecto.',
+    },
+  );
 
 export const adminCreateCompetencyBodySchema = z.strictObject({
   name: z.string().trim().min(2).max(120),

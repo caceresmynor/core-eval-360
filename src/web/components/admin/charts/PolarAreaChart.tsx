@@ -12,6 +12,8 @@ interface PolarAreaChartProps {
 
 function relationLabel(relation: AssignmentRelationship): string {
   switch (relation) {
+    case 'SELF':
+      return es.relationships.SELF;
     case 'MANAGER':
       return es.relationships.MANAGER;
     case 'PEER':
@@ -173,7 +175,11 @@ export function PolarAreaChart({ competencies, scaleMin, scaleMax, overlayRelati
                 <path
                   d={sector.overlayArcData}
                   fill="none"
-                  className="stroke-brand-accent-text"
+                  className={
+                    overlayRelation === 'SELF'
+                      ? 'stroke-sky-500 dark:stroke-sky-400'
+                      : 'stroke-brand-accent-text'
+                  }
                   strokeWidth={2.5}
                   strokeDasharray="2 2"
                 />
@@ -225,8 +231,16 @@ export function PolarAreaChart({ competencies, scaleMin, scaleMax, overlayRelati
           {es.admin.reports.polarLegendOrg}
         </span>
         {hasOverlay && (
-          <span className="text-brand-accent-text inline-flex items-center gap-1.5 font-medium">
-            <span className="border-brand-accent-text inline-block h-0 w-4 border-t-2 border-dotted" />
+          <span
+            className={`inline-flex items-center gap-1.5 font-medium ${
+              overlayRelation === 'SELF' ? 'text-sky-600 dark:text-sky-400' : 'text-brand-accent-text'
+            }`}
+          >
+            <span
+              className={`inline-block h-0 w-4 border-t-2 border-dotted ${
+                overlayRelation === 'SELF' ? 'border-sky-500 dark:border-sky-400' : 'border-brand-accent-text'
+              }`}
+            />
             {relationLabel(overlayRelation)}
           </span>
         )}

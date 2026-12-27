@@ -258,15 +258,18 @@ const DEMO_PROJECT = {
   status: 'ACTIVE',
 } as const;
 
-// 10 cross assignments (0 self-assignments):
-// - 6 COMPLETED with varied psychometric profiles so 360° Analytics & Reports look rich immediately.
-// - 4 PENDING (1 per evaluator: manager, emp1, emp2, emp3) so Reminders & Evaluator Portal stay active.
+// 14 assignments (9 COMPLETED + 5 PENDING) covering full 360°/270° + Johari Window demo:
+// - Carlos Dirección: 3 DIRECT_REPORT + 1 SELF completed (high self-rating on Communication -> Blind Spot)
+// - Elena Producto: 1 MANAGER + 1 PEER + 1 SELF completed (modest self-rating -> Hidden Strength + 270°)
+// - Diego Ingeniería: 1 MANAGER + 1 PEER completed (0 DIRECT_REPORT -> automatic 270° renormalized weights)
+//   + 1 SELF pending so logging in as employee2@demo.example immediately showcases the "Autoevaluación" badge.
 const DEMO_ASSIGNMENTS: readonly DemoAssignmentSpec[] = [
-  // Pending first for emp1 so evaluator portal immediately opens on an actionable pending card.
+  // Pending assignments so Evaluator Portal & Reminders stay active
   { evaluator: 'emp1', evaluatee: 'emp2', relationship: 'PEER' },
   { evaluator: 'manager', evaluatee: 'emp3', relationship: 'MANAGER' },
   { evaluator: 'emp2', evaluatee: 'emp3', relationship: 'PEER' },
   { evaluator: 'emp3', evaluatee: 'emp1', relationship: 'PEER' },
+  { evaluator: 'emp2', evaluatee: 'emp2', relationship: 'SELF' },
 
   // 3 COMPLETED DIRECT_REPORT evaluations for Carlos Dirección (satisfies strict k=3 anonymity).
   {
@@ -344,7 +347,33 @@ const DEMO_ASSIGNMENTS: readonly DemoAssignmentSpec[] = [
     },
   },
 
-  // 2 COMPLETED evaluations for Elena Producto (1 MANAGER + 1 PEER with realistic perspective contrast).
+  // COMPLETED SELF evaluation for Carlos Dirección -> triggers Johari BLIND_SPOT in Comunicación Efectiva (6.50 vs 4.33).
+  {
+    evaluator: 'manager',
+    evaluatee: 'manager',
+    relationship: 'SELF',
+    completedSeed: {
+      ratings: {
+        q_lead_1: 6,
+        q_lead_2: 6,
+        q_comm_1: 7,
+        q_comm_2: 6,
+        q_res_1: 6,
+        q_res_2: 7,
+        q_str_1: 7,
+        q_str_2: 6,
+        q_adap_1: 6,
+        q_adap_2: 6,
+      },
+      openAnswers: {
+        q_open_1:
+          'Considero que transmito dirección estratégica clara y mantengo una comunicación abierta con el equipo.',
+        q_open_2: 'Seguir ampliando la delegación en iniciativas interfuncionales de largo plazo.',
+      },
+    },
+  },
+
+  // 2 COMPLETED evaluations for Elena Producto (1 MANAGER + 1 PEER -> 270° with perspective contrast).
   {
     evaluator: 'manager',
     evaluatee: 'emp1',
@@ -396,7 +425,32 @@ const DEMO_ASSIGNMENTS: readonly DemoAssignmentSpec[] = [
     },
   },
 
-  // 1 COMPLETED MANAGER evaluation for Diego Ingeniería.
+  // COMPLETED SELF evaluation for Elena Producto -> triggers Johari HIDDEN_STRENGTH (modest self-rating vs strong 360°).
+  {
+    evaluator: 'emp1',
+    evaluatee: 'emp1',
+    relationship: 'SELF',
+    completedSeed: {
+      ratings: {
+        q_lead_1: 5,
+        q_lead_2: 5,
+        q_comm_1: 5,
+        q_comm_2: 4,
+        q_res_1: 5,
+        q_res_2: 5,
+        q_str_1: 5,
+        q_str_2: 5,
+        q_adap_1: 4,
+        q_adap_2: 5,
+      },
+      openAnswers: {
+        q_open_1: 'Busco mantener orden en el backlog y coordinar adecuadamente con ingeniería.',
+        q_open_2: 'Siento que aún puedo mejorar la claridad de mis presentaciones ejecutivas.',
+      },
+    },
+  },
+
+  // 2 COMPLETED evaluations for Diego Ingeniería (1 MANAGER + 1 PEER, 0 DIRECT_REPORT -> automatic 270° renormalization).
   {
     evaluator: 'manager',
     evaluatee: 'emp2',
@@ -419,6 +473,31 @@ const DEMO_ASSIGNMENTS: readonly DemoAssignmentSpec[] = [
           'Referente técnico con ejecución impecable y gran rigor analítico en arquitectura y seguridad.',
         q_open_2:
           'Practicar presentaciones ejecutivas más sintéticas facilitará compartir sus logros con audiencias no técnicas.',
+      },
+    },
+  },
+  {
+    evaluator: 'emp3',
+    evaluatee: 'emp2',
+    relationship: 'PEER',
+    completedSeed: {
+      ratings: {
+        q_lead_1: 5,
+        q_lead_2: 5,
+        q_comm_1: 5,
+        q_comm_2: 5,
+        q_res_1: 6,
+        q_res_2: 7,
+        q_str_1: 6,
+        q_str_2: 6,
+        q_adap_1: 6,
+        q_adap_2: 6,
+      },
+      openAnswers: {
+        q_open_1:
+          'Siempre está dispuesto a apoyar a operaciones para resolver incidentes complejos con calma.',
+        q_open_2:
+          'Compartir resúmenes breves tras cada despliegue ayudaría a que todo el equipo siga el ritmo de cambios.',
       },
     },
   },

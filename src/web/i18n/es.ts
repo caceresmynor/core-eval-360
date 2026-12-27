@@ -21,6 +21,7 @@ export const es = {
     EMPLOYEE: 'Colaborador',
   },
   relationships: {
+    SELF: 'Autoevaluación',
     MANAGER: 'Jefe',
     PEER: 'Par',
     DIRECT_REPORT: 'Colaborador',
@@ -153,7 +154,7 @@ export const es = {
     },
     projects: {
       listTitle: 'Proyectos de tu organización',
-      newProjectButton: '+ Nuevo proyecto',
+      newProjectButton: 'Nuevo proyecto',
       createModalTitle: 'Crear nuevo proyecto 360°',
       createModalSubtitle:
         'Configura un nuevo ciclo de evaluación para tu organización y opcionalmente precarga el cuestionario estándar.',
@@ -182,7 +183,7 @@ export const es = {
       retry: 'Reintentar',
       emptyTitle: 'Aún no hay proyectos registrados',
       emptyDescription:
-        'Crea un proyecto nuevo con el botón "+ Nuevo proyecto", importa un archivo Excel o carga los datos de demostración.',
+        'Crea un proyecto nuevo con el botón "Nuevo proyecto", importa un archivo Excel o carga los datos de demostración.',
       statusLabels: {
         DRAFT: 'Borrador',
         ACTIVE: 'Activo',
@@ -211,6 +212,25 @@ export const es = {
       tableCompletedAt: 'Fecha de cierre',
       noAssignmentsMatch: 'No hay asignaciones que coincidan con este filtro.',
       notCompletedYet: '—',
+      weights: {
+        title: 'Ponderación por tipo de evaluador',
+        subtitle:
+          'Define el peso porcentual de cada perspectiva externa en el Promedio Ponderado 360°. Si falta alguna perspectiva, el sistema renormaliza automáticamente (270°).',
+        presetsLabel: 'Plantillas rápidas',
+        presetBalanced: '50 / 30 / 20',
+        presetManagerHeavy: '70 / 20 / 10',
+        presetEqual: 'Equitativo',
+        managerLabel: 'Jefe directo',
+        directReportLabel: 'Colaboradores',
+        peerLabel: 'Pares',
+        selfZeroNote: 'Autoevaluación: siempre 0% (solo contraste en Ventana de Johari y Dot Plot).',
+        sumLabel: (sum: number) => `Suma total: ${String(sum)}%`,
+        sumInvalid: 'Los pesos deben sumar exactamente 100% y ser mayores o iguales a 0.',
+        saveButton: 'Guardar ponderación',
+        saving: 'Guardando pesos…',
+        saveSuccess: 'Ponderación por perspectiva guardada y aplicada a los reportes 360°.',
+        saveError: 'No fue posible guardar la ponderación del proyecto.',
+      },
     },
     questionnaire: {
       title: 'Constructor de Cuestionario 360°',
@@ -222,7 +242,7 @@ export const es = {
       loadError: 'No fue posible cargar el cuestionario.',
       summaryBadge: (comps: number, questions: number) =>
         `${String(comps)} competencias · ${String(questions)} preguntas`,
-      addCompetencyButton: '+ Nueva competencia',
+      addCompetencyButton: 'Nueva competencia',
       newCompetencyTitle: 'Nueva competencia',
       editCompetencyTitle: 'Editar competencia',
       competencyNameLabel: 'Nombre de la competencia',
@@ -235,7 +255,7 @@ export const es = {
       cancel: 'Cancelar',
       edit: 'Editar',
       delete: 'Eliminar',
-      addQuestionButton: '+ Agregar pregunta',
+      addQuestionButton: 'Agregar pregunta',
       newQuestionTitle: 'Nueva pregunta',
       editQuestionTitle: 'Editar pregunta',
       questionPromptLabel: 'Texto de la pregunta',
@@ -320,6 +340,7 @@ export const es = {
       copiedAction: 'Copiado',
       openAction: 'Abrir enlace',
       noPhoneBadge: 'Sin teléfono (selector WhatsApp)',
+      noAssignmentsLoaded: 'Aún no hay asignaciones cargadas en este proyecto.',
       noPendingEvaluators: 'Todos los evaluadores ya completaron sus asignaciones en este proyecto.',
       pendingCount: (count: number) => (count === 1 ? '1 pendiente' : `${String(count)} pendientes`),
       statusSent: 'Enviado',
@@ -347,9 +368,9 @@ export const es = {
       downloadingTemplate: 'Descargando plantilla…',
       templateError: 'No fue posible descargar la plantilla.',
       headersTitle: 'Encabezados obligatorios en la Fila 1',
-      optionalHeadersLabel: 'Columnas opcionales para WhatsApp 1-Clic:',
+      optionalHeadersLabel: 'Columnas opcionales (WhatsApp 1-Clic y tipo de relación):',
       headersHint:
-        'Respeta el nombre exacto de las columnas. El campo TenantName debe coincidir con el nombre de tu organización, Role es opcional (valor por defecto: EMPLOYEE) y los teléfonos son opcionales en formato internacional (+502...).',
+        'Respeta el nombre exacto de las columnas. TenantName debe coincidir con tu organización, Role es opcional (default: EMPLOYEE), los teléfonos son opcionales (+502...) y si EvaluatorEmail = EvaluateeEmail se crea automáticamente como Autoevaluación (SELF).',
       tenantHint: (tenantName: string) => `Organización actual (TenantName): ${tenantName}`,
       dropzoneTitle: 'Selecciona o arrastra tu archivo .xlsx',
       dropzoneHintPrefix: 'Formato permitido: .xlsx · Tamaño máximo:',
@@ -442,12 +463,33 @@ export const es = {
       noIndividualResponsesBody:
         'Cuando al menos un evaluador envíe su evaluación en este proyecto, el perfil psicométrico y las gráficas se mostrarán automáticamente.',
       kpiIndividualOverall: 'Promedio General',
+      kpiIndividualWeighted: 'Promedio Ponderado 360°',
+      kpiIndividualWeightedHint: 'Sin autoevaluación (peso 0%)',
+      kpiIndividualSelf: 'Autoevaluación',
+      kpiIndividualSelfNA: 'Sin autoevaluación',
+      kpiIndividualSelfDelta: (delta: number) => `${delta >= 0 ? '+' : ''}${delta.toFixed(2)} vs. 360°`,
+      scope360Badge: '360° completo',
+      scope270Badge: '270° (pesos renormalizados)',
+      scopePartialBadge: 'Cobertura parcial (pesos renormalizados)',
+      effectiveWeightsNotice: (breakdown: string) => `Pesos efectivos aplicados: ${breakdown}`,
       kpiIndividualBalanced: 'Promedio Equilibrado',
       kpiIndividualBalancedHint: 'Mismo peso por perspectiva',
       kpiIndividualOrgDelta: 'Brecha vs. Organización',
       kpiIndividualPercentile: 'Percentil en Proyecto',
       kpiIndividualPercentileNA: 'Requiere ≥2 evaluados',
       kpiIndividualConsensus: 'Consenso',
+      dotPlotTitle: 'Comparativo de Percepciones por Competencia (Gráfica de Puntos)',
+      dotPlotSubtitle:
+        'Contrasta cada perspectiva visible (Autoevaluación, Jefe, Pares, Colaboradores) frente al Promedio Ponderado 360°.',
+      dotPlotWeightedLegend: 'Ponderado 360°',
+      johariTitle: 'Ventana de Johari: Autopercepción vs. Percepción 360°',
+      johariSubtitle:
+        'Compara la autoevaluación contra el promedio ponderado de terceros (Δ ≥ 0.75 identifica brechas de autoconciencia).',
+      johariBlindSpot: 'Punto Ciego (Autoevaluación > 360°)',
+      johariHiddenStrength: 'Fortaleza Oculta (360° > Autoevaluación)',
+      johariAligned: 'Percepción Alineada',
+      johariDetail: (selfMean: number, othersMean: number, delta: number) =>
+        `Autoevaluación: ${selfMean.toFixed(2)} · Terceros 360°: ${othersMean.toFixed(2)} (Δ ${delta >= 0 ? '+' : ''}${delta.toFixed(2)})`,
       radarTitle: 'Perfil de Competencias vs. Benchmark Organizacional',
       radarSubtitle: 'Línea sólida: evaluado · Línea punteada: promedio organizacional.',
       polarSubtitle: 'Cada sector refleja la banda de desempeño · Anillo punteado: promedio organizacional.',
@@ -483,6 +525,10 @@ export const es = {
           `Revisar brecha de percepción en "${comp}" (+${diff.toFixed(2)} puntos mayor desde Jefatura que desde Equipo/Pares): validar impacto cotidiano en colaboración horizontal y retroalimentación directa.`,
         PERSPECTIVE_HIDDEN_TALENT: (comp: string, diff: number) =>
           `Visibilizar fortalezas en "${comp}" (+${diff.toFixed(2)} puntos mayor desde Equipo/Pares que desde Jefatura): documentar logros clave y aumentar visibilidad estratégica ante dirección.`,
+        JOHARI_BLIND_SPOT: (comp: string, diff: number) =>
+          `Trabajar punto ciego en "${comp}" (autoevaluación +${diff.toFixed(2)} puntos por encima de terceros): solicitar retroalimentación conductual específica para cerrar la brecha de autoconciencia.`,
+        JOHARI_HIDDEN_STRENGTH: (comp: string, diff: number) =>
+          `Reconocer fortaleza oculta en "${comp}" (terceros valoran +${diff.toFixed(2)} puntos por encima de la autoevaluación): capitalizar esta capacidad asumiendo mayor protagonismo y confianza.`,
         CONSOLIDATE_STRENGTH: (comp: string, mean: number) =>
           `Consolidar la fortaleza sobresaliente en "${comp}" (promedio ${mean.toFixed(2)}) asignando mentoría a pares o liderazgo de iniciativas transversales.`,
       },

@@ -2,11 +2,15 @@ import type {
   AssignmentRelationship,
   AssignmentStatus,
   BrandThemePalette,
+  EvaluationScope,
+  JohariClassification,
+  PerspectiveWeights,
   ProjectStatus,
   QuestionnaireQuestionType,
   QuestionType,
   TenantBranding,
   UserRole,
+  WeightedPerspectiveKey,
 } from '../../shared/types';
 
 export interface AuthUserDto {
@@ -125,6 +129,7 @@ export interface AdminProjectSummaryDto {
   readonly name: string;
   readonly description: string | null;
   readonly status: ProjectStatus;
+  readonly weights?: PerspectiveWeights;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
   readonly createdAt: number;
@@ -194,6 +199,7 @@ export type ImportRowErrorCode =
   | 'INVALID_PHONE'
   | 'REQUIRED_FIELD'
   | 'INVALID_ROLE'
+  | 'INVALID_RELATION_TYPE'
   | 'SELF_ASSIGNMENT_FORBIDDEN'
   | 'CROSS_TENANT_FORBIDDEN'
   | 'EMAIL_BELONGS_TO_OTHER_TENANT';
@@ -255,6 +261,8 @@ export type DevelopmentInsightCodeDto =
   | 'CONSENSUS_POLARIZED'
   | 'PERSPECTIVE_UPWARD_BIAS'
   | 'PERSPECTIVE_HIDDEN_TALENT'
+  | 'JOHARI_BLIND_SPOT'
+  | 'JOHARI_HIDDEN_STRENGTH'
   | 'CONSOLIDATE_STRENGTH';
 
 export interface OrgCompetencySummaryDto {
@@ -289,7 +297,10 @@ export interface HeatmapRowDto {
   readonly completedCount: number;
   readonly pendingCount: number;
   readonly overallMean: number | null;
+  readonly weightedMean?: number | null;
   readonly balancedMean: number | null;
+  readonly selfMean?: number | null;
+  readonly evaluationScope?: EvaluationScope;
   readonly orgDelta: number | null;
   readonly overallBand: PerformanceBandDto | null;
   readonly scoresByCompetency: Readonly<Record<string, HeatmapCompetencyCellDto>>;
@@ -302,6 +313,7 @@ export interface ProjectAnalyticsReportDto {
   readonly tenantName: string;
   readonly generatedAt: number;
   readonly anonymityThreshold: AnonymityThresholdDto;
+  readonly configuredWeights?: PerspectiveWeights;
   readonly participationRate: number;
   readonly completedAssignments: number;
   readonly totalAssignments: number;
@@ -336,6 +348,8 @@ export interface IndividualCompetencyMetricDto {
   readonly description: string | null;
   readonly displayOrder: number;
   readonly mean: number | null;
+  readonly weightedMean?: number | null;
+  readonly selfMean?: number | null;
   readonly orgMean: number | null;
   readonly delta: number | null;
   readonly stdDev: number | null;
@@ -343,6 +357,15 @@ export interface IndividualCompetencyMetricDto {
   readonly band: PerformanceBandDto | null;
   readonly responseCount: number;
   readonly byRelation: readonly CompetencyRelationScoreDto[];
+}
+
+export interface JohariInsightDto {
+  readonly competencyId: string;
+  readonly competencyName: string;
+  readonly selfMean: number;
+  readonly othersMean: number;
+  readonly delta: number;
+  readonly classification: JohariClassification;
 }
 
 export interface PerspectiveAlertDto {
@@ -397,8 +420,15 @@ export interface IndividualAnalyticsReportDto {
   readonly scaleMax: number;
   readonly anonymityThreshold: AnonymityThresholdDto;
   readonly anonymityApplied: boolean;
+  readonly configuredWeights?: PerspectiveWeights;
+  readonly effectiveWeights?: PerspectiveWeights;
+  readonly evaluationScope?: EvaluationScope;
+  readonly missingPerspectives?: readonly WeightedPerspectiveKey[];
   readonly overallMean: number | null;
+  readonly weightedMean?: number | null;
   readonly balancedMean: number | null;
+  readonly selfMean?: number | null;
+  readonly selfVsOthersDelta?: number | null;
   readonly orgMean: number | null;
   readonly orgDelta: number | null;
   readonly percentile: number | null;
@@ -407,6 +437,7 @@ export interface IndividualAnalyticsReportDto {
   readonly overallBand: PerformanceBandDto | null;
   readonly relationGroups: readonly RelationGroupSummaryDto[];
   readonly competencies: readonly IndividualCompetencyMetricDto[];
+  readonly johariInsights?: readonly JohariInsightDto[];
   readonly perspectiveAlerts: readonly PerspectiveAlertDto[];
   readonly topStrengths: readonly BehaviorRankingItemDto[];
   readonly topOpportunities: readonly BehaviorRankingItemDto[];
@@ -419,6 +450,7 @@ export interface CreateAdminProjectPayload {
   readonly description?: string | null;
   readonly status?: 'DRAFT' | 'ACTIVE';
   readonly loadStandardTemplate?: boolean;
+  readonly weights?: PerspectiveWeights;
 }
 
 export interface CreateAdminProjectResponse {
@@ -427,6 +459,7 @@ export interface CreateAdminProjectResponse {
     readonly name: string;
     readonly description: string | null;
     readonly status: ProjectStatus;
+    readonly weights?: PerspectiveWeights;
     readonly createdAt: number;
   };
   readonly templateLoaded: {
@@ -439,6 +472,7 @@ export interface UpdateAdminProjectPayload {
   readonly name?: string;
   readonly description?: string | null;
   readonly status?: ProjectStatus;
+  readonly weights?: PerspectiveWeights;
 }
 
 export interface UpdateAdminProjectResponse {
@@ -447,6 +481,7 @@ export interface UpdateAdminProjectResponse {
     readonly name: string;
     readonly description: string | null;
     readonly status: ProjectStatus;
+    readonly weights?: PerspectiveWeights;
   };
 }
 

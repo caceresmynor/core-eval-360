@@ -5,9 +5,9 @@ export const IMPORT_TEMPLATE_SHEET_NAME = 'Asignaciones360' as const;
 
 /**
  * White-Label template rows:
- * - Row 1: 7 required headers + 2 optional phone columns (EvaluatorPhone, EvaluateePhone).
- * - Rows 2-3: neutral @demo.example samples with optional E.164 example numbers.
- * Used both by `scripts/generate-template.ts` (static asset) and `GET /api/import/template`.
+ * - Row 1: 7 required headers + 3 optional columns (EvaluatorPhone, EvaluateePhone, RelationType).
+ * - Rows 2-4: neutral @demo.example samples covering MANAGER, PEER and SELF self-evaluation.
+ * Backward compatible: 7-column and 9-column spreadsheets continue to import cleanly.
  */
 export const IMPORT_TEMPLATE_ROWS: readonly (readonly string[])[] = [
   [...IMPORT_TEMPLATE_HEADERS],
@@ -21,6 +21,7 @@ export const IMPORT_TEMPLATE_ROWS: readonly (readonly string[])[] = [
     'MANAGER',
     '+50255500002',
     '+50255500003',
+    'MANAGER',
   ],
   [
     'employee1@demo.example',
@@ -32,5 +33,18 @@ export const IMPORT_TEMPLATE_ROWS: readonly (readonly string[])[] = [
     'EMPLOYEE',
     '+50255500003',
     '',
+    'PEER',
+  ],
+  [
+    'employee1@demo.example',
+    'Elena Producto',
+    'employee1@demo.example',
+    'Elena Producto',
+    'Evaluación Anual 360° 2026',
+    'Organización Demo 360',
+    'EMPLOYEE',
+    '+50255500003',
+    '+50255500003',
+    'SELF',
   ],
 ];

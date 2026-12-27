@@ -138,6 +138,7 @@ export interface CreateProjectRecord {
   readonly name: string;
   readonly description?: string | null;
   readonly status?: ProjectStatus;
+  readonly weightsJson?: string | null;
   readonly startsAt?: number | null;
   readonly endsAt?: number | null;
   readonly now: number;
@@ -147,6 +148,7 @@ export interface UpdateProjectRecord {
   readonly name?: string;
   readonly description?: string | null;
   readonly status?: ProjectStatus;
+  readonly weightsJson?: string | null;
   readonly now: number;
 }
 

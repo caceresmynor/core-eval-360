@@ -229,8 +229,12 @@ describe('REP-01: Pure Psychometric Analytics Engine (unit)', () => {
     const ind1 = computeIndividualReport(input, eval1);
     expect(ind1.overallMean).toBe(4);
     expect(ind1.balancedMean).toBe(5);
+    // Default weights 50/30/20 renormalized for 270° (missing DIRECT_REPORT -> MANAGER 50/70, PEER 20/70):
+    // weightedMean = (50/70)*7 + (20/70)*3 = 41/7 = 5.86; orgDelta = 5.86 - 4.40 = +1.46
+    expect(ind1.weightedMean).toBe(5.86);
+    expect(ind1.evaluationScope).toBe('270');
     expect(ind1.orgMean).toBe(4.4);
-    expect(ind1.orgDelta).toBe(-0.4);
+    expect(ind1.orgDelta).toBe(1.46);
     expect(ind1.percentile).toBe(0); // Lower than u-eval2 (6.00)
     expect(ind1.overallStdDev).toBeCloseTo(Math.sqrt(3), 2); // 1.73 -> POLARIZED
     expect(ind1.consensusLevel).toBe('POLARIZED');
@@ -451,16 +455,16 @@ describe('REP-01: Secure Report API, RBAC, Multi-Tenant Isolation & Zero-PII Aud
     expect(orgRes.status).toBe(200);
     const orgBody = await orgRes.json<SuccessEnvelope<ProjectAnalyticsReport>>();
     expect(orgBody.data.anonymityThreshold).toBe(3);
-    expect(orgBody.data.completedAssignments).toBe(6);
-    expect(orgBody.data.totalAssignments).toBe(10);
-    expect(orgBody.data.participationRate).toBe(60);
+    expect(orgBody.data.completedAssignments).toBe(9);
+    expect(orgBody.data.totalAssignments).toBe(14);
+    expect(orgBody.data.participationRate).toBe(64.3);
     expect(orgBody.data.competencySummary).toHaveLength(5);
     expect(orgBody.data.heatmap).toHaveLength(4);
     expect(orgBody.data.orgOverallMean).not.toBeNull();
     expect(orgBody.data.strongestCompetency).not.toBeNull();
     expect(orgBody.data.priorityCompetency).not.toBeNull();
 
-    // 5. ADMIN fetches individual report for manager (3 DIRECT_REPORT -> passes k=3!)
+    // 5. ADMIN fetches individual report for manager (3 DIRECT_REPORT + 1 SELF -> passes k=3!)
     const mgrIndRes = await app.request(
       `/api/admin/projects/${projectRow.id}/reports/evaluatees/${managerUser.id}?anonymityThreshold=3`,
       { headers: { Cookie: adminCookie } },
@@ -468,16 +472,15 @@ describe('REP-01: Secure Report API, RBAC, Multi-Tenant Isolation & Zero-PII Aud
     );
     expect(mgrIndRes.status).toBe(200);
     const mgrIndBody = await mgrIndRes.json<SuccessEnvelope<IndividualAnalyticsReport>>();
-    expect(mgrIndBody.data.completedAssignments).toBe(3);
+    expect(mgrIndBody.data.completedAssignments).toBe(4);
     expect(mgrIndBody.data.anonymityApplied).toBe(false);
-    expect(mgrIndBody.data.relationGroups).toHaveLength(1);
-    expect(mgrIndBody.data.relationGroups[0]?.relation).toBe('DIRECT_REPORT');
+    expect(mgrIndBody.data.relationGroups.map((g) => g.relation)).toEqual(['SELF', 'DIRECT_REPORT']);
     expect(mgrIndBody.data.topStrengths).toHaveLength(3);
     expect(mgrIndBody.data.topOpportunities).toHaveLength(3);
     expect(mgrIndBody.data.qualitativeFeedback).toHaveLength(2);
     expect(mgrIndBody.data.qualitativeFeedback[0]?.comments).toHaveLength(3);
 
-    // 6. ADMIN fetches individual report for emp1 (1 MANAGER + 1 PEER -> PEER hidden at k=3, shown at k=1)
+    // 6. ADMIN fetches individual report for emp1 (1 SELF + 1 MANAGER + 1 PEER -> PEER hidden at k=3, shown at k=1)
     const emp1K3Res = await app.request(
       `/api/admin/projects/${projectRow.id}/reports/evaluatees/${emp1User.id}?anonymityThreshold=3`,
       { headers: { Cookie: adminCookie } },
@@ -486,7 +489,7 @@ describe('REP-01: Secure Report API, RBAC, Multi-Tenant Isolation & Zero-PII Aud
     expect(emp1K3Res.status).toBe(200);
     const emp1K3Body = await emp1K3Res.json<SuccessEnvelope<IndividualAnalyticsReport>>();
     expect(emp1K3Body.data.anonymityApplied).toBe(true);
-    expect(emp1K3Body.data.relationGroups.map((g) => g.relation)).toEqual(['MANAGER']);
+    expect(emp1K3Body.data.relationGroups.map((g) => g.relation)).toEqual(['SELF', 'MANAGER']);
 
     const emp1K1Res = await app.request(
       `/api/admin/projects/${projectRow.id}/reports/evaluatees/${emp1User.id}?anonymityThreshold=1`,
@@ -496,7 +499,7 @@ describe('REP-01: Secure Report API, RBAC, Multi-Tenant Isolation & Zero-PII Aud
     expect(emp1K1Res.status).toBe(200);
     const emp1K1Body = await emp1K1Res.json<SuccessEnvelope<IndividualAnalyticsReport>>();
     expect(emp1K1Body.data.anonymityApplied).toBe(false);
-    expect(emp1K1Body.data.relationGroups.map((g) => g.relation)).toEqual(['MANAGER', 'PEER']);
+    expect(emp1K1Body.data.relationGroups.map((g) => g.relation)).toEqual(['SELF', 'MANAGER', 'PEER']);
     expect(emp1K1Body.data.perspectiveAlerts.length).toBeGreaterThan(0);
 
     // 7. Evaluatee with 0 completed evaluations returns clean empty individual report

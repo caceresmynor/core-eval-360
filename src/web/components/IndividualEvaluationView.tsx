@@ -13,6 +13,8 @@ const t = es;
 
 function relationshipLabel(rel: AssignmentRelationship): string {
   switch (rel) {
+    case 'SELF':
+      return t.relationships.SELF;
     case 'MANAGER':
       return t.relationships.MANAGER;
     case 'PEER':
@@ -95,6 +97,7 @@ export function IndividualEvaluationView({
             const active = asgn.id === current.id;
             const prog = computeAssignmentProgress(questions, answers, asgn.id);
             const done = asgn.status === 'COMPLETED';
+            const isSelf = asgn.relationship === 'SELF';
             return (
               <button
                 key={asgn.id}
@@ -114,6 +117,17 @@ export function IndividualEvaluationView({
               >
                 {done && <CheckCircle2 className="size-4 shrink-0" />}
                 <span className="max-w-36 truncate">{asgn.evaluatee.name}</span>
+                {isSelf && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      active
+                        ? 'bg-white/25 text-current'
+                        : 'border border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                    }`}
+                  >
+                    {t.relationships.SELF}
+                  </span>
+                )}
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
                     active ? 'bg-white/20 text-current' : 'bg-brand-background text-brand-muted'
@@ -148,7 +162,13 @@ export function IndividualEvaluationView({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold">{current.evaluatee.name}</h2>
-            <span className="bg-brand-background text-brand-muted rounded-full px-2.5 py-0.5 text-xs font-medium">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                current.relationship === 'SELF'
+                  ? 'border border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                  : 'bg-brand-background text-brand-muted font-medium'
+              }`}
+            >
               {relationshipLabel(current.relationship)}
             </span>
           </div>

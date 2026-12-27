@@ -1,6 +1,6 @@
 import { IMPORT_EXCEL_HEADERS, USER_ROLES } from '../../shared/constants';
 import type { Project, Tenant, User } from '../../shared/entities';
-import type { UserRole } from '../../shared/types';
+import type { AssignmentRelationship, UserRole } from '../../shared/types';
 import { NotFoundError, ValidationError } from '../errors';
 import type { IClock } from '../ports/clock';
 import type { IIdGenerator } from '../ports/id-generator';
@@ -35,6 +35,7 @@ export interface ImportRowInput {
   readonly Role?: string | undefined;
   readonly EvaluatorPhone?: string | undefined;
   readonly EvaluateePhone?: string | undefined;
+  readonly RelationType?: string | undefined;
 }
 
 export type ImportRowErrorCode =
@@ -42,6 +43,7 @@ export type ImportRowErrorCode =
   | 'INVALID_PHONE'
   | 'REQUIRED_FIELD'
   | 'INVALID_ROLE'
+  | 'INVALID_RELATION_TYPE'
   | 'SELF_ASSIGNMENT_FORBIDDEN'
   | 'CROSS_TENANT_FORBIDDEN'
   | 'EMAIL_BELONGS_TO_OTHER_TENANT';
@@ -73,6 +75,7 @@ export interface ImportExecutionOptions {
 const SIMPLE_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_FORMAT_PATTERN = /^\+?[0-9]{8,15}$/;
 const VALID_ROLES = new Set<string>(USER_ROLES);
+const VALID_IMPORT_RELATIONSHIPS = new Set<string>(['SELF', 'MANAGER', 'PEER', 'DIRECT_REPORT']);
 
 export function normalizeOptionalPhone(
   raw: string | undefined,
@@ -149,6 +152,7 @@ export class ImportService {
 
     const evaluatorPhoneIdx = normalizedHeaders.indexOf('EvaluatorPhone');
     const evaluateePhoneIdx = normalizedHeaders.indexOf('EvaluateePhone');
+    const relationTypeIdx = normalizedHeaders.indexOf('RelationType');
 
     const dataRows: ImportRowInput[] = [];
     for (let i = 1; i < rawRows.length; i += 1) {
@@ -156,9 +160,17 @@ export class ImportService {
       const values = expectedHeaders.map((_, colIndex) => cellToString(cells.at(colIndex)));
       const evaluatorPhone = evaluatorPhoneIdx >= 0 ? cellToString(cells.at(evaluatorPhoneIdx)) : '';
       const evaluateePhone = evaluateePhoneIdx >= 0 ? cellToString(cells.at(evaluateePhoneIdx)) : '';
+      const relationType = relationTypeIdx >= 0 ? cellToString(cells.at(relationTypeIdx)) : '';
 
       // Ignore completely blank trailing rows
-      if (values.every((v) => v === '') && evaluatorPhone === '' && evaluateePhone === '') continue;
+      if (
+        values.every((v) => v === '') &&
+        evaluatorPhone === '' &&
+        evaluateePhone === '' &&
+        relationType === ''
+      ) {
+        continue;
+      }
 
       dataRows.push({
         row: i + 1,
@@ -171,6 +183,7 @@ export class ImportService {
         Role: values[6] ?? '',
         ...(evaluatorPhone !== '' ? { EvaluatorPhone: evaluatorPhone } : {}),
         ...(evaluateePhone !== '' ? { EvaluateePhone: evaluateePhone } : {}),
+        ...(relationType !== '' ? { RelationType: relationType } : {}),
       });
     }
 
@@ -233,6 +246,7 @@ export class ImportService {
       const projectName = (input.ProjectName ?? '').trim();
       const tenantName = (input.TenantName ?? '').trim();
       const rawRole = (input.Role ?? '').trim().toUpperCase();
+      const rawRelationType = (input.RelationType ?? '').trim().toUpperCase();
 
       // Granular row validations (never abort the batch)
       const rowErrors: ImportRowError[] = [];
@@ -296,13 +310,36 @@ export class ImportService {
         });
       }
 
-      if (evaluatorEmail && evaluateeEmail && evaluatorEmail === evaluateeEmail) {
+      const emailsEqual = Boolean(evaluatorEmail && evaluateeEmail && evaluatorEmail === evaluateeEmail);
+      let resolvedRelationship: AssignmentRelationship = emailsEqual ? 'SELF' : 'PEER';
+
+      if (rawRelationType !== '' && !VALID_IMPORT_RELATIONSHIPS.has(rawRelationType)) {
         rowErrors.push({
           row: rowNum,
-          field: 'EvaluateeEmail',
-          code: 'SELF_ASSIGNMENT_FORBIDDEN',
-          message: 'No se permite la auto-asignación (evaluador y evaluado no pueden ser iguales).',
+          field: 'RelationType',
+          code: 'INVALID_RELATION_TYPE',
+          message: 'RelationType debe ser SELF, MANAGER, PEER o DIRECT_REPORT.',
         });
+      } else if (emailsEqual) {
+        if (rawRelationType !== '' && rawRelationType !== 'SELF') {
+          rowErrors.push({
+            row: rowNum,
+            field: 'RelationType',
+            code: 'SELF_ASSIGNMENT_FORBIDDEN',
+            message: 'Cuando evaluador y evaluado coinciden, RelationType debe ser SELF o dejarse vacío.',
+          });
+        } else {
+          resolvedRelationship = 'SELF';
+        }
+      } else if (rawRelationType === 'SELF') {
+        rowErrors.push({
+          row: rowNum,
+          field: 'RelationType',
+          code: 'INVALID_RELATION_TYPE',
+          message: 'RelationType = SELF requiere que EvaluatorEmail y EvaluateeEmail sean el mismo correo.',
+        });
+      } else if (rawRelationType !== '') {
+        resolvedRelationship = rawRelationType as AssignmentRelationship;
       }
 
       const normalizedTenantName = tenantName.toLowerCase();
@@ -362,7 +399,7 @@ export class ImportService {
         evaluatorEmail,
         evaluatorName,
         resolvedRole,
-        evalPhoneCheck.value,
+        evalPhoneCheck.value ?? (emailsEqual ? targetPhoneCheck.value : null),
         userCache,
         now,
       );
@@ -377,16 +414,18 @@ export class ImportService {
       }
       if (evaluatorResult.created) usersCreated += 1;
 
-      // Resolve evaluatee (cache -> global email check -> create / update phone)
-      const evaluateeResult = await this.resolveOrCreateUser(
-        targetTenantId,
-        evaluateeEmail,
-        evaluateeName,
-        'EMPLOYEE',
-        targetPhoneCheck.value,
-        userCache,
-        now,
-      );
+      // Resolve evaluatee (reuse evaluator when SELF; otherwise cache -> lookup -> create)
+      const evaluateeResult = emailsEqual
+        ? { ok: true as const, user: evaluatorResult.user, created: false }
+        : await this.resolveOrCreateUser(
+            targetTenantId,
+            evaluateeEmail,
+            evaluateeName,
+            'EMPLOYEE',
+            targetPhoneCheck.value,
+            userCache,
+            now,
+          );
       if (!evaluateeResult.ok) {
         errors.push({
           row: rowNum,
@@ -443,7 +482,7 @@ export class ImportService {
         projectId: project.id,
         evaluatorId: evaluatorResult.user.id,
         evaluateeId: evaluateeResult.user.id,
-        relationship: 'PEER',
+        relationship: resolvedRelationship,
         status: 'PENDING',
         now,
       });

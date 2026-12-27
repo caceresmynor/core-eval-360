@@ -103,7 +103,8 @@ export function computePolarSectors(
     const endAngle = startOffset + (idx + 1) * angleStep - padAngle;
     const midAngle = (startAngle + endAngle) / 2;
 
-    const radius = normalizeRadius(comp.mean, scaleMin, scaleMax, maxRadius);
+    const primaryScore = comp.weightedMean ?? comp.mean;
+    const radius = normalizeRadius(primaryScore, scaleMin, scaleMax, maxRadius);
     const orgRadius =
       comp.orgMean !== null ? normalizeRadius(comp.orgMean, scaleMin, scaleMax, maxRadius) : null;
     const overlayMean = overlayRelation
@@ -115,7 +116,7 @@ export function computePolarSectors(
     return {
       competencyId: comp.competencyId,
       name: comp.name,
-      mean: comp.mean,
+      mean: primaryScore,
       orgMean: comp.orgMean,
       overlayMean,
       band: comp.band,

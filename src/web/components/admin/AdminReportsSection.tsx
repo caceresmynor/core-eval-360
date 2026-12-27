@@ -14,7 +14,9 @@ import {
   MessageSquareQuote,
   PieChart,
   Printer,
+  Scale,
   Shield,
+  Sparkles,
   Target,
   TrendingDown,
   TrendingUp,
@@ -36,6 +38,7 @@ import {
 } from '../../lib/api-client';
 import { GapBarChart } from './charts/GapBarChart';
 import { OrgCompetencyBarChart } from './charts/OrgCompetencyBarChart';
+import { PerspectiveDotPlot } from './charts/PerspectiveDotPlot';
 import { isEvaluateeReportAvailable, type CompetencyProfileMode } from './charts/polar-geometry';
 import { PolarAreaChart } from './charts/PolarAreaChart';
 import { RadarChart } from './charts/RadarChart';
@@ -96,6 +99,8 @@ function consensusBadgeClass(level: ConsensusLevelDto | null): string {
 
 function relationLabel(relation: AssignmentRelationship): string {
   switch (relation) {
+    case 'SELF':
+      return es.relationships.SELF;
     case 'MANAGER':
       return es.relationships.MANAGER;
     case 'PEER':
@@ -131,6 +136,10 @@ function formatPdiInsight(insight: DevelopmentInsightDto): string {
       return texts.PERSPECTIVE_UPWARD_BIAS(insight.competencyName, insight.metricValue);
     case 'PERSPECTIVE_HIDDEN_TALENT':
       return texts.PERSPECTIVE_HIDDEN_TALENT(insight.competencyName, insight.metricValue);
+    case 'JOHARI_BLIND_SPOT':
+      return texts.JOHARI_BLIND_SPOT(insight.competencyName, insight.metricValue);
+    case 'JOHARI_HIDDEN_STRENGTH':
+      return texts.JOHARI_HIDDEN_STRENGTH(insight.competencyName, insight.metricValue);
     case 'CONSOLIDATE_STRENGTH':
       return texts.CONSOLIDATE_STRENGTH(insight.competencyName, insight.metricValue);
   }
@@ -437,8 +446,28 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
       : null;
 
   const overallMean = report.completedAssignments > 0 ? report.overallMean : null;
+  const primaryScore = report.weightedMean ?? overallMean;
   const supportsPolarToggle = report.competencies.length >= 3;
   const activeChartMode: CompetencyProfileMode = supportsPolarToggle ? chartMode : 'radar';
+
+  const effectiveWeightBreakdown = (() => {
+    const ew = report.effectiveWeights;
+    if (!ew) return null;
+    const parts: string[] = [];
+    if (ew.MANAGER > 0) parts.push(`${es.relationships.MANAGER} ${ew.MANAGER.toFixed(1)}%`);
+    if (ew.DIRECT_REPORT > 0) parts.push(`${es.relationships.DIRECT_REPORT} ${ew.DIRECT_REPORT.toFixed(1)}%`);
+    if (ew.PEER > 0) parts.push(`${es.relationships.PEER} ${ew.PEER.toFixed(1)}%`);
+    return parts.length > 0 ? parts.join(' · ') : null;
+  })();
+
+  const scopeBadgeText =
+    report.evaluationScope === '360'
+      ? r.scope360Badge
+      : report.evaluationScope === '270'
+        ? r.scope270Badge
+        : report.evaluationScope === 'PARTIAL'
+          ? r.scopePartialBadge
+          : null;
 
   return (
     <div className="space-y-6">
@@ -479,7 +508,21 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
               <p className="text-brand-primary text-xs font-semibold tracking-wide uppercase">
                 {`${report.tenantName} · ${r.individualHeaderBadge}`}
               </p>
-              <h2 className="text-brand-ink mt-0.5 text-xl font-bold sm:text-2xl">{report.evaluatee.name}</h2>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                <h2 className="text-brand-ink text-xl font-bold sm:text-2xl">{report.evaluatee.name}</h2>
+                {scopeBadgeText && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                      report.evaluationScope === '360'
+                        ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
+                        : 'border-brand-primary/30 bg-brand-accent-soft text-brand-accent-text'
+                    }`}
+                  >
+                    <Scale className="size-3" />
+                    {scopeBadgeText}
+                  </span>
+                )}
+              </div>
               <p className="text-brand-muted text-sm">{report.evaluatee.email}</p>
             </div>
           </div>
@@ -491,15 +534,22 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
           </div>
         </div>
 
+        {effectiveWeightBreakdown && (
+          <div className="border-brand-border bg-brand-background/60 text-brand-muted mt-4 flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2 text-xs">
+            <Scale className="text-brand-primary size-3.5 shrink-0" />
+            <span>{r.effectiveWeightsNotice(effectiveWeightBreakdown)}</span>
+          </div>
+        )}
+
         {report.anonymityApplied && (
-          <div className="border-brand-primary/25 bg-brand-accent-soft text-brand-accent-text mt-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
+          <div className="border-brand-primary/25 bg-brand-accent-soft text-brand-accent-text mt-3 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
             <Shield className="mt-0.5 size-4 shrink-0" />
             <span>{r.anonymityAppliedBanner(report.anonymityThreshold)}</span>
           </div>
         )}
       </section>
 
-      {overallMean === null ? (
+      {primaryScore === null ? (
         <section className="border-brand-border bg-brand-surface rounded-2xl border p-8 text-center shadow-xs">
           <Users className="text-brand-muted mx-auto size-10" />
           <h3 className="text-brand-ink mt-3 text-base font-semibold">{r.noIndividualResponsesTitle}</h3>
@@ -510,8 +560,10 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
           {/* Individual KPI Strip */}
           <section className="print-avoid-break grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
-              <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualOverall}</p>
-              <p className="text-brand-primary mt-1 text-2xl font-bold">{overallMean.toFixed(2)}</p>
+              <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualWeighted}</p>
+              <p className="text-brand-primary mt-1 text-2xl font-bold tabular-nums">
+                {primaryScore.toFixed(2)}
+              </p>
               <span
                 className={`mt-1.5 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${bandBadgeClass(report.overallBand)}`}
               >
@@ -520,17 +572,23 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
             </div>
 
             <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
-              <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualBalanced}</p>
-              <p className="text-brand-ink mt-1 text-2xl font-bold">
-                {report.balancedMean !== null ? report.balancedMean.toFixed(2) : r.noDataDash}
+              <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualSelf}</p>
+              <p className="mt-1 text-2xl font-bold text-sky-600 tabular-nums dark:text-sky-400">
+                {report.selfMean !== null && report.selfMean !== undefined
+                  ? report.selfMean.toFixed(2)
+                  : r.noDataDash}
               </p>
-              <p className="text-brand-muted mt-1 text-xs">{r.kpiIndividualBalancedHint}</p>
+              <p className="text-brand-muted mt-1 text-xs">
+                {report.selfVsOthersDelta !== null && report.selfVsOthersDelta !== undefined
+                  ? r.kpiIndividualSelfDelta(report.selfVsOthersDelta)
+                  : r.kpiIndividualSelfNA}
+              </p>
             </div>
 
             <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
               <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualOrgDelta}</p>
               <p
-                className={`mt-1 text-2xl font-bold ${
+                className={`mt-1 text-2xl font-bold tabular-nums ${
                   report.orgDelta === null
                     ? 'text-brand-muted'
                     : report.orgDelta >= 0
@@ -547,7 +605,7 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
 
             <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
               <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualPercentile}</p>
-              <p className="text-brand-ink mt-1 text-2xl font-bold">
+              <p className="text-brand-ink mt-1 text-2xl font-bold tabular-nums">
                 {report.percentile !== null ? `P${String(Math.round(report.percentile))}` : r.noDataDash}
               </p>
               <p className="text-brand-muted mt-1 text-xs">
@@ -572,11 +630,15 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
           {report.relationGroups.length > 0 && (
             <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
               <h3 className="text-brand-ink text-sm font-semibold">{r.perspectivesTitle}</h3>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 {report.relationGroups.map((group) => (
                   <div
                     key={group.relation}
-                    className="border-brand-border bg-brand-background/50 flex items-center justify-between rounded-xl border px-4 py-3"
+                    className={`flex items-center justify-between rounded-xl border px-4 py-3 ${
+                      group.relation === 'SELF'
+                        ? 'border-sky-500/30 bg-sky-500/5'
+                        : 'border-brand-border bg-brand-background/50'
+                    }`}
                   >
                     <div>
                       <p className="text-brand-ink text-sm font-semibold">{relationLabel(group.relation)}</p>
@@ -584,7 +646,11 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
                         {r.perspectivesEvaluators(group.evaluatorCount)}
                       </p>
                     </div>
-                    <span className="text-brand-primary text-lg font-bold">
+                    <span
+                      className={`text-lg font-bold tabular-nums ${
+                        group.relation === 'SELF' ? 'text-sky-600 dark:text-sky-400' : 'text-brand-primary'
+                      }`}
+                    >
                       {group.mean !== null ? group.mean.toFixed(2) : r.noDataDash}
                     </span>
                   </div>
@@ -593,7 +659,67 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
             </section>
           )}
 
-          {/* Charts: Radar + Diverging Gap Chart */}
+          {/* Perspective Dot Plot (Full-width fluid SVG chart) */}
+          {report.competencies.length > 0 && (
+            <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs sm:p-5">
+              <div className="mb-4">
+                <h3 className="text-brand-ink text-base font-semibold">{r.dotPlotTitle}</h3>
+                <p className="text-brand-muted text-xs">{r.dotPlotSubtitle}</p>
+              </div>
+              <PerspectiveDotPlot
+                competencies={report.competencies}
+                scaleMin={report.scaleMin}
+                scaleMax={report.scaleMax}
+              />
+            </section>
+          )}
+
+          {/* Johari Window: Self vs Others Perception */}
+          {report.johariInsights && report.johariInsights.length > 0 && (
+            <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+              <div className="flex items-center gap-2">
+                <Sparkles className="text-sky-600 size-5 dark:text-sky-400" />
+                <div>
+                  <h3 className="text-brand-ink text-base font-semibold">{r.johariTitle}</h3>
+                  <p className="text-brand-muted text-xs">{r.johariSubtitle}</p>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {report.johariInsights.map((item) => {
+                  const cardClasses =
+                    item.classification === 'BLIND_SPOT'
+                      ? 'border-brand-warning/35 bg-brand-warning-bg'
+                      : item.classification === 'HIDDEN_STRENGTH'
+                        ? 'border-brand-success/35 bg-brand-success-bg'
+                        : 'border-brand-border bg-brand-background/60';
+                  const titleClasses =
+                    item.classification === 'BLIND_SPOT'
+                      ? 'text-brand-warning'
+                      : item.classification === 'HIDDEN_STRENGTH'
+                        ? 'text-brand-success'
+                        : 'text-brand-muted';
+                  const badgeLabel =
+                    item.classification === 'BLIND_SPOT'
+                      ? r.johariBlindSpot
+                      : item.classification === 'HIDDEN_STRENGTH'
+                        ? r.johariHiddenStrength
+                        : r.johariAligned;
+
+                  return (
+                    <div key={item.competencyId} className={`rounded-xl border p-3.5 ${cardClasses}`}>
+                      <p className={`text-[11px] font-bold uppercase ${titleClasses}`}>{badgeLabel}</p>
+                      <p className="text-brand-ink mt-1 text-sm font-semibold">{item.competencyName}</p>
+                      <p className="text-brand-muted mt-1 text-xs tabular-nums">
+                        {r.johariDetail(item.selfMean, item.othersMean, item.delta)}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Charts: Radar / Polar Area + Diverging Gap Chart */}
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs sm:p-5">
               <div className="mb-3 space-y-2.5">
@@ -656,6 +782,7 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
                       onChange={(e) => {
                         const val = e.target.value;
                         if (
+                          val === 'SELF' ||
                           val === 'MANAGER' ||
                           val === 'PEER' ||
                           val === 'DIRECT_REPORT' ||

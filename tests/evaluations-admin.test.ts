@@ -188,7 +188,7 @@ describe('BACK-03 & SEC-01: Evaluator Dual Portal, Admin API, RBAC & Multi-Tenan
     const mgrProjectsBody = await mgrProjectsRes.json<SuccessEnvelope<{ projects: AdminProjectSummary[] }>>();
     expect(mgrProjectsBody.data.projects).toHaveLength(1);
     const demoProject = mgrProjectsBody.data.projects[0];
-    expect(demoProject?.metrics.totalAssignments).toBe(10);
+    expect(demoProject?.metrics.totalAssignments).toBe(14);
     if (!demoProject) return;
 
     const mgrDetailRes = await app.request(
@@ -198,7 +198,7 @@ describe('BACK-03 & SEC-01: Evaluator Dual Portal, Admin API, RBAC & Multi-Tenan
     );
     expect(mgrDetailRes.status).toBe(200);
     const mgrDetailBody = await mgrDetailRes.json<SuccessEnvelope<AdminProjectDetail>>();
-    expect(mgrDetailBody.data.assignments).toHaveLength(10);
+    expect(mgrDetailBody.data.assignments).toHaveLength(14);
 
     const mgrIssueRes = await app.request(
       `/api/admin/projects/${demoProject.id}/magic-links`,

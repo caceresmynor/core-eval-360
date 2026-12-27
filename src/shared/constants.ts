@@ -30,7 +30,7 @@ export const QUESTION_TYPES = ['RATING', 'OPEN'] as const;
 
 export const PROJECT_STATUSES = ['DRAFT', 'ACTIVE', 'CLOSED'] as const;
 
-export const ASSIGNMENT_RELATIONSHIPS = ['MANAGER', 'PEER', 'DIRECT_REPORT', 'OTHER'] as const;
+export const ASSIGNMENT_RELATIONSHIPS = ['SELF', 'MANAGER', 'PEER', 'DIRECT_REPORT', 'OTHER'] as const;
 
 export const ASSIGNMENT_STATUSES = ['PENDING', 'COMPLETED'] as const;
 
@@ -61,8 +61,8 @@ export const IMPORT_EXCEL_HEADERS = [
   'Role',
 ] as const;
 
-/** Optional phone columns supported for 1-click WhatsApp distribution (columns 8-9). */
-export const IMPORT_OPTIONAL_HEADERS = ['EvaluatorPhone', 'EvaluateePhone'] as const;
+/** Optional columns supported for WhatsApp 1-click & explicit 360° relationship (columns 8-10). */
+export const IMPORT_OPTIONAL_HEADERS = ['EvaluatorPhone', 'EvaluateePhone', 'RelationType'] as const;
 
 /** Full header row included in the downloadable official Excel template. */
 export const IMPORT_TEMPLATE_HEADERS = [...IMPORT_EXCEL_HEADERS, ...IMPORT_OPTIONAL_HEADERS] as const;
