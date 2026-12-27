@@ -20,6 +20,7 @@ export type { IMailer, MagicLinkMailPayload, MailDispatchResult } from './mailer
 export type {
   ISpreadsheetReader,
   ISpreadsheetWriter,
+  SpreadsheetSheetData,
   SpreadsheetCellValue,
   SpreadsheetRow,
 } from './spreadsheet';

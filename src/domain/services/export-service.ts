@@ -27,6 +27,23 @@ export interface ExportServiceDeps {
   readonly idGenerator: IIdGenerator;
 }
 
+export const EXPORT_SUMMARY_SHEET_NAME = 'ResumenSeguimiento';
+export const EXPORT_DETAIL_SHEET_NAME = 'Evaluaciones360';
+
+export const EXPORT_SUMMARY_COLUMNS = [
+  'ProjectName',
+  'Status',
+  'Relationship',
+  'EvaluatorName',
+  'EvaluatorEmail',
+  'EvaluatorPhone',
+  'EvaluateeName',
+  'EvaluateeEmail',
+  'CompletedAt',
+  'AnsweredCount',
+  'TotalQuestions',
+] as const;
+
 export const EXPORT_COLUMNS = [
   'ProjectName',
   'AssignmentId',
@@ -43,6 +60,20 @@ export const EXPORT_COLUMNS = [
   'RatingValue',
   'TextValue',
 ] as const;
+
+export interface ExportSummaryRow {
+  readonly ProjectName: string;
+  readonly Status: string;
+  readonly Relationship: string;
+  readonly EvaluatorName: string;
+  readonly EvaluatorEmail: string;
+  readonly EvaluatorPhone: string;
+  readonly EvaluateeName: string;
+  readonly EvaluateeEmail: string;
+  readonly CompletedAt: string;
+  readonly AnsweredCount: number;
+  readonly TotalQuestions: number;
+}
 
 export interface ExportRawRow {
   readonly ProjectName: string;
@@ -72,6 +103,7 @@ export interface ExportXlsxResult {
   readonly filename: string;
   readonly bytes: Uint8Array;
   readonly rowCount: number;
+  readonly summaryRowCount: number;
 }
 
 function safeFilenameSlug(name: string): string {
@@ -86,10 +118,16 @@ function safeFilenameSlug(name: string): string {
   return slug.length > 0 ? slug : 'project';
 }
 
+function isAnswerProvided(answer: Answer | undefined): boolean {
+  if (!answer) return false;
+  if (answer.ratingValue !== null) return true;
+  return answer.textValue !== null && answer.textValue.trim().length > 0;
+}
+
 /**
- * Pure raw-data export service (BACK-02).
+ * Pure raw-data export service (BACK-02, HOTFIX-01).
  * Enforces Zero-Trust Multi-Tenant scoping and OWASP Formula Injection sanitization
- * across every text cell in both JSON and `.xlsx` outputs.
+ * across every text cell in JSON and both `.xlsx` worksheets (`ResumenSeguimiento` and `Evaluaciones360`).
  */
 export class ExportService {
   private readonly deps: ExportServiceDeps;
@@ -104,7 +142,7 @@ export class ExportService {
     projectId: string,
     requestId?: string,
   ): Promise<ExportJsonResult> {
-    const built = await this.buildSanitizedRows(tenantId, projectId);
+    const built = await this.buildSanitizedExport(tenantId, projectId);
     await this.recordAudit(tenantId, actorUserId, projectId, 'json', built.rows.length, requestId);
 
     return {
@@ -121,9 +159,26 @@ export class ExportService {
     projectId: string,
     requestId?: string,
   ): Promise<ExportXlsxResult> {
-    const built = await this.buildSanitizedRows(tenantId, projectId);
+    const built = await this.buildSanitizedExport(tenantId, projectId);
 
-    const sheetRows: SpreadsheetRow[] = [
+    const summarySheetRows: SpreadsheetRow[] = [
+      [...EXPORT_SUMMARY_COLUMNS],
+      ...built.summaryRows.map((row): SpreadsheetRow => [
+        row.ProjectName,
+        row.Status,
+        row.Relationship,
+        row.EvaluatorName,
+        row.EvaluatorEmail,
+        row.EvaluatorPhone,
+        row.EvaluateeName,
+        row.EvaluateeEmail,
+        row.CompletedAt,
+        row.AnsweredCount,
+        row.TotalQuestions,
+      ]),
+    ];
+
+    const detailSheetRows: SpreadsheetRow[] = [
       [...EXPORT_COLUMNS],
       ...built.rows.map((row): SpreadsheetRow => [
         row.ProjectName,
@@ -143,22 +198,27 @@ export class ExportService {
       ]),
     ];
 
-    const bytes = await this.deps.spreadsheetWriter.writeSheet('Evaluaciones360', sheetRows);
+    const bytes = await this.deps.spreadsheetWriter.writeSheets([
+      { name: EXPORT_SUMMARY_SHEET_NAME, rows: summarySheetRows },
+      { name: EXPORT_DETAIL_SHEET_NAME, rows: detailSheetRows },
+    ]);
     await this.recordAudit(tenantId, actorUserId, projectId, 'xlsx', built.rows.length, requestId);
 
     return {
       filename: `core-eval-360-${safeFilenameSlug(built.projectName)}.xlsx`,
       bytes,
       rowCount: built.rows.length,
+      summaryRowCount: built.summaryRows.length,
     };
   }
 
-  private async buildSanitizedRows(
+  private async buildSanitizedExport(
     tenantId: string,
     projectId: string,
   ): Promise<{
     readonly projectId: string;
     readonly projectName: string;
+    readonly summaryRows: readonly ExportSummaryRow[];
     readonly rows: readonly ExportRawRow[];
   }> {
     const project = await this.deps.projects.findById(tenantId, projectId);
@@ -191,15 +251,50 @@ export class ExportService {
       return a.displayOrder - b.displayOrder;
     });
 
+    const summaryRows: ExportSummaryRow[] = [];
     const rows: ExportRawRow[] = [];
     const safeProjectName = sanitizeSpreadsheetCell(project.name);
 
-    for (const asgn of assignments) {
+    const orderedAssignments = [...assignments].sort((a, b) => {
+      const statusRankA = a.status === 'PENDING' ? 0 : 1;
+      const statusRankB = b.status === 'PENDING' ? 0 : 1;
+      if (statusRankA !== statusRankB) return statusRankA - statusRankB;
+      const evalNameA = userMap.get(a.evaluatorId)?.name ?? '';
+      const evalNameB = userMap.get(b.evaluatorId)?.name ?? '';
+      const byEvaluator = evalNameA.localeCompare(evalNameB);
+      if (byEvaluator !== 0) return byEvaluator;
+      const eeNameA = userMap.get(a.evaluateeId)?.name ?? '';
+      const eeNameB = userMap.get(b.evaluateeId)?.name ?? '';
+      return eeNameA.localeCompare(eeNameB);
+    });
+
+    for (const asgn of orderedAssignments) {
       const evaluator = userMap.get(asgn.evaluatorId);
       const evaluatee = userMap.get(asgn.evaluateeId);
       if (!evaluator || !evaluatee) continue;
 
       const completedAtIso = asgn.completedAt !== null ? new Date(asgn.completedAt).toISOString() : '';
+
+      let answeredCount = 0;
+      for (const q of sortedQuestions) {
+        if (isAnswerProvided(answerMap.get(`${asgn.id}:${q.id}`))) {
+          answeredCount += 1;
+        }
+      }
+
+      summaryRows.push({
+        ProjectName: safeProjectName,
+        Status: sanitizeSpreadsheetCell(asgn.status),
+        Relationship: sanitizeSpreadsheetCell(asgn.relationship),
+        EvaluatorName: sanitizeSpreadsheetCell(evaluator.name),
+        EvaluatorEmail: sanitizeSpreadsheetCell(evaluator.email),
+        EvaluatorPhone: sanitizeOptionalSpreadsheetCell(evaluator.phone),
+        EvaluateeName: sanitizeSpreadsheetCell(evaluatee.name),
+        EvaluateeEmail: sanitizeSpreadsheetCell(evaluatee.email),
+        CompletedAt: sanitizeSpreadsheetCell(completedAtIso),
+        AnsweredCount: answeredCount,
+        TotalQuestions: sortedQuestions.length,
+      });
 
       if (sortedQuestions.length === 0) {
         rows.push({
@@ -246,6 +341,7 @@ export class ExportService {
     return {
       projectId: project.id,
       projectName: project.name,
+      summaryRows,
       rows,
     };
   }

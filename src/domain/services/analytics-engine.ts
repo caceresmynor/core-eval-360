@@ -1082,6 +1082,7 @@ export function computeIndividualReport(
   }
 
   // 4. Johari Window insights (Blind Spots & Hidden Strengths)
+  // metricValue stores the exact absolute gap |selfMean - othersMean| so PDI matches the Johari card & perspective alerts.
   const johariBlindSpots = johariInsights
     .filter((j) => j.classification === 'BLIND_SPOT')
     .sort((a, b) => b.delta - a.delta)
@@ -1091,8 +1092,8 @@ export function computeIndividualReport(
       code: 'JOHARI_BLIND_SPOT',
       competencyId: bs.competencyId,
       competencyName: bs.competencyName,
-      metricValue: bs.selfMean,
-      secondaryValue: bs.othersMean,
+      metricValue: round2(Math.abs(bs.delta)),
+      secondaryValue: bs.selfMean,
     });
   }
 
@@ -1105,8 +1106,8 @@ export function computeIndividualReport(
       code: 'JOHARI_HIDDEN_STRENGTH',
       competencyId: hs.competencyId,
       competencyName: hs.competencyName,
-      metricValue: hs.othersMean,
-      secondaryValue: hs.selfMean,
+      metricValue: round2(Math.abs(hs.delta)),
+      secondaryValue: hs.othersMean,
     });
   }
 

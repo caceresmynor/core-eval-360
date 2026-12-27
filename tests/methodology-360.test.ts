@@ -422,9 +422,21 @@ describe('METH-01: Perspective Weighting, 270° Renormalization, SELF Weight 0% 
       },
     ]);
 
-    // Deterministic PDI insights include JOHARI_BLIND_SPOT and JOHARI_HIDDEN_STRENGTH
-    expect(report503020.developmentInsights.some((i) => i.code === 'JOHARI_BLIND_SPOT')).toBe(true);
-    expect(report503020.developmentInsights.some((i) => i.code === 'JOHARI_HIDDEN_STRENGTH')).toBe(true);
+    // Deterministic PDI insights include JOHARI_BLIND_SPOT and JOHARI_HIDDEN_STRENGTH with exact absolute delta
+    const blindSpotInsight = report503020.developmentInsights.find((i) => i.code === 'JOHARI_BLIND_SPOT');
+    expect(blindSpotInsight).toMatchObject({
+      competencyId: 'c1',
+      metricValue: 1.8, // Exact |7.00 - 5.20|, NOT selfMean (7.00)
+      secondaryValue: 7,
+    });
+    const hiddenStrengthInsight = report503020.developmentInsights.find(
+      (i) => i.code === 'JOHARI_HIDDEN_STRENGTH',
+    );
+    expect(hiddenStrengthInsight).toMatchObject({
+      competencyId: 'c2',
+      metricValue: 2, // Exact |4.00 - 6.00|, NOT othersMean (6.00)
+      secondaryValue: 6,
+    });
 
     // SELF weight MUST be strictly 0%: changing SELF answers to 1s must NOT change weightedMean, overallMean, or orgOverallMean
     const reportExtremeSelf = computeIndividualReport(
@@ -643,7 +655,12 @@ describe('METH-01: HTTP APIs (Excel auto-SELF, Project Weights CRUD, RBAC, Multi
     );
     expect(carlosRes.status).toBe(200);
     const carlosReport = (await carlosRes.json<SuccessEnvelope<IndividualAnalyticsReport>>()).data;
-    expect(carlosReport.johariInsights.some((j) => j.classification === 'BLIND_SPOT')).toBe(true);
+    const carlosBlindSpot = carlosReport.johariInsights.find((j) => j.classification === 'BLIND_SPOT');
+    expect(carlosBlindSpot).toBeDefined();
+    expect(carlosBlindSpot?.delta).toBe(2.17);
+    const carlosBlindSpotPdi = carlosReport.developmentInsights.find((i) => i.code === 'JOHARI_BLIND_SPOT');
+    expect(carlosBlindSpotPdi?.metricValue).toBe(2.17);
+    expect(carlosBlindSpotPdi?.metricValue).not.toBe(6.5);
 
     const elenaRes = await app.request(
       `/api/admin/projects/${projectRow.id}/reports/evaluatees/${elenaRow.id}?anonymityThreshold=1`,
@@ -652,7 +669,18 @@ describe('METH-01: HTTP APIs (Excel auto-SELF, Project Weights CRUD, RBAC, Multi
     );
     expect(elenaRes.status).toBe(200);
     const elenaReport = (await elenaRes.json<SuccessEnvelope<IndividualAnalyticsReport>>()).data;
-    expect(elenaReport.johariInsights.some((j) => j.classification === 'HIDDEN_STRENGTH')).toBe(true);
+    const elenaHiddenPdis = elenaReport.developmentInsights.filter(
+      (i) => i.code === 'JOHARI_HIDDEN_STRENGTH',
+    );
+    expect(elenaHiddenPdis.length).toBeGreaterThan(0);
+    for (const insight of elenaHiddenPdis) {
+      const matchingJohari = elenaReport.johariInsights.find(
+        (j) => j.competencyId === insight.competencyId && j.classification === 'HIDDEN_STRENGTH',
+      );
+      expect(matchingJohari).toBeDefined();
+      expect(insight.metricValue).toBe(Math.abs(matchingJohari?.delta ?? 0));
+      expect(insight.metricValue).not.toBe(matchingJohari?.othersMean);
+    }
     expect(elenaReport.evaluationScope).toBe('270');
 
     const diegoRes = await app.request(

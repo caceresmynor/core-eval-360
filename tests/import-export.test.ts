@@ -4,7 +4,12 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { ExportJsonResult } from '../src/domain/services/export-service';
+import {
+  EXPORT_DETAIL_SHEET_NAME,
+  EXPORT_SUMMARY_COLUMNS,
+  EXPORT_SUMMARY_SHEET_NAME,
+  type ExportJsonResult,
+} from '../src/domain/services/export-service';
 import type { ImportSummary } from '../src/domain/services/import-service';
 import { sanitizeSpreadsheetCell } from '../src/domain/utils/spreadsheet-security';
 import type { Bindings } from '../src/infra/config';
@@ -484,7 +489,33 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     expect(xlsxRes.headers.get('content-disposition')).toContain('attachment; filename=');
 
     const exportedBytes = new Uint8Array(await xlsxRes.arrayBuffer());
-    const parsedExport = await reader.readFirstSheet(exportedBytes);
+    const sheetNames = await reader.readSheetNames(exportedBytes);
+    expect(sheetNames).toEqual([EXPORT_SUMMARY_SHEET_NAME, EXPORT_DETAIL_SHEET_NAME]);
+
+    // First sheet: ResumenSeguimiento (1 row per assignment, PENDING before COMPLETED, sanitized)
+    const summarySheet = await reader.readFirstSheet(exportedBytes);
+    expect(summarySheet[0]).toEqual([...EXPORT_SUMMARY_COLUMNS]);
+    expect(summarySheet.length).toBe(15); // 1 header + 14 assignments
+    const summaryData = summarySheet.slice(1);
+    const statuses = summaryData.map((row) => row[1]);
+    const firstCompletedIndex = statuses.indexOf('COMPLETED');
+    expect(firstCompletedIndex).toBeGreaterThan(0);
+    expect(statuses.slice(0, firstCompletedIndex).every((s) => s === 'PENDING')).toBe(true);
+    expect(statuses.slice(firstCompletedIndex).every((s) => s === 'COMPLETED')).toBe(true);
+    const summaryFlatStrings = summaryData.flat().filter((v): v is string => typeof v === 'string');
+    expect(summaryFlatStrings).toContain('\'=CMD|" /C calc"!A0');
+    // Phone numbers starting with '+' are neutralized against Formula Injection
+    expect(summaryFlatStrings.some((v) => v.startsWith("'+502"))).toBe(true);
+    // Completed rows have AnsweredCount === TotalQuestions (12); pending rows have 0/12
+    const completedSummary = summaryData.find((row) => row[1] === 'COMPLETED');
+    expect(completedSummary?.[9]).toBe(12);
+    expect(completedSummary?.[10]).toBe(12);
+    const pendingSummary = summaryData.find((row) => row[1] === 'PENDING');
+    expect(pendingSummary?.[9]).toBe(0);
+    expect(pendingSummary?.[10]).toBe(12);
+
+    // Second sheet: Evaluaciones360 (detailed raw data, fully intact & sanitized)
+    const parsedExport = await reader.readSheetByName(exportedBytes, EXPORT_DETAIL_SHEET_NAME);
     expect(parsedExport.length).toBe(169); // 1 header + 168 rows
     expect(parsedExport[0]).toEqual(jsonBody.data.columns);
 

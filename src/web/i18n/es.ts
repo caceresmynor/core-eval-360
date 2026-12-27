@@ -525,10 +525,20 @@ export const es = {
           `Revisar brecha de percepción en "${comp}" (+${diff.toFixed(2)} puntos mayor desde Jefatura que desde Equipo/Pares): validar impacto cotidiano en colaboración horizontal y retroalimentación directa.`,
         PERSPECTIVE_HIDDEN_TALENT: (comp: string, diff: number) =>
           `Visibilizar fortalezas en "${comp}" (+${diff.toFixed(2)} puntos mayor desde Equipo/Pares que desde Jefatura): documentar logros clave y aumentar visibilidad estratégica ante dirección.`,
-        JOHARI_BLIND_SPOT: (comp: string, diff: number) =>
-          `Trabajar punto ciego en "${comp}" (autoevaluación +${diff.toFixed(2)} puntos por encima de terceros): solicitar retroalimentación conductual específica para cerrar la brecha de autoconciencia.`,
-        JOHARI_HIDDEN_STRENGTH: (comp: string, diff: number) =>
-          `Reconocer fortaleza oculta en "${comp}" (terceros valoran +${diff.toFixed(2)} puntos por encima de la autoevaluación): capitalizar esta capacidad asumiendo mayor protagonismo y confianza.`,
+        JOHARI_BLIND_SPOT: (comp: string, diff: number, selfMean?: number, othersMean?: number) => {
+          const comparison =
+            selfMean !== undefined && othersMean !== undefined
+              ? ` (${selfMean.toFixed(2)} vs. ${othersMean.toFixed(2)})`
+              : '';
+          return `Trabajar punto ciego en "${comp}" (autoevaluación +${Math.abs(diff).toFixed(2)} puntos por encima de terceros${comparison}): solicitar retroalimentación conductual específica para cerrar la brecha de autoconciencia.`;
+        },
+        JOHARI_HIDDEN_STRENGTH: (comp: string, diff: number, othersMean?: number, selfMean?: number) => {
+          const comparison =
+            othersMean !== undefined && selfMean !== undefined
+              ? ` (${othersMean.toFixed(2)} vs. ${selfMean.toFixed(2)})`
+              : '';
+          return `Reconocer fortaleza oculta en "${comp}" (terceros +${Math.abs(diff).toFixed(2)} puntos por encima de tu autoevaluación${comparison}): capitalizar esta capacidad asumiendo mayor protagonismo y confianza.`;
+        },
         CONSOLIDATE_STRENGTH: (comp: string, mean: number) =>
           `Consolidar la fortaleza sobresaliente en "${comp}" (promedio ${mean.toFixed(2)}) asignando mentoría a pares o liderazgo de iniciativas transversales.`,
       },

@@ -31,7 +31,6 @@ import {
   apiClient,
   type AnonymityThresholdDto,
   type ConsensusLevelDto,
-  type DevelopmentInsightDto,
   type IndividualAnalyticsReportDto,
   type PerformanceBandDto,
   type ProjectAnalyticsReportDto,
@@ -42,6 +41,7 @@ import { PerspectiveDotPlot } from './charts/PerspectiveDotPlot';
 import { isEvaluateeReportAvailable, type CompetencyProfileMode } from './charts/polar-geometry';
 import { PolarAreaChart } from './charts/PolarAreaChart';
 import { RadarChart } from './charts/RadarChart';
+import { formatPdiInsight } from './pdi-format';
 
 function bandBadgeClass(band: PerformanceBandDto | null): string {
   switch (band) {
@@ -123,26 +123,6 @@ function formatDateEs(timestampMs: number): string {
     month: 'short',
     year: 'numeric',
   }).format(new Date(timestampMs));
-}
-
-function formatPdiInsight(insight: DevelopmentInsightDto): string {
-  const texts = es.admin.reports.pdiInsightText;
-  switch (insight.code) {
-    case 'PRIORITY_GAP':
-      return texts.PRIORITY_GAP(insight.competencyName, insight.metricValue, insight.secondaryValue);
-    case 'CONSENSUS_POLARIZED':
-      return texts.CONSENSUS_POLARIZED(insight.competencyName, insight.metricValue);
-    case 'PERSPECTIVE_UPWARD_BIAS':
-      return texts.PERSPECTIVE_UPWARD_BIAS(insight.competencyName, insight.metricValue);
-    case 'PERSPECTIVE_HIDDEN_TALENT':
-      return texts.PERSPECTIVE_HIDDEN_TALENT(insight.competencyName, insight.metricValue);
-    case 'JOHARI_BLIND_SPOT':
-      return texts.JOHARI_BLIND_SPOT(insight.competencyName, insight.metricValue);
-    case 'JOHARI_HIDDEN_STRENGTH':
-      return texts.JOHARI_HIDDEN_STRENGTH(insight.competencyName, insight.metricValue);
-    case 'CONSOLIDATE_STRENGTH':
-      return texts.CONSOLIDATE_STRENGTH(insight.competencyName, insight.metricValue);
-  }
 }
 
 interface OrganizationalDashboardProps {
@@ -469,8 +449,13 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
           ? r.scopePartialBadge
           : null;
 
+  const johariByCompetency = useMemo(
+    () => new Map((report.johariInsights ?? []).map((item) => [item.competencyId, item])),
+    [report.johariInsights],
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="print-report-stack space-y-6">
       {/* Top Action Bar (hidden on print) */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <button
@@ -495,24 +480,26 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
       </div>
 
       {/* White-Label Executive Report Header */}
-      <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-6 shadow-xs">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-3.5">
+      <section className="print-avoid-break print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-6 shadow-xs">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between print:flex-row print:gap-2">
+          <div className="flex items-start gap-3.5 print:gap-2.5">
             <div
               aria-hidden="true"
-              className="bg-brand-primary text-brand-primary-contrast rounded-brand grid size-12 shrink-0 place-items-center text-base font-bold"
+              className="bg-brand-primary text-brand-primary-contrast rounded-brand grid size-12 shrink-0 place-items-center text-base font-bold print:size-9 print:text-xs"
             >
               360
             </div>
             <div>
-              <p className="text-brand-primary text-xs font-semibold tracking-wide uppercase">
+              <p className="text-brand-primary text-xs font-semibold tracking-wide uppercase print:text-[10px]">
                 {`${report.tenantName} · ${r.individualHeaderBadge}`}
               </p>
               <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                <h2 className="text-brand-ink text-xl font-bold sm:text-2xl">{report.evaluatee.name}</h2>
+                <h2 className="text-brand-ink text-xl font-bold sm:text-2xl print:text-lg">
+                  {report.evaluatee.name}
+                </h2>
                 {scopeBadgeText && (
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold print:px-2 print:text-[10px] ${
                       report.evaluationScope === '360'
                         ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
                         : 'border-brand-primary/30 bg-brand-accent-soft text-brand-accent-text'
@@ -523,27 +510,27 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
                   </span>
                 )}
               </div>
-              <p className="text-brand-muted text-sm">{report.evaluatee.email}</p>
+              <p className="text-brand-muted text-sm print:text-xs">{report.evaluatee.email}</p>
             </div>
           </div>
 
-          <div className="text-brand-muted space-y-1 text-xs sm:text-right">
-            <p className="text-brand-ink text-sm font-semibold">{report.projectName}</p>
+          <div className="text-brand-muted space-y-1 text-xs sm:text-right print:space-y-0.5 print:text-right print:text-[10px]">
+            <p className="text-brand-ink text-sm font-semibold print:text-xs">{report.projectName}</p>
             <p>{`${r.generatedAtLabel}: ${formatDateEs(report.generatedAt)}`}</p>
             <p>{r.completedEvaluationsLabel(report.completedAssignments, report.totalAssignments)}</p>
           </div>
         </div>
 
         {effectiveWeightBreakdown && (
-          <div className="border-brand-border bg-brand-background/60 text-brand-muted mt-4 flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2 text-xs">
+          <div className="border-brand-border bg-brand-background/60 text-brand-muted mt-4 flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2 text-xs print:mt-2 print:px-2.5 print:py-1 print:text-[10px]">
             <Scale className="text-brand-primary size-3.5 shrink-0" />
             <span>{r.effectiveWeightsNotice(effectiveWeightBreakdown)}</span>
           </div>
         )}
 
         {report.anonymityApplied && (
-          <div className="border-brand-primary/25 bg-brand-accent-soft text-brand-accent-text mt-3 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
-            <Shield className="mt-0.5 size-4 shrink-0" />
+          <div className="border-brand-primary/25 bg-brand-accent-soft text-brand-accent-text mt-3 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs print:mt-2 print:px-2.5 print:py-1.5 print:text-[10px]">
+            <Shield className="mt-0.5 size-4 shrink-0 print:size-3.5" />
             <span>{r.anonymityAppliedBanner(report.anonymityThreshold)}</span>
           </div>
         )}
@@ -558,37 +545,41 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
       ) : (
         <>
           {/* Individual KPI Strip */}
-          <section className="print-avoid-break grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
-              <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualWeighted}</p>
-              <p className="text-brand-primary mt-1 text-2xl font-bold tabular-nums">
+          <section className="print-avoid-break grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 print:grid-cols-5 print:gap-2">
+            <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs print:rounded-xl print:p-2.5 print:shadow-none">
+              <p className="text-brand-muted text-xs font-medium print:text-[10px]">
+                {r.kpiIndividualWeighted}
+              </p>
+              <p className="text-brand-primary mt-1 text-2xl font-bold tabular-nums print:mt-0.5 print:text-lg">
                 {primaryScore.toFixed(2)}
               </p>
               <span
-                className={`mt-1.5 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${bandBadgeClass(report.overallBand)}`}
+                className={`mt-1.5 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold print:mt-1 print:px-1.5 print:text-[9px] ${bandBadgeClass(report.overallBand)}`}
               >
                 {bandLabel(report.overallBand)}
               </span>
             </div>
 
-            <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
-              <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualSelf}</p>
-              <p className="mt-1 text-2xl font-bold text-sky-600 tabular-nums dark:text-sky-400">
+            <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs print:rounded-xl print:p-2.5 print:shadow-none">
+              <p className="text-brand-muted text-xs font-medium print:text-[10px]">{r.kpiIndividualSelf}</p>
+              <p className="mt-1 text-2xl font-bold text-sky-600 tabular-nums dark:text-sky-400 print:mt-0.5 print:text-lg">
                 {report.selfMean !== null && report.selfMean !== undefined
                   ? report.selfMean.toFixed(2)
                   : r.noDataDash}
               </p>
-              <p className="text-brand-muted mt-1 text-xs">
+              <p className="text-brand-muted mt-1 text-xs print:mt-0.5 print:text-[10px]">
                 {report.selfVsOthersDelta !== null && report.selfVsOthersDelta !== undefined
                   ? r.kpiIndividualSelfDelta(report.selfVsOthersDelta)
                   : r.kpiIndividualSelfNA}
               </p>
             </div>
 
-            <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
-              <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualOrgDelta}</p>
+            <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs print:rounded-xl print:p-2.5 print:shadow-none">
+              <p className="text-brand-muted text-xs font-medium print:text-[10px]">
+                {r.kpiIndividualOrgDelta}
+              </p>
               <p
-                className={`mt-1 text-2xl font-bold tabular-nums ${
+                className={`mt-1 text-2xl font-bold tabular-nums print:mt-0.5 print:text-lg ${
                   report.orgDelta === null
                     ? 'text-brand-muted'
                     : report.orgDelta >= 0
@@ -598,29 +589,35 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
               >
                 {formatDelta(report.orgDelta)}
               </p>
-              <p className="text-brand-muted mt-1 text-xs">
+              <p className="text-brand-muted mt-1 text-xs print:mt-0.5 print:text-[10px]">
                 {report.orgMean !== null ? `Org: ${report.orgMean.toFixed(2)}` : r.noDataDash}
               </p>
             </div>
 
-            <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
-              <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualPercentile}</p>
-              <p className="text-brand-ink mt-1 text-2xl font-bold tabular-nums">
+            <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs print:rounded-xl print:p-2.5 print:shadow-none">
+              <p className="text-brand-muted text-xs font-medium print:text-[10px]">
+                {r.kpiIndividualPercentile}
+              </p>
+              <p className="text-brand-ink mt-1 text-2xl font-bold tabular-nums print:mt-0.5 print:text-lg">
                 {report.percentile !== null ? `P${String(Math.round(report.percentile))}` : r.noDataDash}
               </p>
-              <p className="text-brand-muted mt-1 text-xs">
+              <p className="text-brand-muted mt-1 text-xs print:mt-0.5 print:text-[10px]">
                 {report.percentile !== null
                   ? `${report.percentile.toFixed(1)}%`
                   : r.kpiIndividualPercentileNA}
               </p>
             </div>
 
-            <div className="border-brand-border bg-brand-surface col-span-2 rounded-2xl border p-4 shadow-xs sm:col-span-1">
-              <p className="text-brand-muted text-xs font-medium">{r.kpiIndividualConsensus}</p>
-              <p className={`mt-1 text-lg font-bold ${consensusBadgeClass(report.consensusLevel)}`}>
+            <div className="border-brand-border bg-brand-surface col-span-2 rounded-2xl border p-4 shadow-xs sm:col-span-1 print:col-span-1 print:rounded-xl print:p-2.5 print:shadow-none">
+              <p className="text-brand-muted text-xs font-medium print:text-[10px]">
+                {r.kpiIndividualConsensus}
+              </p>
+              <p
+                className={`mt-1 text-lg font-bold print:mt-0.5 print:text-sm ${consensusBadgeClass(report.consensusLevel)}`}
+              >
                 {consensusLabel(report.consensusLevel)}
               </p>
-              <p className="text-brand-muted mt-1 text-xs">
+              <p className="text-brand-muted mt-1 text-xs print:mt-0.5 print:text-[10px]">
                 {report.overallStdDev !== null ? `σ = ${report.overallStdDev.toFixed(2)}` : r.noDataDash}
               </p>
             </div>
@@ -628,26 +625,28 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
 
           {/* Visible Perspectives Breakdown */}
           {report.relationGroups.length > 0 && (
-            <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
-              <h3 className="text-brand-ink text-sm font-semibold">{r.perspectivesTitle}</h3>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <section className="print-avoid-break print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+              <h3 className="text-brand-ink text-sm font-semibold print:text-xs">{r.perspectivesTitle}</h3>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 print:mt-2 print:grid-cols-5 print:gap-2">
                 {report.relationGroups.map((group) => (
                   <div
                     key={group.relation}
-                    className={`flex items-center justify-between rounded-xl border px-4 py-3 ${
+                    className={`flex items-center justify-between rounded-xl border px-4 py-3 print:px-2.5 print:py-1.5 ${
                       group.relation === 'SELF'
                         ? 'border-sky-500/30 bg-sky-500/5'
                         : 'border-brand-border bg-brand-background/50'
                     }`}
                   >
                     <div>
-                      <p className="text-brand-ink text-sm font-semibold">{relationLabel(group.relation)}</p>
-                      <p className="text-brand-muted text-xs">
+                      <p className="text-brand-ink text-sm font-semibold print:text-[11px]">
+                        {relationLabel(group.relation)}
+                      </p>
+                      <p className="text-brand-muted text-xs print:text-[10px]">
                         {r.perspectivesEvaluators(group.evaluatorCount)}
                       </p>
                     </div>
                     <span
-                      className={`text-lg font-bold tabular-nums ${
+                      className={`text-lg font-bold tabular-nums print:text-sm ${
                         group.relation === 'SELF' ? 'text-sky-600 dark:text-sky-400' : 'text-brand-primary'
                       }`}
                     >
@@ -661,10 +660,10 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
 
           {/* Perspective Dot Plot (Full-width fluid SVG chart) */}
           {report.competencies.length > 0 && (
-            <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs sm:p-5">
-              <div className="mb-4">
-                <h3 className="text-brand-ink text-base font-semibold">{r.dotPlotTitle}</h3>
-                <p className="text-brand-muted text-xs">{r.dotPlotSubtitle}</p>
+            <section className="print-avoid-break print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs sm:p-5">
+              <div className="mb-4 print:mb-2">
+                <h3 className="text-brand-ink text-base font-semibold print:text-sm">{r.dotPlotTitle}</h3>
+                <p className="text-brand-muted text-xs print:text-[10px]">{r.dotPlotSubtitle}</p>
               </div>
               <PerspectiveDotPlot
                 competencies={report.competencies}
@@ -674,17 +673,17 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
             </section>
           )}
 
-          {/* Johari Window: Self vs Others Perception */}
+          {/* Johari Window: Self vs Others Perception (individual cards avoid break, list flows naturally) */}
           {report.johariInsights && report.johariInsights.length > 0 && (
-            <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
-              <div className="flex items-center gap-2">
-                <Sparkles className="text-sky-600 size-5 dark:text-sky-400" />
+            <section className="print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+              <div className="print-avoid-break flex items-center gap-2">
+                <Sparkles className="text-sky-600 size-5 dark:text-sky-400 print:size-4" />
                 <div>
-                  <h3 className="text-brand-ink text-base font-semibold">{r.johariTitle}</h3>
-                  <p className="text-brand-muted text-xs">{r.johariSubtitle}</p>
+                  <h3 className="text-brand-ink text-base font-semibold print:text-sm">{r.johariTitle}</h3>
+                  <p className="text-brand-muted text-xs print:text-[10px]">{r.johariSubtitle}</p>
                 </div>
               </div>
-              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 print:mt-2.5 print:grid-cols-3 print:gap-2">
                 {report.johariInsights.map((item) => {
                   const cardClasses =
                     item.classification === 'BLIND_SPOT'
@@ -706,10 +705,17 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
                         : r.johariAligned;
 
                   return (
-                    <div key={item.competencyId} className={`rounded-xl border p-3.5 ${cardClasses}`}>
-                      <p className={`text-[11px] font-bold uppercase ${titleClasses}`}>{badgeLabel}</p>
-                      <p className="text-brand-ink mt-1 text-sm font-semibold">{item.competencyName}</p>
-                      <p className="text-brand-muted mt-1 text-xs tabular-nums">
+                    <div
+                      key={item.competencyId}
+                      className={`print-avoid-break rounded-xl border p-3.5 print:p-2 ${cardClasses}`}
+                    >
+                      <p className={`text-[11px] font-bold uppercase print:text-[9px] ${titleClasses}`}>
+                        {badgeLabel}
+                      </p>
+                      <p className="text-brand-ink mt-1 text-sm font-semibold print:mt-0.5 print:text-xs">
+                        {item.competencyName}
+                      </p>
+                      <p className="text-brand-muted mt-1 text-xs tabular-nums print:mt-0.5 print:text-[10px]">
                         {r.johariDetail(item.selfMean, item.othersMean, item.delta)}
                       </p>
                     </div>
@@ -719,14 +725,14 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
             </section>
           )}
 
-          {/* Charts: Radar / Polar Area + Diverging Gap Chart */}
-          <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs sm:p-5">
-              <div className="mb-3 space-y-2.5">
+          {/* Charts: Radar / Polar Area + Diverging Gap Chart (side-by-side on desktop AND PDF) */}
+          <section className="grid grid-cols-1 gap-6 lg:grid-cols-2 print:grid-cols-2 print:gap-3">
+            <div className="print-avoid-break print-card-compact print-svg-compact border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs sm:p-5">
+              <div className="mb-3 space-y-2.5 print:mb-1.5 print:space-y-1">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <h3 className="text-brand-ink text-base font-semibold">{r.radarTitle}</h3>
-                    <p className="text-brand-muted text-xs">
+                    <h3 className="text-brand-ink text-base font-semibold print:text-xs">{r.radarTitle}</h3>
+                    <p className="text-brand-muted text-xs print:text-[10px]">
                       {activeChartMode === 'polar' ? r.polarSubtitle : r.radarSubtitle}
                     </p>
                   </div>
@@ -823,10 +829,10 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
               )}
             </div>
 
-            <div className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
-              <div className="mb-3">
-                <h3 className="text-brand-ink text-base font-semibold">{r.gapChartTitle}</h3>
-                <p className="text-brand-muted text-xs">{r.gapChartSubtitle}</p>
+            <div className="print-avoid-break print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+              <div className="mb-3 print:mb-1.5">
+                <h3 className="text-brand-ink text-base font-semibold print:text-xs">{r.gapChartTitle}</h3>
+                <p className="text-brand-muted text-xs print:text-[10px]">{r.gapChartSubtitle}</p>
               </div>
               <GapBarChart competencies={report.competencies} />
             </div>
@@ -834,35 +840,39 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
 
           {/* Perspective Divergence Alerts */}
           {report.perspectiveAlerts.length > 0 && (
-            <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
-              <div className="flex items-center gap-2">
-                <Compass className="text-brand-warning size-5" />
+            <section className="print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+              <div className="print-avoid-break flex items-center gap-2">
+                <Compass className="text-brand-warning size-5 print:size-4" />
                 <div>
-                  <h3 className="text-brand-ink text-base font-semibold">{r.divergenceTitle}</h3>
-                  <p className="text-brand-muted text-xs">{r.divergenceSubtitle}</p>
+                  <h3 className="text-brand-ink text-base font-semibold print:text-sm">
+                    {r.divergenceTitle}
+                  </h3>
+                  <p className="text-brand-muted text-xs print:text-[10px]">{r.divergenceSubtitle}</p>
                 </div>
               </div>
-              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 print:mt-2 print:grid-cols-2 print:gap-2">
                 {report.perspectiveAlerts.map((alert) => {
                   const isUpward = alert.type === 'UPWARD_BIAS';
                   return (
                     <div
                       key={`${alert.type}:${alert.competencyId}`}
-                      className={`rounded-xl border p-4 ${
+                      className={`print-avoid-break rounded-xl border p-4 print:p-2.5 ${
                         isUpward
                           ? 'border-brand-warning/30 bg-brand-warning-bg'
                           : 'border-brand-primary/30 bg-brand-accent-soft'
                       }`}
                     >
                       <p
-                        className={`text-xs font-bold uppercase ${
+                        className={`text-xs font-bold uppercase print:text-[10px] ${
                           isUpward ? 'text-brand-warning' : 'text-brand-accent-text'
                         }`}
                       >
                         {isUpward ? r.divergenceUpwardBiasTitle : r.divergenceHiddenTalentTitle}
                       </p>
-                      <p className="text-brand-ink mt-1 text-sm font-semibold">{alert.competencyName}</p>
-                      <p className="text-brand-muted mt-1 text-xs">
+                      <p className="text-brand-ink mt-1 text-sm font-semibold print:mt-0.5 print:text-xs">
+                        {alert.competencyName}
+                      </p>
+                      <p className="text-brand-muted mt-1 text-xs print:mt-0.5 print:text-[10px]">
                         {r.divergenceDetail(alert.managerMean, alert.teamMean, alert.delta)}
                       </p>
                     </div>
@@ -872,55 +882,57 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
             </section>
           )}
 
-          {/* Deterministic PDI Insights */}
+          {/* Deterministic PDI Insights (each row avoids break, container flows across pages) */}
           {report.developmentInsights.length > 0 && (
-            <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
-              <div className="flex items-center gap-2">
-                <Lightbulb className="text-brand-primary size-5" />
+            <section className="print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+              <div className="print-avoid-break flex items-center gap-2">
+                <Lightbulb className="text-brand-primary size-5 print:size-4" />
                 <div>
-                  <h3 className="text-brand-ink text-base font-semibold">{r.pdiTitle}</h3>
-                  <p className="text-brand-muted text-xs">{r.pdiSubtitle}</p>
+                  <h3 className="text-brand-ink text-base font-semibold print:text-sm">{r.pdiTitle}</h3>
+                  <p className="text-brand-muted text-xs print:text-[10px]">{r.pdiSubtitle}</p>
                 </div>
               </div>
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-4 space-y-2.5 print:mt-2.5 print:space-y-1.5">
                 {report.developmentInsights.map((insight, idx) => (
                   <li
                     key={`${insight.code}:${insight.competencyId}:${String(idx)}`}
-                    className="border-brand-border bg-brand-background/50 text-brand-ink flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm"
+                    className="print-avoid-break border-brand-border bg-brand-background/50 text-brand-ink flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm print:px-2.5 print:py-1.5 print:text-[11px] print:leading-snug"
                   >
-                    <CheckCircle2 className="text-brand-primary mt-0.5 size-4 shrink-0" />
-                    <span>{formatPdiInsight(insight)}</span>
+                    <CheckCircle2 className="text-brand-primary mt-0.5 size-4 shrink-0 print:size-3.5" />
+                    <span>{formatPdiInsight(insight, johariByCompetency)}</span>
                   </li>
                 ))}
               </ul>
             </section>
           )}
 
-          {/* Behavior Ranking: Top 3 Strengths & Top 3 Opportunities */}
-          <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
-              <h3 className="text-brand-ink flex items-center gap-2 text-base font-semibold">
-                <TrendingUp className="text-brand-success size-5" />
+          {/* Behavior Ranking: Top 3 Strengths & Top 3 Opportunities (side-by-side on desktop AND PDF) */}
+          <section className="grid grid-cols-1 gap-6 md:grid-cols-2 print:grid-cols-2 print:gap-3">
+            <div className="print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+              <h3 className="print-avoid-break text-brand-ink flex items-center gap-2 text-base font-semibold print:text-sm">
+                <TrendingUp className="text-brand-success size-5 print:size-4" />
                 {r.topStrengthsTitle}
               </h3>
-              <ol className="mt-4 space-y-3">
+              <ol className="mt-4 space-y-3 print:mt-2 print:space-y-1.5">
                 {report.topStrengths.map((item, idx) => (
                   <li
                     key={item.questionId}
-                    className="border-brand-success/25 bg-brand-success-bg/50 rounded-xl border p-3.5"
+                    className="print-avoid-break border-brand-success/25 bg-brand-success-bg/50 rounded-xl border p-3.5 print:p-2"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-brand-success text-[11px] font-semibold uppercase">
+                        <p className="text-brand-success text-[11px] font-semibold uppercase print:text-[9px]">
                           {`#${String(idx + 1)} · ${item.competencyName}`}
                         </p>
-                        <p className="text-brand-ink mt-1 text-sm font-medium">{item.prompt}</p>
+                        <p className="text-brand-ink mt-1 text-sm font-medium print:mt-0.5 print:text-[11px] print:leading-snug">
+                          {item.prompt}
+                        </p>
                       </div>
-                      <span className="bg-brand-success-bg text-brand-success border-brand-success/30 shrink-0 rounded-lg border px-2.5 py-1 text-sm font-bold">
+                      <span className="bg-brand-success-bg text-brand-success border-brand-success/30 shrink-0 rounded-lg border px-2.5 py-1 text-sm font-bold print:px-1.5 print:py-0.5 print:text-xs">
                         {item.mean.toFixed(2)}
                       </span>
                     </div>
-                    <p className="text-brand-muted mt-2 text-xs">
+                    <p className="text-brand-muted mt-2 text-xs print:mt-1 print:text-[10px]">
                       {item.orgMean !== null && item.delta !== null
                         ? `${r.behaviorOrgCompare(item.orgMean, item.delta)} · σ ${item.stdDev.toFixed(2)}`
                         : `σ ${item.stdDev.toFixed(2)}`}
@@ -930,29 +942,31 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
               </ol>
             </div>
 
-            <div className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
-              <h3 className="text-brand-ink flex items-center gap-2 text-base font-semibold">
-                <TrendingDown className="text-brand-warning size-5" />
+            <div className="print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+              <h3 className="print-avoid-break text-brand-ink flex items-center gap-2 text-base font-semibold print:text-sm">
+                <TrendingDown className="text-brand-warning size-5 print:size-4" />
                 {r.topOpportunitiesTitle}
               </h3>
-              <ol className="mt-4 space-y-3">
+              <ol className="mt-4 space-y-3 print:mt-2 print:space-y-1.5">
                 {report.topOpportunities.map((item, idx) => (
                   <li
                     key={item.questionId}
-                    className="border-brand-warning/25 bg-brand-warning-bg/50 rounded-xl border p-3.5"
+                    className="print-avoid-break border-brand-warning/25 bg-brand-warning-bg/50 rounded-xl border p-3.5 print:p-2"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-brand-warning text-[11px] font-semibold uppercase">
+                        <p className="text-brand-warning text-[11px] font-semibold uppercase print:text-[9px]">
                           {`#${String(idx + 1)} · ${item.competencyName}`}
                         </p>
-                        <p className="text-brand-ink mt-1 text-sm font-medium">{item.prompt}</p>
+                        <p className="text-brand-ink mt-1 text-sm font-medium print:mt-0.5 print:text-[11px] print:leading-snug">
+                          {item.prompt}
+                        </p>
                       </div>
-                      <span className="bg-brand-warning-bg text-brand-warning border-brand-warning/30 shrink-0 rounded-lg border px-2.5 py-1 text-sm font-bold">
+                      <span className="bg-brand-warning-bg text-brand-warning border-brand-warning/30 shrink-0 rounded-lg border px-2.5 py-1 text-sm font-bold print:px-1.5 print:py-0.5 print:text-xs">
                         {item.mean.toFixed(2)}
                       </span>
                     </div>
-                    <p className="text-brand-muted mt-2 text-xs">
+                    <p className="text-brand-muted mt-2 text-xs print:mt-1 print:text-[10px]">
                       {item.orgMean !== null && item.delta !== null
                         ? `${r.behaviorOrgCompare(item.orgMean, item.delta)} · σ ${item.stdDev.toFixed(2)}`
                         : `σ ${item.stdDev.toFixed(2)}`}
@@ -963,29 +977,35 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
             </div>
           </section>
 
-          {/* Anonymous Qualitative Feedback */}
+          {/* Anonymous Qualitative Feedback (individual blocks avoid break; whole section flows naturally) */}
           {report.qualitativeFeedback.length > 0 && (
-            <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
-              <div className="flex items-center gap-2">
-                <MessageSquareQuote className="text-brand-primary size-5" />
+            <section className="print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+              <div className="print-avoid-break flex items-center gap-2">
+                <MessageSquareQuote className="text-brand-primary size-5 print:size-4" />
                 <div>
-                  <h3 className="text-brand-ink text-base font-semibold">{r.qualitativeTitle}</h3>
-                  <p className="text-brand-muted text-xs">{r.qualitativeSubtitle}</p>
+                  <h3 className="text-brand-ink text-base font-semibold print:text-sm">
+                    {r.qualitativeTitle}
+                  </h3>
+                  <p className="text-brand-muted text-xs print:text-[10px]">{r.qualitativeSubtitle}</p>
                 </div>
               </div>
 
-              <div className="mt-4 space-y-4">
+              <div className="mt-4 space-y-4 print:mt-2 print:space-y-2.5">
                 {report.qualitativeFeedback.map((group) => (
-                  <div key={group.questionId} className="space-y-2">
-                    <p className="text-brand-ink text-sm font-semibold">{group.prompt}</p>
+                  <div key={group.questionId} className="space-y-2 print:space-y-1">
+                    <p className="print-avoid-break text-brand-ink text-sm font-semibold print:text-xs">
+                      {group.prompt}
+                    </p>
                     {group.comments.length === 0 ? (
-                      <p className="text-brand-muted text-xs italic">{r.qualitativeEmpty}</p>
+                      <p className="text-brand-muted text-xs italic print:text-[10px]">
+                        {r.qualitativeEmpty}
+                      </p>
                     ) : (
-                      <ul className="space-y-2">
+                      <ul className="space-y-2 print:space-y-1">
                         {group.comments.map((comment, idx) => (
                           <li
                             key={`${group.questionId}:${String(idx)}`}
-                            className="border-brand-border bg-brand-background/50 text-brand-ink rounded-xl border-l-4 border-l-brand-primary border px-4 py-3 text-sm leading-relaxed"
+                            className="print-avoid-break border-brand-border bg-brand-background/50 text-brand-ink border-l-brand-primary rounded-xl border border-l-4 px-4 py-3 text-sm leading-relaxed print:px-2.5 print:py-1.5 print:text-[11px] print:leading-snug"
                           >
                             {`“${comment}”`}
                           </li>
@@ -999,7 +1019,7 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
           )}
 
           {/* Confidentiality Footer */}
-          <p className="text-brand-muted border-brand-border border-t pt-4 text-center text-xs">
+          <p className="text-brand-muted border-brand-border border-t pt-4 text-center text-xs print:pt-2 print:text-[10px]">
             {r.confidentialFooter}
           </p>
         </>
