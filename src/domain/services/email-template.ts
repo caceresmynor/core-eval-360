@@ -76,6 +76,7 @@ export function buildMagicLinkEmailTemplate(payload: MagicLinkMailPayload): Rend
 <html lang="es">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Language" content="es" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>${escapeHtml(subject)}</title>
   </head>

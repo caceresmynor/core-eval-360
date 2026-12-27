@@ -21,6 +21,7 @@ import { AuthService } from '../domain/services/auth-service';
 import { EvaluationService } from '../domain/services/evaluation-service';
 import { ExportService } from '../domain/services/export-service';
 import { ImportService } from '../domain/services/import-service';
+import { ReportService } from '../domain/services/report-service';
 import { SeedService } from '../domain/services/seed-service';
 import type { AppConfig } from './config';
 import { createD1Drizzle, D1HealthProbe } from './db/d1/client';
@@ -63,6 +64,7 @@ export interface PersistenceContainer {
   readonly adminProjectService: AdminProjectService;
   readonly importService: ImportService;
   readonly exportService: ExportService;
+  readonly reportService: ReportService;
 }
 
 export interface ContainerOptions {
@@ -133,6 +135,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
     questions: repositories.questions,
     projects: repositories.projects,
     assignments: repositories.assignments,
+    answers: repositories.answers,
     clock,
     idGenerator,
   });
@@ -201,6 +204,19 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
     idGenerator,
   });
 
+  const reportService = new ReportService({
+    tenants: repositories.tenants,
+    projects: repositories.projects,
+    competencies: repositories.competencies,
+    questions: repositories.questions,
+    assignments: repositories.assignments,
+    answers: repositories.answers,
+    users: repositories.users,
+    auditLogs: repositories.auditLogs,
+    clock,
+    idGenerator,
+  });
+
   return {
     healthProbe,
     crypto,
@@ -215,6 +231,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
       adminProjectService,
       importService,
       exportService,
+      reportService,
     },
   };
 }
