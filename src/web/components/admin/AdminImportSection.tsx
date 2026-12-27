@@ -213,7 +213,10 @@ export function AdminImportSection({ tenantName }: AdminImportSectionProps) {
             <FileSpreadsheet className="size-6" />
           </div>
           <p className="text-brand-ink mt-3 text-sm font-medium">{es.admin.import.dropzoneTitle}</p>
-          <p className="text-brand-muted mt-1 text-xs">{es.admin.import.dropzoneHint}</p>
+          <p className="text-brand-muted mt-1 text-xs">
+            {es.admin.import.dropzoneHintPrefix}{' '}
+            <span className="whitespace-nowrap">{es.admin.import.dropzoneHintMaxSize}</span>
+          </p>
 
           <div className="mt-4">
             <label

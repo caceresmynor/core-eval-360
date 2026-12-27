@@ -3,6 +3,8 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   Download,
@@ -94,6 +96,7 @@ function sanitizeFilenameSlug(name: string): string {
 export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectionProps) {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('ALL');
+  const [assignmentsExpanded, setAssignmentsExpanded] = useState(true);
   const [exportingProjectId, setExportingProjectId] = useState<string | null>(null);
   const [exportFeedback, setExportFeedback] = useState<{
     readonly type: 'success' | 'error';
@@ -153,13 +156,29 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
   const pendingEvaluators = useMemo(() => {
     const serverList = projectDetailQuery.data?.pendingEvaluators;
     if (serverList) {
-      return serverList.map((item) => ({
-        id: item.evaluatorId,
-        name: item.evaluatorName,
-        email: item.evaluatorEmail,
-        phone: item.evaluatorPhone,
-        pendingCount: item.pendingCount,
-      }));
+      const deduped = new Map<
+        string,
+        {
+          readonly id: string;
+          readonly name: string;
+          readonly email: string;
+          readonly phone: string | null;
+          readonly pendingCount: number;
+        }
+      >();
+      for (const item of serverList) {
+        const existing = deduped.get(item.evaluatorId);
+        if (!existing) {
+          deduped.set(item.evaluatorId, {
+            id: item.evaluatorId,
+            name: item.evaluatorName,
+            email: item.evaluatorEmail,
+            phone: item.evaluatorPhone,
+            pendingCount: item.pendingCount,
+          });
+        }
+      }
+      return [...deduped.values()];
     }
     return extractPendingEvaluators(projectDetailQuery.data?.assignments ?? []).map((item) => ({
       ...item,
@@ -505,156 +524,7 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                 </button>
               </div>
 
-              {/* Assignment Filter Pills */}
-              <div className="flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    {
-                      id: 'ALL' as const,
-                      label: `${es.admin.projects.filterAll} (${String(detail.metrics.totalAssignments)})`,
-                    },
-                    {
-                      id: 'PENDING' as const,
-                      label: `${es.admin.projects.filterPending} (${String(detail.metrics.pendingAssignments)})`,
-                    },
-                    {
-                      id: 'COMPLETED' as const,
-                      label: `${es.admin.projects.filterCompleted} (${String(detail.metrics.completedAssignments)})`,
-                    },
-                  ] as const
-                ).map((pill) => {
-                  const active = assignmentFilter === pill.id;
-                  return (
-                    <button
-                      key={pill.id}
-                      type="button"
-                      onClick={() => {
-                        setAssignmentFilter(pill.id);
-                      }}
-                      className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 text-xs font-medium transition-colors ${
-                        active
-                          ? 'border-brand-primary bg-brand-primary text-brand-primary-fg'
-                          : 'border-brand-border bg-brand-bg text-brand-ink hover:border-brand-primary/50'
-                      }`}
-                    >
-                      {pill.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Assignments List (Mobile cards + Desktop table) */}
-              {filteredAssignments.length === 0 ? (
-                <p className="bg-brand-background text-brand-muted rounded-xl px-4 py-6 text-center text-sm">
-                  {es.admin.projects.noAssignmentsMatch}
-                </p>
-              ) : (
-                <>
-                  {/* Mobile Cards */}
-                  <div className="space-y-2.5 md:hidden">
-                    {filteredAssignments.map((item) => (
-                      <div
-                        key={item.id}
-                        className="border-brand-border bg-brand-bg/50 rounded-xl border p-3.5 text-xs"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-brand-muted">{es.admin.projects.tableEvaluator}</p>
-                            <p className="text-brand-ink truncate font-semibold">{item.evaluator.name}</p>
-                            <p className="text-brand-muted truncate">{item.evaluator.email}</p>
-                          </div>
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
-                              item.status === 'COMPLETED'
-                                ? 'bg-brand-success-bg text-brand-success'
-                                : 'bg-brand-warning-bg text-brand-warning'
-                            }`}
-                          >
-                            {item.status === 'COMPLETED' ? (
-                              <CheckCircle2 className="size-3.5" />
-                            ) : (
-                              <Clock className="size-3.5" />
-                            )}
-                            {item.status === 'COMPLETED'
-                              ? es.evaluations.statusCompleted
-                              : es.evaluations.statusPending}
-                          </span>
-                        </div>
-                        <div className="border-brand-border mt-2.5 grid grid-cols-2 gap-2 border-t pt-2.5">
-                          <div className="min-w-0">
-                            <p className="text-brand-muted">{es.admin.projects.tableEvaluatee}</p>
-                            <p className="text-brand-ink truncate font-medium">{item.evaluatee.name}</p>
-                          </div>
-                          <div>
-                            <p className="text-brand-muted">{es.admin.projects.tableRelationship}</p>
-                            <p className="text-brand-ink font-medium">
-                              {getRelationshipLabel(item.relationship)}
-                            </p>
-                          </div>
-                        </div>
-                        {item.completedAt !== null && (
-                          <p className="text-brand-muted mt-2 text-[11px]">
-                            {es.admin.projects.tableCompletedAt}: {formatDateTime(item.completedAt)}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Desktop Table */}
-                  <div className="hidden overflow-x-auto md:block">
-                    <table className="w-full border-collapse text-left text-sm">
-                      <thead>
-                        <tr className="border-brand-border text-brand-muted border-b text-xs uppercase">
-                          <th className="py-2.5 pr-4 font-semibold">{es.admin.projects.tableEvaluator}</th>
-                          <th className="py-2.5 pr-4 font-semibold">{es.admin.projects.tableEvaluatee}</th>
-                          <th className="py-2.5 pr-4 font-semibold">{es.admin.projects.tableRelationship}</th>
-                          <th className="py-2.5 pr-4 font-semibold">{es.admin.projects.tableStatus}</th>
-                          <th className="py-2.5 font-semibold">{es.admin.projects.tableCompletedAt}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-brand-border divide-y text-xs">
-                        {filteredAssignments.map((item) => (
-                          <tr key={item.id} className="hover:bg-brand-bg/50">
-                            <td className="py-3 pr-4">
-                              <p className="text-brand-ink font-medium">{item.evaluator.name}</p>
-                              <p className="text-brand-muted">{item.evaluator.email}</p>
-                            </td>
-                            <td className="py-3 pr-4">
-                              <p className="text-brand-ink font-medium">{item.evaluatee.name}</p>
-                              <p className="text-brand-muted">{item.evaluatee.email}</p>
-                            </td>
-                            <td className="text-brand-ink py-3 pr-4">
-                              {getRelationshipLabel(item.relationship)}
-                            </td>
-                            <td className="py-3 pr-4">
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
-                                  item.status === 'COMPLETED'
-                                    ? 'bg-brand-success-bg text-brand-success'
-                                    : 'bg-brand-warning-bg text-brand-warning'
-                                }`}
-                              >
-                                {item.status === 'COMPLETED' ? (
-                                  <CheckCircle2 className="size-3.5" />
-                                ) : (
-                                  <Clock className="size-3.5" />
-                                )}
-                                {item.status === 'COMPLETED'
-                                  ? es.evaluations.statusCompleted
-                                  : es.evaluations.statusPending}
-                              </span>
-                            </td>
-                            <td className="text-brand-muted py-3">{formatDateTime(item.completedAt)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-
-              {/* Distribution & Reminders Center (ADMIN only) */}
+              {/* Distribution & Reminders Center (ADMIN only — placed BEFORE assignments for quick action) */}
               {canIssueMagicLinks && (
                 <div className="border-brand-border bg-brand-bg/60 rounded-2xl border p-4 sm:p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -899,7 +769,7 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                                   )}
                                 </div>
 
-                                <div className="flex flex-wrap shrink-0 items-center gap-2">
+                                <div className="flex shrink-0 flex-wrap items-center gap-2">
                                   {linkItem.whatsappUrl && (
                                     <a
                                       href={linkItem.whatsappUrl}
@@ -950,6 +820,197 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                   )}
                 </div>
               )}
+
+              {/* Collapsible Assignments Section */}
+              <div className="space-y-4">
+                <button
+                  type="button"
+                  aria-expanded={assignmentsExpanded}
+                  onClick={() => {
+                    setAssignmentsExpanded((prev) => !prev);
+                  }}
+                  className="border-brand-border bg-brand-bg/50 hover:border-brand-primary/40 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-left transition-colors"
+                >
+                  <span className="text-brand-ink text-sm font-semibold">
+                    {es.admin.projects.assignmentsHeader(detail.metrics.totalAssignments)}
+                  </span>
+                  <span className="text-brand-muted inline-flex items-center gap-1 text-xs font-medium">
+                    <span>
+                      {assignmentsExpanded
+                        ? es.admin.projects.assignmentsHide
+                        : es.admin.projects.assignmentsShow}
+                    </span>
+                    {assignmentsExpanded ? (
+                      <ChevronUp className="size-4" />
+                    ) : (
+                      <ChevronDown className="size-4" />
+                    )}
+                  </span>
+                </button>
+
+                {assignmentsExpanded && (
+                  <>
+                    {/* Single-row compact Assignment Filter Pills */}
+                    <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+                      {(
+                        [
+                          {
+                            id: 'ALL' as const,
+                            label: `${es.admin.projects.filterAll} (${String(detail.metrics.totalAssignments)})`,
+                          },
+                          {
+                            id: 'PENDING' as const,
+                            label: `${es.admin.projects.filterPending} (${String(detail.metrics.pendingAssignments)})`,
+                          },
+                          {
+                            id: 'COMPLETED' as const,
+                            label: `${es.admin.projects.filterCompleted} (${String(detail.metrics.completedAssignments)})`,
+                          },
+                        ] as const
+                      ).map((pill) => {
+                        const active = assignmentFilter === pill.id;
+                        return (
+                          <button
+                            key={pill.id}
+                            type="button"
+                            onClick={() => {
+                              setAssignmentFilter(pill.id);
+                            }}
+                            className={`inline-flex min-h-10 items-center justify-center rounded-xl border px-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:min-h-11 sm:px-3.5 sm:text-xs ${
+                              active
+                                ? 'border-brand-primary bg-brand-primary text-brand-primary-fg'
+                                : 'border-brand-border bg-brand-bg text-brand-ink hover:border-brand-primary/50'
+                            }`}
+                          >
+                            {pill.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Assignments List (Mobile cards + Desktop table) */}
+                    {filteredAssignments.length === 0 ? (
+                      <p className="bg-brand-background text-brand-muted rounded-xl px-4 py-6 text-center text-sm">
+                        {es.admin.projects.noAssignmentsMatch}
+                      </p>
+                    ) : (
+                      <>
+                        {/* Mobile Cards */}
+                        <div className="space-y-2.5 md:hidden">
+                          {filteredAssignments.map((item) => (
+                            <div
+                              key={item.id}
+                              className="border-brand-border bg-brand-bg/50 rounded-xl border p-3.5 text-xs"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-brand-muted">{es.admin.projects.tableEvaluator}</p>
+                                  <p className="text-brand-ink truncate font-semibold">
+                                    {item.evaluator.name}
+                                  </p>
+                                  <p className="text-brand-muted truncate">{item.evaluator.email}</p>
+                                </div>
+                                <span
+                                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
+                                    item.status === 'COMPLETED'
+                                      ? 'bg-brand-success-bg text-brand-success'
+                                      : 'bg-brand-warning-bg text-brand-warning'
+                                  }`}
+                                >
+                                  {item.status === 'COMPLETED' ? (
+                                    <CheckCircle2 className="size-3.5" />
+                                  ) : (
+                                    <Clock className="size-3.5" />
+                                  )}
+                                  {item.status === 'COMPLETED'
+                                    ? es.evaluations.statusCompleted
+                                    : es.evaluations.statusPending}
+                                </span>
+                              </div>
+                              <div className="border-brand-border mt-2.5 grid grid-cols-2 gap-2 border-t pt-2.5">
+                                <div className="min-w-0">
+                                  <p className="text-brand-muted">{es.admin.projects.tableEvaluatee}</p>
+                                  <p className="text-brand-ink truncate font-medium">{item.evaluatee.name}</p>
+                                </div>
+                                <div>
+                                  <p className="text-brand-muted">{es.admin.projects.tableRelationship}</p>
+                                  <p className="text-brand-ink font-medium">
+                                    {getRelationshipLabel(item.relationship)}
+                                  </p>
+                                </div>
+                              </div>
+                              {item.completedAt !== null && (
+                                <p className="text-brand-muted mt-2 text-[11px]">
+                                  {es.admin.projects.tableCompletedAt}: {formatDateTime(item.completedAt)}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Desktop Table */}
+                        <div className="hidden overflow-x-auto md:block">
+                          <table className="w-full border-collapse text-left text-sm">
+                            <thead>
+                              <tr className="border-brand-border text-brand-muted border-b text-xs uppercase">
+                                <th className="py-2.5 pr-4 font-semibold">
+                                  {es.admin.projects.tableEvaluator}
+                                </th>
+                                <th className="py-2.5 pr-4 font-semibold">
+                                  {es.admin.projects.tableEvaluatee}
+                                </th>
+                                <th className="py-2.5 pr-4 font-semibold">
+                                  {es.admin.projects.tableRelationship}
+                                </th>
+                                <th className="py-2.5 pr-4 font-semibold">{es.admin.projects.tableStatus}</th>
+                                <th className="py-2.5 font-semibold">{es.admin.projects.tableCompletedAt}</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-brand-border divide-y text-xs">
+                              {filteredAssignments.map((item) => (
+                                <tr key={item.id} className="hover:bg-brand-bg/50">
+                                  <td className="py-3 pr-4">
+                                    <p className="text-brand-ink font-medium">{item.evaluator.name}</p>
+                                    <p className="text-brand-muted">{item.evaluator.email}</p>
+                                  </td>
+                                  <td className="py-3 pr-4">
+                                    <p className="text-brand-ink font-medium">{item.evaluatee.name}</p>
+                                    <p className="text-brand-muted">{item.evaluatee.email}</p>
+                                  </td>
+                                  <td className="text-brand-ink py-3 pr-4">
+                                    {getRelationshipLabel(item.relationship)}
+                                  </td>
+                                  <td className="py-3 pr-4">
+                                    <span
+                                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
+                                        item.status === 'COMPLETED'
+                                          ? 'bg-brand-success-bg text-brand-success'
+                                          : 'bg-brand-warning-bg text-brand-warning'
+                                      }`}
+                                    >
+                                      {item.status === 'COMPLETED' ? (
+                                        <CheckCircle2 className="size-3.5" />
+                                      ) : (
+                                        <Clock className="size-3.5" />
+                                      )}
+                                      {item.status === 'COMPLETED'
+                                        ? es.evaluations.statusCompleted
+                                        : es.evaluations.statusPending}
+                                    </span>
+                                  </td>
+                                  <td className="text-brand-muted py-3">
+                                    {formatDateTime(item.completedAt)}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           )}
         </section>

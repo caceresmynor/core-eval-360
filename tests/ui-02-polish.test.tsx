@@ -1,0 +1,264 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+
+import { OrganizationalDashboard } from '../src/web/components/admin/AdminReportsSection';
+import { OrgCompetencyBarChart } from '../src/web/components/admin/charts/OrgCompetencyBarChart';
+import {
+  computePolarSectors,
+  isEvaluateeReportAvailable,
+} from '../src/web/components/admin/charts/polar-geometry';
+import { PolarAreaChart } from '../src/web/components/admin/charts/PolarAreaChart';
+import { RadarChart } from '../src/web/components/admin/charts/RadarChart';
+import type { IndividualCompetencyMetricDto, ProjectAnalyticsReportDto } from '../src/web/lib/api-types';
+
+const FIXED_TIMESTAMP = 1_760_000_000_000;
+
+const sampleCompetencies: readonly IndividualCompetencyMetricDto[] = [
+  {
+    competencyId: 'c1',
+    name: 'Liderazgo Colaborativo',
+    description: null,
+    displayOrder: 1,
+    mean: 6.4,
+    orgMean: 5.8,
+    delta: 0.6,
+    stdDev: 0.5,
+    consensusLevel: 'HIGH',
+    band: 'OUTSTANDING',
+    responseCount: 4,
+    byRelation: [
+      { relation: 'MANAGER', mean: 6.5, count: 2 },
+      { relation: 'PEER', mean: 6.3, count: 2 },
+    ],
+  },
+  {
+    competencyId: 'c2',
+    name: 'Comunicación Efectiva',
+    description: null,
+    displayOrder: 2,
+    mean: 5.1,
+    orgMean: 5.3,
+    delta: -0.2,
+    stdDev: 0.8,
+    consensusLevel: 'MODERATE',
+    band: 'SOLID',
+    responseCount: 4,
+    byRelation: [
+      { relation: 'MANAGER', mean: 5.0, count: 2 },
+      { relation: 'PEER', mean: 5.2, count: 2 },
+    ],
+  },
+  {
+    competencyId: 'c3',
+    name: 'Orientación a Resultados',
+    description: null,
+    displayOrder: 3,
+    mean: 4.1,
+    orgMean: 5.0,
+    delta: -0.9,
+    stdDev: 1.1,
+    consensusLevel: 'MODERATE',
+    band: 'DEVELOPING',
+    responseCount: 4,
+    byRelation: [
+      { relation: 'MANAGER', mean: 4.0, count: 2 },
+      { relation: 'PEER', mean: 4.2, count: 2 },
+    ],
+  },
+  {
+    competencyId: 'c4',
+    name: 'Pensamiento Estratégico',
+    description: null,
+    displayOrder: 4,
+    mean: 2.8,
+    orgMean: 4.5,
+    delta: -1.7,
+    stdDev: 1.6,
+    consensusLevel: 'POLARIZED',
+    band: 'PRIORITY',
+    responseCount: 4,
+    byRelation: [
+      { relation: 'MANAGER', mean: 3.0, count: 2 },
+      { relation: 'PEER', mean: 2.6, count: 2 },
+    ],
+  },
+  {
+    competencyId: 'c5',
+    name: 'Adaptabilidad y Trabajo en Equipo',
+    description: null,
+    displayOrder: 5,
+    mean: 5.9,
+    orgMean: 5.5,
+    delta: 0.4,
+    stdDev: 0.6,
+    consensusLevel: 'HIGH',
+    band: 'OUTSTANDING',
+    responseCount: 4,
+    byRelation: [
+      { relation: 'MANAGER', mean: 6.0, count: 2 },
+      { relation: 'PEER', mean: 5.8, count: 2 },
+    ],
+  },
+];
+
+describe('UI-02: PolarAreaChart, fluid OrgCompetencyBarChart, Heatmap gating & print PDF', () => {
+  it('computes equal angular sectors matching competencies.length and proportional radii', () => {
+    const sectors = computePolarSectors(sampleCompetencies, 1, 7, 'MANAGER');
+    expect(sectors).toHaveLength(sampleCompetencies.length);
+
+    const firstSweep = (sectors[0]?.endAngle ?? 0) - (sectors[0]?.startAngle ?? 0);
+    for (const sector of sectors) {
+      expect(sector.endAngle - sector.startAngle).toBeCloseTo(firstSweep, 5);
+      expect(sector.pathData.startsWith('M ')).toBe(true);
+      expect(sector.pathData.endsWith('Z')).toBe(true);
+      expect(sector.orgArcData).not.toBeNull();
+      expect(sector.overlayArcData).not.toBeNull();
+    }
+
+    // Highest score (6.4) must have strictly larger radius than lowest score (2.8)
+    const maxRadiusSector = sectors.find((s) => s.competencyId === 'c1');
+    const minRadiusSector = sectors.find((s) => s.competencyId === 'c4');
+    expect(maxRadiusSector?.radius ?? 0).toBeGreaterThan(minRadiusSector?.radius ?? 0);
+  });
+
+  it('renders PolarAreaChart and RadarChart with pure SVG geometry and zero inline styles', () => {
+    const polarHtml = renderToStaticMarkup(
+      <PolarAreaChart competencies={sampleCompetencies} scaleMin={1} scaleMax={7} overlayRelation={null} />,
+    );
+    const radarHtml = renderToStaticMarkup(
+      <RadarChart competencies={sampleCompetencies} scaleMin={1} scaleMax={7} overlayRelation={null} />,
+    );
+
+    expect(polarHtml).toContain('role="img"');
+    expect(polarHtml).toContain('Benchmark Org.');
+    expect(polarHtml).toContain('Equipo');
+    expect(polarHtml).not.toContain('style=');
+    for (const comp of sampleCompetencies) {
+      expect(polarHtml).toContain(`data-polar-sector="${comp.competencyId}"`);
+    }
+
+    expect(radarHtml).toContain('role="img"');
+    expect(radarHtml).toContain('Equipo');
+    expect(radarHtml).not.toContain('style=');
+  });
+
+  it('renders fluid OrgCompetencyBarChart with full competency names and zero inline styles', () => {
+    const html = renderToStaticMarkup(
+      <OrgCompetencyBarChart
+        competencies={sampleCompetencies.map((c) => ({
+          competencyId: c.competencyId,
+          name: c.name,
+          description: c.description,
+          displayOrder: c.displayOrder,
+          mean: c.mean,
+          stdDev: c.stdDev,
+          consensusLevel: c.consensusLevel,
+          band: c.band,
+          responseCount: c.responseCount,
+        }))}
+        scaleMin={1}
+        scaleMax={7}
+      />,
+    );
+
+    expect(html).toContain('viewBox="0 0 100 10"');
+    expect(html).toContain('preserveAspectRatio="none"');
+    expect(html).toContain('Adaptabilidad y Trabajo en Equipo');
+    expect(html).toContain('Sobresaliente');
+    expect(html).not.toContain('style=');
+  });
+
+  it('enables report access only when completedCount > 0 and renders PDF print button + sticky Heatmap column', () => {
+    expect(isEvaluateeReportAvailable(0)).toBe(false);
+    expect(isEvaluateeReportAvailable(1)).toBe(true);
+    expect(isEvaluateeReportAvailable(3)).toBe(true);
+
+    const orgReport: ProjectAnalyticsReportDto = {
+      projectId: 'p1',
+      projectName: 'Evaluación Anual 2026',
+      projectStatus: 'ACTIVE',
+      tenantName: 'Organización Demo 360',
+      generatedAt: FIXED_TIMESTAMP,
+      anonymityThreshold: 3,
+      participationRate: 60,
+      completedAssignments: 6,
+      totalAssignments: 10,
+      evaluatedCount: 3,
+      totalEvaluatees: 4,
+      orgOverallMean: 5.4,
+      orgStdDev: 0.9,
+      orgConsensusLevel: 'MODERATE',
+      scaleMin: 1,
+      scaleMax: 7,
+      competencySummary: sampleCompetencies.map((c) => ({
+        competencyId: c.competencyId,
+        name: c.name,
+        description: c.description,
+        displayOrder: c.displayOrder,
+        mean: c.orgMean,
+        stdDev: c.stdDev,
+        consensusLevel: c.consensusLevel,
+        band: c.band,
+        responseCount: c.responseCount,
+      })),
+      strongestCompetency: {
+        competencyId: 'c1',
+        name: 'Liderazgo Colaborativo',
+        mean: 5.8,
+        band: 'SOLID',
+      },
+      priorityCompetency: {
+        competencyId: 'c4',
+        name: 'Pensamiento Estratégico',
+        mean: 4.5,
+        band: 'DEVELOPING',
+      },
+      heatmap: [
+        {
+          evaluateeId: 'u-with-data',
+          name: 'Elena Producto',
+          email: 'elena@demo.example',
+          completedCount: 2,
+          pendingCount: 1,
+          overallMean: 6.05,
+          balancedMean: 6.05,
+          orgDelta: 0.65,
+          overallBand: 'OUTSTANDING',
+          scoresByCompetency: {},
+        },
+        {
+          evaluateeId: 'u-zero-data',
+          name: 'Sofía Operaciones',
+          email: 'sofia@demo.example',
+          completedCount: 0,
+          pendingCount: 2,
+          overallMean: null,
+          balancedMean: null,
+          orgDelta: null,
+          overallBand: null,
+          scoresByCompetency: {},
+        },
+      ],
+    };
+
+    const html = renderToStaticMarkup(
+      <OrganizationalDashboard
+        report={orgReport}
+        onSelectEvaluatee={() => {
+          /* no-op for SSR test */
+        }}
+      />,
+    );
+
+    // Print button and sticky column present
+    expect(html).toContain('Imprimir / Guardar PDF');
+    expect(html).toContain('sticky left-0');
+    // Evaluatee with completedCount > 0 gets clickable link hint
+    expect(html).toContain('Ver reporte →');
+    // Evaluatee with completedCount === 0 has disabled button and "Sin respuestas"
+    expect(html).toContain('disabled=""');
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain('Sin respuestas');
+    expect(html).not.toContain('style=');
+  });
+});
