@@ -14,6 +14,8 @@ const t = es;
 
 function relationshipLabel(rel: AssignmentRelationship): string {
   switch (rel) {
+    case 'SELF':
+      return t.relationships.SELF;
     case 'MANAGER':
       return t.relationships.MANAGER;
     case 'PEER':
@@ -23,6 +25,12 @@ function relationshipLabel(rel: AssignmentRelationship): string {
     case 'OTHER':
       return t.relationships.OTHER;
   }
+}
+
+function relationshipBadgeClass(rel: AssignmentRelationship): string {
+  return rel === 'SELF'
+    ? 'border border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold'
+    : 'bg-brand-surface border-brand-border text-brand-muted border font-medium';
 }
 
 function ratingRange(q: EvaluationQuestionDto): number[] {
@@ -98,7 +106,11 @@ export function MatrixEvaluationView({
                       </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between text-xs">
-                      <span className="text-brand-muted">{relationshipLabel(asgn.relationship)}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] ${relationshipBadgeClass(asgn.relationship)}`}
+                      >
+                        {relationshipLabel(asgn.relationship)}
+                      </span>
                       <span className="text-brand-text font-semibold">
                         {progress.answeredCount}/{progress.totalQuestions}
                       </span>
@@ -193,7 +205,9 @@ export function MatrixEvaluationView({
                               <span className="text-brand-text truncate text-sm font-medium">
                                 {asgn.evaluatee.name}
                               </span>
-                              <span className="bg-brand-background text-brand-muted shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium">
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${relationshipBadgeClass(asgn.relationship)}`}
+                              >
                                 {relationshipLabel(asgn.relationship)}
                               </span>
                             </div>
@@ -295,7 +309,9 @@ export function MatrixEvaluationView({
                             {asgn.evaluatee.name}
                           </p>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                            <span className="bg-brand-surface border-brand-border text-brand-muted rounded-full border px-2 py-0.5 text-[11px] font-medium">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[11px] ${relationshipBadgeClass(asgn.relationship)}`}
+                            >
                               {relationshipLabel(asgn.relationship)}
                             </span>
                             <span className="text-brand-muted text-[11px] font-semibold">

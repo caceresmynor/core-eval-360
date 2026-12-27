@@ -24,9 +24,23 @@ export type QuestionType = (typeof QUESTION_TYPES)[number];
 export type QuestionnaireQuestionType = 'SCALE' | 'TEXT';
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 export type AssignmentRelationship = (typeof ASSIGNMENT_RELATIONSHIPS)[number];
+export type RelationType = AssignmentRelationship;
 export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
 export type DistributionChannel = (typeof DISTRIBUTION_CHANNELS)[number];
 export type BrandThemePalette = (typeof BRAND_THEME_PALETTES)[number];
+
+export type WeightedPerspectiveKey = 'MANAGER' | 'DIRECT_REPORT' | 'PEER';
+
+/** Configured perspective weights for third-party 360° score (must sum to 100; SELF is always 0%). */
+export interface PerspectiveWeights {
+  readonly MANAGER: number;
+  readonly DIRECT_REPORT: number;
+  readonly PEER: number;
+}
+
+export type EvaluationScope = '360' | '270' | 'PARTIAL';
+
+export type JohariClassification = 'BLIND_SPOT' | 'HIDDEN_STRENGTH' | 'ALIGNED';
 
 /** Resolved White-Label branding configuration for a Tenant (stored in `tenants.branding_json`). */
 export interface TenantBranding {

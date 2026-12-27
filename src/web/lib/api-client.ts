@@ -70,6 +70,7 @@ export type {
   IndividualCompetencyMetricDto,
   IssuedMagicLinkItemDto,
   IssueProjectMagicLinksResponse,
+  JohariInsightDto,
   MagicLinkResponse,
   OrgCompetencySummaryDto,
   PerformanceBandDto,

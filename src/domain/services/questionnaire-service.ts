@@ -1,5 +1,15 @@
 import type { Competency, Project, Question } from '../../shared/entities';
-import type { ProjectStatus, QuestionnaireQuestionType, QuestionType } from '../../shared/types';
+import type {
+  PerspectiveWeights,
+  ProjectStatus,
+  QuestionnaireQuestionType,
+  QuestionType,
+} from '../../shared/types';
+import {
+  isValidPerspectiveWeights,
+  resolveProjectWeights,
+  serializeProjectWeights,
+} from '../../shared/weights';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import type { IClock } from '../ports/clock';
 import type { IIdGenerator } from '../ports/id-generator';
@@ -58,15 +68,20 @@ export interface ProjectQuestionnaireDto {
   readonly totalQuestions: number;
 }
 
+export interface ProjectWithWeights extends Project {
+  readonly weights: PerspectiveWeights;
+}
+
 export interface CreateProjectCommand {
   readonly name: string;
   readonly description?: string | null | undefined;
   readonly status?: 'DRAFT' | 'ACTIVE' | undefined;
   readonly loadStandardTemplate?: boolean | undefined;
+  readonly weights?: PerspectiveWeights | undefined;
 }
 
 export interface CreateProjectResult {
-  readonly project: Project;
+  readonly project: ProjectWithWeights;
   readonly templateLoaded: {
     readonly competenciesCreated: number;
     readonly questionsCreated: number;
@@ -77,6 +92,7 @@ export interface UpdateProjectCommand {
   readonly name?: string | undefined;
   readonly description?: string | null | undefined;
   readonly status?: ProjectStatus | undefined;
+  readonly weights?: PerspectiveWeights | undefined;
 }
 
 export interface CreateCompetencyCommand {
@@ -182,6 +198,14 @@ export class QuestionnaireService {
       throw new ConflictError('Ya existe un proyecto con ese nombre en tu organización.');
     }
 
+    let weightsJson: string | null = null;
+    if (input.weights !== undefined) {
+      if (!isValidPerspectiveWeights(input.weights)) {
+        throw new ValidationError('Los pesos de Jefe, Colaboradores y Pares deben sumar exactamente 100%.');
+      }
+      weightsJson = serializeProjectWeights(input.weights);
+    }
+
     const now = this.deps.clock.now();
     const status: ProjectStatus = input.status ?? 'ACTIVE';
     const description =
@@ -193,6 +217,7 @@ export class QuestionnaireService {
       name: trimmedName,
       description,
       status,
+      weightsJson,
       now,
     });
 
@@ -204,6 +229,8 @@ export class QuestionnaireService {
       competenciesCreated = loaded.competenciesCreated;
       questionsCreated = loaded.questionsCreated;
     }
+
+    const resolvedWeights = resolveProjectWeights(project.weightsJson);
 
     await this.deps.auditLogs.append({
       id: this.deps.idGenerator.newId(),
@@ -217,13 +244,14 @@ export class QuestionnaireService {
         loadStandardTemplate: input.loadStandardTemplate === true,
         competenciesCreated,
         questionsCreated,
+        weights: resolvedWeights,
       }),
       requestId: requestId ?? null,
       now,
     });
 
     return {
-      project,
+      project: { ...project, weights: resolvedWeights },
       templateLoaded: {
         competenciesCreated,
         questionsCreated,
@@ -237,7 +265,7 @@ export class QuestionnaireService {
     projectId: string,
     input: UpdateProjectCommand,
     requestId?: string,
-  ): Promise<Project> {
+  ): Promise<ProjectWithWeights> {
     const existing = await this.deps.projects.findById(tenantId, projectId);
     if (!existing) {
       throw new NotFoundError('El proyecto solicitado no existe.');
@@ -265,17 +293,28 @@ export class QuestionnaireService {
           ? null
           : input.description.trim() || null;
 
+    let nextWeightsJson: string | undefined;
+    if (input.weights !== undefined) {
+      if (!isValidPerspectiveWeights(input.weights)) {
+        throw new ValidationError('Los pesos de Jefe, Colaboradores y Pares deben sumar exactamente 100%.');
+      }
+      nextWeightsJson = serializeProjectWeights(input.weights);
+    }
+
     const now = this.deps.clock.now();
     const updated = await this.deps.projects.update(tenantId, existing.id, {
       ...(nextName !== undefined ? { name: nextName } : {}),
       ...(nextDescription !== undefined ? { description: nextDescription } : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
+      ...(nextWeightsJson !== undefined ? { weightsJson: nextWeightsJson } : {}),
       now,
     });
 
     if (!updated) {
       throw new NotFoundError('El proyecto solicitado no existe.');
     }
+
+    const resolvedWeights = resolveProjectWeights(updated.weightsJson);
 
     await this.deps.auditLogs.append({
       id: this.deps.idGenerator.newId(),
@@ -289,12 +328,14 @@ export class QuestionnaireService {
         newStatus: updated.status,
         nameUpdated: nextName !== undefined,
         descriptionUpdated: nextDescription !== undefined,
+        weightsUpdated: nextWeightsJson !== undefined,
+        ...(nextWeightsJson !== undefined ? { weights: resolvedWeights } : {}),
       }),
       requestId: requestId ?? null,
       now,
     });
 
-    return updated;
+    return { ...updated, weights: resolvedWeights };
   }
 
   async getProjectQuestionnaire(tenantId: string, projectId: string): Promise<ProjectQuestionnaireDto> {

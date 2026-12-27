@@ -11,6 +11,8 @@ interface RadarChartProps {
 
 function relationLabel(relation: AssignmentRelationship): string {
   switch (relation) {
+    case 'SELF':
+      return es.relationships.SELF;
     case 'MANAGER':
       return es.relationships.MANAGER;
     case 'PEER':
@@ -92,8 +94,9 @@ function GroupedBarFallback({ competencies, scaleMin, scaleMax, overlayRelation 
         >
           {competencies.map((comp, idx) => {
             const y = topPad + idx * rowHeight;
+            const primaryScore = comp.weightedMean ?? comp.mean;
             const evalWidth =
-              comp.mean !== null ? Math.max(4, ((comp.mean - scaleMin) / span) * barMaxWidth) : 0;
+              primaryScore !== null ? Math.max(4, ((primaryScore - scaleMin) / span) * barMaxWidth) : 0;
             const orgWidth =
               comp.orgMean !== null ? Math.max(4, ((comp.orgMean - scaleMin) / span) * barMaxWidth) : 0;
             const relScore = overlayRelation
@@ -123,7 +126,7 @@ function GroupedBarFallback({ competencies, scaleMin, scaleMax, overlayRelation 
                   fontSize={11}
                   className="fill-brand-ink font-semibold"
                 >
-                  {comp.mean !== null ? comp.mean.toFixed(2) : es.admin.reports.noDataDash}
+                  {primaryScore !== null ? primaryScore.toFixed(2) : es.admin.reports.noDataDash}
                 </text>
 
                 {/* Organization benchmark bar */}
@@ -151,13 +154,19 @@ function GroupedBarFallback({ competencies, scaleMin, scaleMax, overlayRelation 
                       width={relWidth}
                       height={10}
                       rx={4}
-                      className="fill-brand-success"
+                      className={
+                        overlayRelation === 'SELF' ? 'fill-sky-500 dark:fill-sky-400' : 'fill-brand-success'
+                      }
                     />
                     <text
                       x={barStartX + relWidth + 8}
                       y={y + 45}
                       fontSize={10}
-                      className="fill-brand-success font-medium"
+                      className={
+                        overlayRelation === 'SELF'
+                          ? 'fill-sky-600 font-medium dark:fill-sky-400'
+                          : 'fill-brand-success font-medium'
+                      }
                     >
                       {`${relationLabel(overlayRelation)}: ${relScore.toFixed(2)}`}
                     </text>
@@ -208,8 +217,14 @@ export function RadarChart({ competencies, scaleMin, scaleMax, overlayRelation }
     if (!comp) continue;
     const angle = startAngle + i * angleStep;
 
-    const evalPt = polarToCartesian(cx, cy, normalizeRadius(comp.mean, scaleMin, scaleMax, maxRadius), angle);
-    evaluateePoints.push({ ...evalPt, value: comp.mean, name: comp.name });
+    const primaryScore = comp.weightedMean ?? comp.mean;
+    const evalPt = polarToCartesian(
+      cx,
+      cy,
+      normalizeRadius(primaryScore, scaleMin, scaleMax, maxRadius),
+      angle,
+    );
+    evaluateePoints.push({ ...evalPt, value: primaryScore, name: comp.name });
 
     const orgPt = polarToCartesian(
       cx,
@@ -230,6 +245,7 @@ export function RadarChart({ competencies, scaleMin, scaleMax, overlayRelation }
   const hasOrgPolygon = orgPoints.some((p) => p.value !== null);
   const hasOverlayPolygon =
     overlayRelation !== null && overlayPoints.filter((p) => p.value !== null).length >= 3;
+  const isSelfOverlay = overlayRelation === 'SELF';
 
   const toPointsAttr = (pts: readonly { x: number; y: number }[]) =>
     pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
@@ -345,7 +361,11 @@ export function RadarChart({ competencies, scaleMin, scaleMax, overlayRelation }
           <>
             <polygon
               points={toPointsAttr(overlayPoints)}
-              className="fill-brand-success stroke-brand-success"
+              className={
+                isSelfOverlay
+                  ? 'fill-sky-500 stroke-sky-500 dark:fill-sky-400 dark:stroke-sky-400'
+                  : 'fill-brand-success stroke-brand-success'
+              }
               fillOpacity={0.12}
               strokeWidth={2}
               strokeDasharray="3 3"
@@ -357,7 +377,11 @@ export function RadarChart({ competencies, scaleMin, scaleMax, overlayRelation }
                   cx={pt.x}
                   cy={pt.y}
                   r={3.2}
-                  className="fill-brand-success stroke-brand-surface"
+                  className={
+                    isSelfOverlay
+                      ? 'stroke-brand-surface fill-sky-500 dark:fill-sky-400'
+                      : 'fill-brand-success stroke-brand-surface'
+                  }
                   strokeWidth={1.2}
                 >
                   <title>{`${relationLabel(overlayRelation)}: ${pt.value.toFixed(2)}`}</title>
@@ -379,8 +403,16 @@ export function RadarChart({ competencies, scaleMin, scaleMax, overlayRelation }
           {es.admin.reports.radarLegendOrg}
         </span>
         {hasOverlayPolygon && (
-          <span className="text-brand-success inline-flex items-center gap-1.5 font-medium">
-            <span className="border-brand-success inline-block h-0 w-5 border-t-2 border-dotted" />
+          <span
+            className={`inline-flex items-center gap-1.5 font-medium ${
+              isSelfOverlay ? 'text-sky-600 dark:text-sky-400' : 'text-brand-success'
+            }`}
+          >
+            <span
+              className={`inline-block h-0 w-5 border-t-2 border-dotted ${
+                isSelfOverlay ? 'border-sky-500 dark:border-sky-400' : 'border-brand-success'
+              }`}
+            />
             {relationLabel(overlayRelation)}
           </span>
         )}

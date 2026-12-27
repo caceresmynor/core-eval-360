@@ -119,7 +119,14 @@ export function createTestSqliteDb(options: { migrate?: boolean } = {}): TestSql
       .sort();
     for (const file of files) {
       const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf8');
-      sqlite.exec(sql);
+      sqlite.exec('BEGIN;');
+      try {
+        sqlite.exec(sql);
+        sqlite.exec('COMMIT;');
+      } catch (err) {
+        sqlite.exec('ROLLBACK;');
+        throw err;
+      }
     }
   };
 

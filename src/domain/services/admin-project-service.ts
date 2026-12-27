@@ -4,9 +4,11 @@ import type {
   AssignmentRelationship,
   AssignmentStatus,
   DistributionChannel,
+  PerspectiveWeights,
   ProjectStatus,
   UserRole,
 } from '../../shared/types';
+import { resolveProjectWeights } from '../../shared/weights';
 import { NotFoundError, ValidationError } from '../errors';
 import type { IClock } from '../ports/clock';
 import type { ICryptoService } from '../ports/crypto';
@@ -48,6 +50,7 @@ export interface AdminProjectSummary {
   readonly name: string;
   readonly description: string | null;
   readonly status: ProjectStatus;
+  readonly weights: PerspectiveWeights;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
   readonly createdAt: number;
@@ -157,6 +160,7 @@ export class AdminProjectService {
         name: p.name,
         description: p.description,
         status: p.status,
+        weights: resolveProjectWeights(p.weightsJson),
         startsAt: p.startsAt,
         endsAt: p.endsAt,
         createdAt: p.createdAt,
@@ -241,6 +245,7 @@ export class AdminProjectService {
       name: project.name,
       description: project.description,
       status: project.status,
+      weights: resolveProjectWeights(project.weightsJson),
       startsAt: project.startsAt,
       endsAt: project.endsAt,
       createdAt: project.createdAt,

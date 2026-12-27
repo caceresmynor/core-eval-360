@@ -109,6 +109,7 @@ export const projects = sqliteTable(
     name: text('name').notNull(),
     description: text('description'),
     status: text('status').notNull().default('ACTIVE'),
+    weightsJson: text('weights_json'),
     startsAt: integer('starts_at'),
     endsAt: integer('ends_at'),
     createdAt: integer('created_at').notNull(),
@@ -148,10 +149,13 @@ export const assignments = sqliteTable(
     index('assignments_tenant_project_idx').on(t.tenantId, t.projectId),
     index('assignments_tenant_evaluator_idx').on(t.tenantId, t.evaluatorId, t.status),
     index('assignments_tenant_evaluatee_idx').on(t.tenantId, t.evaluateeId),
-    check('assignments_no_self_eval_chk', sql`${t.evaluatorId} != ${t.evaluateeId}`),
+    check(
+      'assignments_self_eval_chk',
+      sql`(${t.relationship} = 'SELF' AND ${t.evaluatorId} = ${t.evaluateeId}) OR (${t.relationship} != 'SELF' AND ${t.evaluatorId} != ${t.evaluateeId})`,
+    ),
     check(
       'assignments_relationship_chk',
-      sql`${t.relationship} IN ('MANAGER', 'PEER', 'DIRECT_REPORT', 'OTHER')`,
+      sql`${t.relationship} IN ('SELF', 'MANAGER', 'PEER', 'DIRECT_REPORT', 'OTHER')`,
     ),
     check('assignments_status_chk', sql`${t.status} IN ('PENDING', 'COMPLETED')`),
   ],

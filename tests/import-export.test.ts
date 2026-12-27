@@ -108,7 +108,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     const tplBytes = new Uint8Array(await tplRes.arrayBuffer());
     const tplRows = await reader.readFirstSheet(tplBytes);
     expect(tplRows[0]).toEqual([...IMPORT_TEMPLATE_HEADERS]);
-    expect(tplRows.length).toBe(3);
+    expect(tplRows.length).toBe(4);
 
     // Static template on disk is also valid and matches headers
     const staticBytes = new Uint8Array(readFileSync(STATIC_TEMPLATE_PATH));
@@ -239,7 +239,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     const adminCookie = await loginAs(app, env, 'admin@demo.example');
 
     const mixedXlsx = await writer.writeSheet('Mixed', [
-      [...IMPORT_EXCEL_HEADERS],
+      [...IMPORT_EXCEL_HEADERS, 'RelationType'],
       // Valid row (row 2)
       [
         'ok1@demo.example',
@@ -249,8 +249,9 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
         'Proyecto Mixto',
         'Organización Demo 360',
         'EMPLOYEE',
+        'PEER',
       ],
-      // Self-assignment (row 3)
+      // Non-SELF relation with identical emails -> SELF_ASSIGNMENT_FORBIDDEN (row 3)
       [
         'ok1@demo.example',
         'Valido Uno',
@@ -259,6 +260,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
         'Proyecto Mixto',
         'Organización Demo 360',
         'EMPLOYEE',
+        'PEER',
       ],
       // Invalid email (row 4)
       [
@@ -269,6 +271,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
         'Proyecto Mixto',
         'Organización Demo 360',
         'EMPLOYEE',
+        '',
       ],
       // Invalid role (row 5)
       [
@@ -279,6 +282,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
         'Proyecto Mixto',
         'Organización Demo 360',
         'SUPERADMIN',
+        '',
       ],
       // Cross-tenant forbidden (row 6)
       [
@@ -289,6 +293,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
         'Proyecto Mixto',
         'Otra Empresa Ajena',
         'EMPLOYEE',
+        '',
       ],
     ]);
 
@@ -456,7 +461,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     );
     expect(jsonRes.status).toBe(200);
     const jsonBody = await jsonRes.json<SuccessEnvelope<ExportJsonResult>>();
-    expect(jsonBody.data.rows.length).toBe(120); // 10 assignments * 12 questions
+    expect(jsonBody.data.rows.length).toBe(168); // 14 assignments * 12 questions
 
     const injectedNameRow = jsonBody.data.rows.find((r) => r.EvaluatorEmail === 'employee2@demo.example');
     expect(injectedNameRow?.EvaluatorName).toBe('\'=CMD|" /C calc"!A0');
@@ -480,7 +485,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
 
     const exportedBytes = new Uint8Array(await xlsxRes.arrayBuffer());
     const parsedExport = await reader.readFirstSheet(exportedBytes);
-    expect(parsedExport.length).toBe(121); // 1 header + 120 rows
+    expect(parsedExport.length).toBe(169); // 1 header + 168 rows
     expect(parsedExport[0]).toEqual(jsonBody.data.columns);
 
     const flatStrings = parsedExport.flat().filter((v): v is string => typeof v === 'string');

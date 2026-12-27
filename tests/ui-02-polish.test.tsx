@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { OrganizationalDashboard } from '../src/web/components/admin/AdminReportsSection';
 import { GapBarChart } from '../src/web/components/admin/charts/GapBarChart';
 import { OrgCompetencyBarChart } from '../src/web/components/admin/charts/OrgCompetencyBarChart';
+import { PerspectiveDotPlot } from '../src/web/components/admin/charts/PerspectiveDotPlot';
 import {
   computePolarSectors,
   isEvaluateeReportAvailable,
@@ -272,5 +273,44 @@ describe('UI-02: PolarAreaChart, fluid OrgCompetencyBarChart, Heatmap gating & p
     expect(html).toContain('0.0 (Org)');
     expect(html).not.toContain('min-w-[460px]');
     expect(html).not.toContain('style=');
+  });
+
+  it('renders PerspectiveDotPlot and SELF overlay in Radar/Polar with distinct markers and zero inline styles', () => {
+    const withSelfAndWeights: readonly IndividualCompetencyMetricDto[] = sampleCompetencies.map((comp) => ({
+      ...comp,
+      weightedMean: comp.mean,
+      selfMean: 6.5,
+      byRelation: [
+        { relation: 'SELF', mean: 6.5, count: 1 },
+        ...comp.byRelation,
+        { relation: 'DIRECT_REPORT', mean: 5.5, count: 3 },
+      ],
+    }));
+
+    const dotPlotHtml = renderToStaticMarkup(
+      <PerspectiveDotPlot competencies={withSelfAndWeights} scaleMin={1} scaleMax={7} />,
+    );
+    expect(dotPlotHtml).toContain('data-dot-relation="SELF"');
+    expect(dotPlotHtml).toContain('data-dot-relation="MANAGER"');
+    expect(dotPlotHtml).toContain('data-dot-relation="PEER"');
+    expect(dotPlotHtml).toContain('data-dot-relation="DIRECT_REPORT"');
+    expect(dotPlotHtml).toContain('data-dot-relation="WEIGHTED_360"');
+    expect(dotPlotHtml).toContain('Autoevaluación');
+    expect(dotPlotHtml).toContain('Ponderado 360°');
+    expect(dotPlotHtml).not.toContain('style=');
+
+    const radarSelfHtml = renderToStaticMarkup(
+      <RadarChart competencies={withSelfAndWeights} scaleMin={1} scaleMax={7} overlayRelation="SELF" />,
+    );
+    expect(radarSelfHtml).toContain('Autoevaluación');
+    expect(radarSelfHtml).toContain('stroke-sky-500');
+    expect(radarSelfHtml).not.toContain('style=');
+
+    const polarSelfHtml = renderToStaticMarkup(
+      <PolarAreaChart competencies={withSelfAndWeights} scaleMin={1} scaleMax={7} overlayRelation="SELF" />,
+    );
+    expect(polarSelfHtml).toContain('Autoevaluación');
+    expect(polarSelfHtml).toContain('stroke-sky-500');
+    expect(polarSelfHtml).not.toContain('style=');
   });
 });

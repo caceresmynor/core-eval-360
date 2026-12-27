@@ -63,6 +63,7 @@ export interface Project {
   readonly name: string;
   readonly description: string | null;
   readonly status: ProjectStatus;
+  readonly weightsJson: string | null;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
   readonly createdAt: number;
