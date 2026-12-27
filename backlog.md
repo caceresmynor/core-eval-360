@@ -22,7 +22,7 @@ _(Todas las tareas de Fase 4 están en Doing o Done.)_
 
 ## 🚀 Doing
 
-_(Sin tareas pendientes.)_
+_(Sin tareas en progreso actualmente.)_
 
 ## ✅ Done
 
@@ -40,3 +40,4 @@ _(Sin tareas pendientes.)_
 - [x] **QA-01:** Pruebas unitarias, de integración E2E de ciclo completo y negativas de fuga Multi-Tenant/RBAC. → [`feature/QA-01-INF-02-hardening-portability`](https://github.com/caceresmynor/core-eval-360/pull/9) (PR #9)
 - [x] **INF-02:** Hardening SAST (Opengrep), guía `docs/MIGRATION_AWS_PG.md`, `Dockerfile` multi-stage y validación de runtime Node.js 22. → [`feature/QA-01-INF-02-hardening-portability`](https://github.com/caceresmynor/core-eval-360/pull/9) (PR #9)
 - [x] **DIST-01:** Distribución real de invitaciones y recordatorios por Correo HTML (Resend), WhatsApp 1-Clic (`wa.me`), teléfono opcional (`users.phone`) y TTL diferenciado de 72h para enlaces Admin. → [`feature/DIST-01-email-whatsapp-reminders`](https://github.com/caceresmynor/core-eval-360/pull/11) (PR #11)
+- [x] **REP-01:** Motor de Analítica Psicométrica 360°, Dashboard Organizacional (Heatmap + Ranking), Reporte Individual Ejecutivo con Gráficas SVG Puras (Radar + Brecha) y Exportación PDF (`@media print`). → [`feature/REP-01-analytics-reports-pdf`](https://github.com/caceresmynor/core-eval-360/pull/13) (PR #13)

@@ -69,23 +69,23 @@ describe('BACK-03 & SEC-01: Evaluator Dual Portal, Admin API, RBAC & Multi-Tenan
     expect(evalRes.status).toBe(200);
     const evalBody = await evalRes.json<SuccessEnvelope<EvaluatorPortalPayload>>();
 
-    expect(evalBody.data.competencies).toHaveLength(2);
+    expect(evalBody.data.competencies).toHaveLength(5);
     const allQuestions = evalBody.data.competencies.flatMap((c) => c.questions);
-    expect(allQuestions).toHaveLength(4);
+    expect(allQuestions).toHaveLength(12);
     expect(evalBody.data.projects).toHaveLength(1);
 
-    const assignment = evalBody.data.projects[0]?.assignments[0];
+    const assignment = evalBody.data.projects[0]?.assignments.find((a) => a.status === 'PENDING');
     expect(assignment).toBeDefined();
     if (!assignment) return;
     expect(assignment.status).toBe('PENDING');
     expect(assignment.progress.answeredCount).toBe(0);
 
     const ratingQuestions = allQuestions.filter((q) => q.type === 'RATING');
-    const openQuestion = allQuestions.find((q) => q.type === 'OPEN');
-    expect(ratingQuestions).toHaveLength(3);
-    expect(openQuestion).toBeDefined();
+    const openQuestions = allQuestions.filter((q) => q.type === 'OPEN');
+    expect(ratingQuestions).toHaveLength(10);
+    expect(openQuestions).toHaveLength(2);
     const firstRating = ratingQuestions[0];
-    if (!firstRating || !openQuestion) return;
+    if (!firstRating) return;
 
     // 2. Partial PUT (autosave draft)
     const draftRes = await app.request(
@@ -120,7 +120,10 @@ describe('BACK-03 & SEC-01: Evaluator Dual Portal, Admin API, RBAC & Multi-Tenan
         body: JSON.stringify({
           answers: [
             ...ratingQuestions.map((q) => ({ questionId: q.id, ratingValue: 7 })),
-            { questionId: openQuestion.id, textValue: 'Excelente disposición para colaborar.' },
+            ...openQuestions.map((q) => ({
+              questionId: q.id,
+              textValue: 'Excelente disposición para colaborar.',
+            })),
           ],
         }),
       },
@@ -219,7 +222,7 @@ describe('BACK-03 & SEC-01: Evaluator Dual Portal, Admin API, RBAC & Multi-Tenan
     // Evaluator ownership: emp2 CANNOT modify or submit emp1's assignment (403)
     const emp1EvalRes = await app.request('/api/me/evaluations', { headers: { Cookie: emp1Cookie } }, env);
     const emp1EvalBody = await emp1EvalRes.json<SuccessEnvelope<EvaluatorPortalPayload>>();
-    const emp1Assignment = emp1EvalBody.data.projects[0]?.assignments[0];
+    const emp1Assignment = emp1EvalBody.data.projects[0]?.assignments.find((a) => a.status === 'PENDING');
     const firstQuestionId = emp1EvalBody.data.competencies[0]?.questions[0]?.id;
     expect(emp1Assignment).toBeDefined();
     expect(firstQuestionId).toBeDefined();

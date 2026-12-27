@@ -410,7 +410,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
       tenant_id: string;
     };
     const asgnRow = db.sqlite
-      .prepare('SELECT id FROM assignments WHERE project_id = ? LIMIT 1')
+      .prepare("SELECT id FROM assignments WHERE project_id = ? AND status = 'PENDING' LIMIT 1")
       .get(projectRow.id) as { id: string };
     const openQ = db.sqlite.prepare("SELECT id FROM questions WHERE type = 'OPEN' LIMIT 1").get() as {
       id: string;
@@ -456,13 +456,13 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     );
     expect(jsonRes.status).toBe(200);
     const jsonBody = await jsonRes.json<SuccessEnvelope<ExportJsonResult>>();
-    expect(jsonBody.data.rows.length).toBe(40); // 10 assignments * 4 questions
+    expect(jsonBody.data.rows.length).toBe(120); // 10 assignments * 12 questions
 
     const injectedNameRow = jsonBody.data.rows.find((r) => r.EvaluatorEmail === 'employee2@demo.example');
     expect(injectedNameRow?.EvaluatorName).toBe('\'=CMD|" /C calc"!A0');
 
     const injectedAnswerRow = jsonBody.data.rows.find(
-      (r) => r.AssignmentId === asgnRow.id && r.QuestionType === 'OPEN',
+      (r) => r.AssignmentId === asgnRow.id && r.QuestionType === 'OPEN' && r.TextValue === "'+1+1 @SUM(A1)",
     );
     expect(injectedAnswerRow?.TextValue).toBe("'+1+1 @SUM(A1)");
 
@@ -480,7 +480,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
 
     const exportedBytes = new Uint8Array(await xlsxRes.arrayBuffer());
     const parsedExport = await reader.readFirstSheet(exportedBytes);
-    expect(parsedExport.length).toBe(41); // 1 header + 40 rows
+    expect(parsedExport.length).toBe(121); // 1 header + 120 rows
     expect(parsedExport[0]).toEqual(jsonBody.data.columns);
 
     const flatStrings = parsedExport.flat().filter((v): v is string => typeof v === 'string');
