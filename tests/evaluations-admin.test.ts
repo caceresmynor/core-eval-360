@@ -285,4 +285,66 @@ describe('BACK-03 & SEC-01: Evaluator Dual Portal, Admin API, RBAC & Multi-Tenan
     );
     expect(crossTenantAssignmentPut.status).toBe(404);
   });
+
+  it('UI-02: aggregates multiple pending assignments per evaluator into a single unique pendingEvaluators entry', async () => {
+    const { app } = createTestApp();
+    const env = testEnv({ DEMO_MODE: 'true', EMAIL_MODE: 'preview', DB: db.d1 });
+
+    await app.request('/api/dev/seed', { method: 'POST' }, env);
+    const adminCookie = await loginAs(app, env, 'admin@demo.example');
+
+    const projectRow = db.sqlite.prepare('SELECT id, tenant_id FROM projects LIMIT 1').get() as {
+      id: string;
+      tenant_id: string;
+    };
+    const emp1 = db.sqlite.prepare("SELECT id FROM users WHERE email = 'employee1@demo.example'").get() as {
+      id: string;
+    };
+    const emp3 = db.sqlite.prepare("SELECT id FROM users WHERE email = 'employee3@demo.example'").get() as {
+      id: string;
+    };
+    const admin = db.sqlite.prepare("SELECT id FROM users WHERE email = 'admin@demo.example'").get() as {
+      id: string;
+    };
+
+    // Give emp1 TWO additional PENDING assignments (total 3 pending for emp1 in the same project)
+    const insertAsgn = db.sqlite.prepare(
+      `INSERT INTO assignments (id, tenant_id, project_id, evaluator_id, evaluatee_id, relationship, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'PEER', 'PENDING', ?, ?)`,
+    );
+    insertAsgn.run(
+      'extra-pending-1',
+      projectRow.tenant_id,
+      projectRow.id,
+      emp1.id,
+      emp3.id,
+      FIXED_NOW,
+      FIXED_NOW,
+    );
+    insertAsgn.run(
+      'extra-pending-2',
+      projectRow.tenant_id,
+      projectRow.id,
+      emp1.id,
+      admin.id,
+      FIXED_NOW,
+      FIXED_NOW,
+    );
+
+    const res = await app.request(
+      `/api/admin/projects/${projectRow.id}`,
+      { headers: { Cookie: adminCookie } },
+      env,
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json<SuccessEnvelope<AdminProjectDetail>>();
+
+    const pendingIds = body.data.pendingEvaluators.map((e) => e.evaluatorId);
+    const uniquePendingIds = new Set(pendingIds);
+    expect(pendingIds.length).toBe(uniquePendingIds.size);
+
+    const emp1Entry = body.data.pendingEvaluators.find((e) => e.evaluatorId === emp1.id);
+    expect(emp1Entry).toBeDefined();
+    expect(emp1Entry?.pendingCount).toBe(3);
+  });
 });

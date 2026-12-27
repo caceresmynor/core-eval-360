@@ -22,5 +22,6 @@
     "drizzle.config.ts",
     "eslint.config.js",
     "prettier.config.js"
-  ]
+  ],
+  "exclude": ["tests/**/*.tsx"]
 }
