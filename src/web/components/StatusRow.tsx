@@ -33,21 +33,23 @@ interface StatusRowProps {
   value: ReactNode;
   tone?: Tone;
   mono?: boolean;
+  action?: ReactNode;
 }
 
-export function StatusRow({ label, value, tone = 'neutral', mono = false }: StatusRowProps) {
+export function StatusRow({ label, value, tone = 'neutral', mono = false, action }: StatusRowProps) {
   return (
     <div className="flex items-center justify-between gap-4 py-3.5">
-      <dt className="text-brand-muted text-sm">{label}</dt>
+      <dt className="text-brand-muted shrink-0 text-sm whitespace-nowrap">{label}</dt>
       <dd
-        className={`flex min-w-0 items-center gap-2 text-right text-sm font-medium ${textClass(tone)} ${
-          mono ? 'font-mono text-xs break-all' : ''
+        className={`flex min-w-0 items-center justify-end gap-2 text-right text-sm font-medium ${textClass(tone)} ${
+          mono ? 'font-mono text-xs' : ''
         }`}
       >
         {tone !== 'neutral' && (
           <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dotClass(tone)}`} />
         )}
-        <span className="min-w-0">{value}</span>
+        <span className={`min-w-0 ${mono ? 'truncate' : ''}`}>{value}</span>
+        {action}
       </dd>
     </div>
   );

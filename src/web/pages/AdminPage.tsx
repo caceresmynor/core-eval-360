@@ -109,7 +109,7 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
         </div>
 
         {demoCheckQuery.isSuccess && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
             <button
               type="button"
               onClick={() => {
@@ -117,14 +117,14 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
                 seedMutation.mutate();
               }}
               disabled={seedMutation.isPending || resetMutation.isPending}
-              className="border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-medium shadow-sm transition-colors disabled:opacity-60"
+              className="border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium whitespace-nowrap shadow-sm transition-colors disabled:opacity-60 sm:px-3.5"
             >
               {seedMutation.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
+                <Loader2 className="size-4 shrink-0 animate-spin" />
               ) : (
-                <Database className="size-4" />
+                <Database className="size-4 shrink-0" />
               )}
-              {seedMutation.isPending ? es.admin.demo.seeding : es.admin.demo.seedButton}
+              <span>{seedMutation.isPending ? es.admin.demo.seeding : es.admin.demo.seedButton}</span>
             </button>
 
             {userRole === 'ADMIN' && (
@@ -135,14 +135,14 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
                   setConfirmResetOpen(true);
                 }}
                 disabled={seedMutation.isPending || resetMutation.isPending}
-                className="border-brand-danger/40 bg-brand-surface text-brand-danger hover:bg-brand-danger-bg inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-medium shadow-sm transition-colors disabled:opacity-60"
+                className="border-brand-danger/40 bg-brand-surface text-brand-danger hover:bg-brand-danger-bg inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium whitespace-nowrap shadow-sm transition-colors disabled:opacity-60 sm:px-3.5"
               >
                 {resetMutation.isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
+                  <Loader2 className="size-4 shrink-0 animate-spin" />
                 ) : (
-                  <RotateCcw className="size-4" />
+                  <RotateCcw className="size-4 shrink-0" />
                 )}
-                {resetMutation.isPending ? es.admin.demo.resetting : es.admin.demo.resetButton}
+                <span>{resetMutation.isPending ? es.admin.demo.resetting : es.admin.demo.resetButton}</span>
               </button>
             )}
           </div>
@@ -176,25 +176,25 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
         </div>
       )}
 
-      {/* Tabs (shown when multiple tabs available; MANAGER only sees Projects) */}
+      {/* Tabs (balanced 3-column grid on mobile, inline pill bar on desktop) */}
       {permissions.availableTabs.length > 1 && (
         <nav
           aria-label="Secciones de administración"
-          className="no-print border-brand-border bg-brand-surface inline-flex w-full flex-wrap rounded-2xl border p-1 shadow-sm sm:w-auto"
+          className="no-print border-brand-border bg-brand-surface grid w-full grid-cols-3 gap-1 rounded-2xl border p-1 shadow-sm sm:inline-flex sm:w-auto"
         >
           <button
             type="button"
             onClick={() => {
               setActiveTab('projects');
             }}
-            className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors sm:flex-initial ${
+            className={`inline-flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] leading-tight font-medium whitespace-nowrap transition-colors sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:py-0 sm:text-sm ${
               resolvedTab === 'projects'
                 ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
                 : 'text-brand-muted hover:text-brand-ink'
             }`}
           >
-            <FolderKanban className="size-4" />
-            {es.admin.tabs.projects}
+            <FolderKanban className="size-4 shrink-0" />
+            <span>{es.admin.tabs.projects}</span>
           </button>
           {permissions.canViewReports && (
             <button
@@ -202,14 +202,14 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
               onClick={() => {
                 setActiveTab('reports');
               }}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors sm:flex-initial ${
+              className={`inline-flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] leading-tight font-medium whitespace-nowrap transition-colors sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:py-0 sm:text-sm ${
                 resolvedTab === 'reports'
                   ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
                   : 'text-brand-muted hover:text-brand-ink'
               }`}
             >
-              <BarChart3 className="size-4" />
-              {es.admin.tabs.reports}
+              <BarChart3 className="size-4 shrink-0" />
+              <span>{es.admin.tabs.reports}</span>
             </button>
           )}
           {permissions.canImportExcel && (
@@ -218,14 +218,14 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
               onClick={() => {
                 setActiveTab('import');
               }}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors sm:flex-initial ${
+              className={`inline-flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] leading-tight font-medium whitespace-nowrap transition-colors sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:py-0 sm:text-sm ${
                 resolvedTab === 'import'
                   ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
                   : 'text-brand-muted hover:text-brand-ink'
               }`}
             >
-              <FileSpreadsheet className="size-4" />
-              {es.admin.tabs.import}
+              <FileSpreadsheet className="size-4 shrink-0" />
+              <span>{es.admin.tabs.import}</span>
             </button>
           )}
         </nav>

@@ -1,3 +1,6 @@
+import { Check, Copy } from 'lucide-react';
+import { useState } from 'react';
+
 import type { HealthResponse } from '../../shared/types';
 import { StatusRow, type Tone } from '../components/StatusRow';
 import { useHealth, type HealthState } from '../hooks/use-health';
@@ -44,8 +47,21 @@ function formatTimestamp(iso: string): string {
 export function StatusPage({ standalone = false }: { readonly standalone?: boolean }) {
   const { state, refreshing, refresh } = useHealth();
   const { navigate } = useRouter();
+  const [copiedId, setCopiedId] = useState(false);
   const summary = overall(state);
   const dbStatus = state.kind === 'ready' ? databaseStatus(state.data) : null;
+
+  const handleCopyRequestId = async (requestId: string) => {
+    try {
+      await navigator.clipboard.writeText(requestId);
+      setCopiedId(true);
+      window.setTimeout(() => {
+        setCopiedId(false);
+      }, 2_000);
+    } catch {
+      // Clipboard API may be unavailable on non-HTTPS origins.
+    }
+  };
 
   return (
     <div
@@ -125,7 +141,28 @@ export function StatusPage({ standalone = false }: { readonly standalone?: boole
                     <StatusRow label={t.status.database} value={dbStatus.label} tone={dbStatus.tone} />
                   )}
                   <StatusRow label={t.status.version} value={state.data.version} mono />
-                  <StatusRow label={t.status.requestId} value={state.data.requestId} mono />
+                  <StatusRow
+                    label={t.status.requestId}
+                    value={state.data.requestId}
+                    mono
+                    action={
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void handleCopyRequestId(state.data.requestId);
+                        }}
+                        aria-label={copiedId ? t.status.copiedRequestId : t.status.copyRequestId}
+                        title={copiedId ? t.status.copiedRequestId : t.status.copyRequestId}
+                        className="border-brand-border bg-brand-background text-brand-muted hover:border-brand-primary hover:text-brand-primary inline-flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors"
+                      >
+                        {copiedId ? (
+                          <Check className="text-brand-success size-3.5" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                      </button>
+                    }
+                  />
                   <StatusRow label={t.status.checkedAt} value={formatTimestamp(state.data.timestamp)} />
                 </dl>
               )}
