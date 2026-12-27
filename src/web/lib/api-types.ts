@@ -237,3 +237,175 @@ export interface ResetDemoResponseDto {
   readonly reset: true;
   readonly tenantSlug: string;
 }
+
+export type AnonymityThresholdDto = 1 | 2 | 3;
+
+export type ConsensusLevelDto = 'HIGH' | 'MODERATE' | 'POLARIZED';
+
+export type PerformanceBandDto = 'OUTSTANDING' | 'SOLID' | 'DEVELOPING' | 'PRIORITY';
+
+export type PerspectiveAlertTypeDto = 'UPWARD_BIAS' | 'HIDDEN_TALENT';
+
+export type DevelopmentInsightCodeDto =
+  | 'PRIORITY_GAP'
+  | 'CONSENSUS_POLARIZED'
+  | 'PERSPECTIVE_UPWARD_BIAS'
+  | 'PERSPECTIVE_HIDDEN_TALENT'
+  | 'CONSOLIDATE_STRENGTH';
+
+export interface OrgCompetencySummaryDto {
+  readonly competencyId: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly displayOrder: number;
+  readonly mean: number | null;
+  readonly stdDev: number | null;
+  readonly consensusLevel: ConsensusLevelDto | null;
+  readonly band: PerformanceBandDto | null;
+  readonly responseCount: number;
+}
+
+export interface CompetencyHighlightDto {
+  readonly competencyId: string;
+  readonly name: string;
+  readonly mean: number;
+  readonly band: PerformanceBandDto;
+}
+
+export interface HeatmapCompetencyCellDto {
+  readonly mean: number | null;
+  readonly band: PerformanceBandDto | null;
+  readonly count: number;
+}
+
+export interface HeatmapRowDto {
+  readonly evaluateeId: string;
+  readonly name: string;
+  readonly email: string;
+  readonly completedCount: number;
+  readonly pendingCount: number;
+  readonly overallMean: number | null;
+  readonly balancedMean: number | null;
+  readonly orgDelta: number | null;
+  readonly overallBand: PerformanceBandDto | null;
+  readonly scoresByCompetency: Readonly<Record<string, HeatmapCompetencyCellDto>>;
+}
+
+export interface ProjectAnalyticsReportDto {
+  readonly projectId: string;
+  readonly projectName: string;
+  readonly projectStatus: ProjectStatus;
+  readonly tenantName: string;
+  readonly generatedAt: number;
+  readonly anonymityThreshold: AnonymityThresholdDto;
+  readonly participationRate: number;
+  readonly completedAssignments: number;
+  readonly totalAssignments: number;
+  readonly evaluatedCount: number;
+  readonly totalEvaluatees: number;
+  readonly orgOverallMean: number | null;
+  readonly orgStdDev: number | null;
+  readonly orgConsensusLevel: ConsensusLevelDto | null;
+  readonly scaleMin: number;
+  readonly scaleMax: number;
+  readonly competencySummary: readonly OrgCompetencySummaryDto[];
+  readonly strongestCompetency: CompetencyHighlightDto | null;
+  readonly priorityCompetency: CompetencyHighlightDto | null;
+  readonly heatmap: readonly HeatmapRowDto[];
+}
+
+export interface RelationGroupSummaryDto {
+  readonly relation: AssignmentRelationship;
+  readonly evaluatorCount: number;
+  readonly mean: number | null;
+}
+
+export interface CompetencyRelationScoreDto {
+  readonly relation: AssignmentRelationship;
+  readonly mean: number;
+  readonly count: number;
+}
+
+export interface IndividualCompetencyMetricDto {
+  readonly competencyId: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly displayOrder: number;
+  readonly mean: number | null;
+  readonly orgMean: number | null;
+  readonly delta: number | null;
+  readonly stdDev: number | null;
+  readonly consensusLevel: ConsensusLevelDto | null;
+  readonly band: PerformanceBandDto | null;
+  readonly responseCount: number;
+  readonly byRelation: readonly CompetencyRelationScoreDto[];
+}
+
+export interface PerspectiveAlertDto {
+  readonly type: PerspectiveAlertTypeDto;
+  readonly competencyId: string;
+  readonly competencyName: string;
+  readonly managerMean: number;
+  readonly teamMean: number;
+  readonly delta: number;
+}
+
+export interface BehaviorRankingItemDto {
+  readonly questionId: string;
+  readonly competencyId: string;
+  readonly competencyName: string;
+  readonly prompt: string;
+  readonly mean: number;
+  readonly orgMean: number | null;
+  readonly delta: number | null;
+  readonly stdDev: number;
+  readonly responseCount: number;
+}
+
+export interface DevelopmentInsightDto {
+  readonly code: DevelopmentInsightCodeDto;
+  readonly competencyId: string;
+  readonly competencyName: string;
+  readonly metricValue: number;
+  readonly secondaryValue: number | null;
+}
+
+export interface QualitativeFeedbackGroupDto {
+  readonly questionId: string;
+  readonly competencyName: string;
+  readonly prompt: string;
+  readonly comments: readonly string[];
+}
+
+export interface IndividualAnalyticsReportDto {
+  readonly projectId: string;
+  readonly projectName: string;
+  readonly tenantName: string;
+  readonly generatedAt: number;
+  readonly evaluatee: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+  };
+  readonly completedAssignments: number;
+  readonly totalAssignments: number;
+  readonly scaleMin: number;
+  readonly scaleMax: number;
+  readonly anonymityThreshold: AnonymityThresholdDto;
+  readonly anonymityApplied: boolean;
+  readonly overallMean: number | null;
+  readonly balancedMean: number | null;
+  readonly orgMean: number | null;
+  readonly orgDelta: number | null;
+  readonly percentile: number | null;
+  readonly overallStdDev: number | null;
+  readonly consensusLevel: ConsensusLevelDto | null;
+  readonly overallBand: PerformanceBandDto | null;
+  readonly relationGroups: readonly RelationGroupSummaryDto[];
+  readonly competencies: readonly IndividualCompetencyMetricDto[];
+  readonly perspectiveAlerts: readonly PerspectiveAlertDto[];
+  readonly topStrengths: readonly BehaviorRankingItemDto[];
+  readonly topOpportunities: readonly BehaviorRankingItemDto[];
+  readonly developmentInsights: readonly DevelopmentInsightDto[];
+  readonly qualitativeFeedback: readonly QualitativeFeedbackGroupDto[];
+}

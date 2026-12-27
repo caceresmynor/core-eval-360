@@ -118,9 +118,10 @@ export const es = {
     title: 'Panel de Administración',
     subtitle: 'Gestiona proyectos de evaluación 360°, avance del equipo, ingesta Excel y enlaces de acceso.',
     managerNotice:
-      'Tu rol de Líder permite consultar proyectos, métricas de avance y exportar resultados en Excel. La ingesta masiva y la emisión de Magic Links son exclusivas de Administradores.',
+      'Tu rol de Líder permite consultar proyectos, métricas de avance y exportar resultados en Excel. Los Reportes 360°, la ingesta masiva y la emisión de Magic Links son exclusivos de Administradores.',
     tabs: {
       projects: 'Proyectos y Avance',
+      reports: 'Reportes 360°',
       import: 'Ingesta Masiva (.xlsx)',
     },
     demo: {
@@ -253,6 +254,120 @@ export const es = {
       colField: 'Campo',
       colCode: 'Código',
       colMessage: 'Detalle',
+    },
+    reports: {
+      title: 'Analítica Psicométrica y Reportes 360°',
+      subtitle:
+        'Panorama organizacional por competencia, mapa de calor de personas evaluadas y reportes ejecutivos individuales listos para PDF.',
+      projectSelectorLabel: 'Proyecto de evaluación',
+      anonymityLabel: 'Umbral de anonimato (k-Anonymity)',
+      anonymityOptions: {
+        3: 'Estándar: ≥3 evaluadores',
+        2: 'Equipos pequeños: ≥2 evaluadores',
+        1: 'Desagregado: ≥1 evaluador',
+      },
+      anonymityLowWarning:
+        'Umbral reducido (<3): algunos grupos pequeños podrían permitir inferir al evaluador. Úsalo únicamente para demostraciones o equipos reducidos con consentimiento.',
+      anonymityAppliedBanner: (threshold: number) =>
+        `Protección k-Anonymity activa (k ≥ ${String(threshold)}): los grupos no directivos con menos de ${String(threshold)} respuestas fueron consolidados u ocultados para proteger la confidencialidad.`,
+      loadingProject: 'Calculando analítica organizacional…',
+      loadingIndividual: 'Generando reporte ejecutivo individual…',
+      loadError: 'No fue posible cargar el reporte 360°.',
+      retry: 'Reintentar',
+      noProjects: 'No hay proyectos disponibles para generar reportes.',
+      noCompletedTitle: 'Aún no hay evaluaciones completadas en este proyecto',
+      noCompletedDescription:
+        'Las gráficas organizacionales, el mapa de calor y los reportes individuales se habilitarán automáticamente en cuanto se complete al menos una evaluación.',
+      kpiParticipation: 'Participación',
+      kpiParticipationSub: (completed: number, total: number) =>
+        `${String(completed)} de ${String(total)} evaluaciones`,
+      kpiOrgMean: 'Promedio Global',
+      kpiOrgScale: (min: number, max: number) => `Escala ${String(min)}–${String(max)}`,
+      kpiConsensus: 'Consenso Organizacional',
+      kpiStrongest: 'Competencia Líder',
+      kpiPriority: 'Brecha Prioritaria',
+      noDataDash: '—',
+      consensusLabels: {
+        HIGH: 'Alto consenso',
+        MODERATE: 'Consenso moderado',
+        POLARIZED: 'Polarizado',
+      },
+      bandLabels: {
+        OUTSTANDING: 'Sobresaliente',
+        SOLID: 'Sólido',
+        DEVELOPING: 'En desarrollo',
+        PRIORITY: 'Prioritario',
+      },
+      orgChartTitle: 'Desempeño Organizacional por Competencia',
+      orgChartSubtitle: 'Promedio global y dispersión (σ) sobre respuestas completadas.',
+      heatmapTitle: 'Mapa de Calor por Persona Evaluada',
+      heatmapSubtitle: 'Compara el rendimiento por competencia frente a la media organizacional.',
+      heatmapColEvaluatee: 'Evaluado',
+      heatmapColCompleted: 'Evaluaciones',
+      heatmapColOverall: 'Promedio',
+      heatmapColDelta: 'vs. Org',
+      heatmapColAction: 'Reporte',
+      viewReportButton: 'Ver reporte',
+      pendingEvaluationsOnly: 'Sin respuestas',
+      backToSummary: 'Volver al resumen',
+      printPdfButton: 'Imprimir / Guardar PDF',
+      individualHeaderBadge: 'Reporte Ejecutivo 360°',
+      generatedAtLabel: 'Fecha de emisión',
+      completedEvaluationsLabel: (completed: number, total: number) =>
+        `${String(completed)} de ${String(total)} evaluaciones completadas`,
+      noIndividualResponsesTitle: 'Esta persona aún no tiene evaluaciones completadas',
+      noIndividualResponsesBody:
+        'Cuando al menos un evaluador envíe su evaluación en este proyecto, el perfil psicométrico y las gráficas se mostrarán automáticamente.',
+      kpiIndividualOverall: 'Promedio General',
+      kpiIndividualBalanced: 'Promedio Equilibrado',
+      kpiIndividualBalancedHint: 'Mismo peso por perspectiva',
+      kpiIndividualOrgDelta: 'Brecha vs. Organización',
+      kpiIndividualPercentile: 'Percentil en Proyecto',
+      kpiIndividualPercentileNA: 'Requiere ≥2 evaluados',
+      kpiIndividualConsensus: 'Consenso',
+      radarTitle: 'Perfil de Competencias vs. Benchmark Organizacional',
+      radarSubtitle: 'Línea sólida: evaluado · Línea punteada: promedio organizacional.',
+      radarFallbackNote:
+        'Vista de barras comparativas (se requieren al menos 3 competencias para el gráfico de radar).',
+      radarOverlayLabel: 'Capa de perspectiva',
+      radarOverlayNone: 'Solo promedio vs. Organización',
+      radarLegendEvaluatee: 'Evaluado',
+      radarLegendOrg: 'Organización',
+      gapChartTitle: 'Brechas frente a la Organización (Δ) y Consenso (σ)',
+      gapChartSubtitle: 'Valores positivos indican fortaleza por encima de la media del proyecto.',
+      perspectivesTitle: 'Resumen por Perspectiva Visible',
+      perspectivesEvaluators: (count: number) =>
+        count === 1 ? '1 evaluador' : `${String(count)} evaluadores`,
+      divergenceTitle: 'Alertas de Divergencia de Perspectivas',
+      divergenceSubtitle: 'Diferencias ≥ 1.0 punto entre la visión del Jefe y el resto del equipo.',
+      divergenceUpwardBiasTitle: 'Sesgo hacia arriba (Jefe > Equipo)',
+      divergenceHiddenTalentTitle: 'Talento oculto (Equipo > Jefe)',
+      divergenceDetail: (managerMean: number, teamMean: number, delta: number) =>
+        `Jefe: ${managerMean.toFixed(2)} · Equipo/Pares: ${teamMean.toFixed(2)} (Δ ${delta >= 0 ? '+' : ''}${delta.toFixed(2)})`,
+      pdiTitle: 'Sugerencias Determinísticas para Plan de Desarrollo Individual (PDI)',
+      pdiSubtitle: 'Recomendaciones generadas únicamente a partir de brechas y dispersión observadas.',
+      pdiInsightText: {
+        PRIORITY_GAP: (comp: string, mean: number, delta: number | null) =>
+          `Priorizar desarrollo en "${comp}" (promedio ${mean.toFixed(2)}${delta !== null ? `, ${delta >= 0 ? '+' : ''}${delta.toFixed(2)} vs. organización` : ''}) mediante objetivos trimestrales medibles y acompañamiento práctico.`,
+        CONSENSUS_POLARIZED: (comp: string, sigma: number) =>
+          `Alinear expectativas en "${comp}" (dispersión alta σ = ${sigma.toFixed(2)}): las percepciones varían significativamente entre evaluadores; conviene una sesión de calibración de conductas observables.`,
+        PERSPECTIVE_UPWARD_BIAS: (comp: string, diff: number) =>
+          `Revisar brecha de percepción en "${comp}" (+${diff.toFixed(2)} puntos mayor desde Jefatura que desde Equipo/Pares): validar impacto cotidiano en colaboración horizontal y retroalimentación directa.`,
+        PERSPECTIVE_HIDDEN_TALENT: (comp: string, diff: number) =>
+          `Visibilizar fortalezas en "${comp}" (+${diff.toFixed(2)} puntos mayor desde Equipo/Pares que desde Jefatura): documentar logros clave y aumentar visibilidad estratégica ante dirección.`,
+        CONSOLIDATE_STRENGTH: (comp: string, mean: number) =>
+          `Consolidar la fortaleza sobresaliente en "${comp}" (promedio ${mean.toFixed(2)}) asignando mentoría a pares o liderazgo de iniciativas transversales.`,
+      },
+      topStrengthsTitle: 'Top 3 Conductas Fortaleza',
+      topOpportunitiesTitle: 'Top 3 Oportunidades de Mejora',
+      behaviorOrgCompare: (orgMean: number, delta: number) =>
+        `Org: ${orgMean.toFixed(2)} (${delta >= 0 ? '+' : ''}${delta.toFixed(2)})`,
+      qualitativeTitle: 'Comentarios Cualitativos Anónimos',
+      qualitativeSubtitle:
+        'Presentados sin autor, relación ni orden cronológico para preservar el anonimato.',
+      qualitativeEmpty: 'No se registraron comentarios escritos para esta pregunta.',
+      confidentialFooter:
+        'Documento confidencial de desarrollo profesional · Generado por Plataforma White-Label de Evaluación 360°.',
     },
   },
   status: {

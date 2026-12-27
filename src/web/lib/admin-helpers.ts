@@ -152,12 +152,13 @@ export function interpretImportResponse(status: number, body: unknown): Interpre
   };
 }
 
-export type AdminTabId = 'projects' | 'import';
+export type AdminTabId = 'projects' | 'reports' | 'import';
 
 export interface AdminPermissions {
   readonly canAccessAdmin: boolean;
   readonly canViewProjects: boolean;
   readonly canExportProjects: boolean;
+  readonly canViewReports: boolean;
   readonly canImportExcel: boolean;
   readonly canIssueMagicLinks: boolean;
   readonly availableTabs: readonly AdminTabId[];
@@ -165,7 +166,7 @@ export interface AdminPermissions {
 
 /**
  * Resolves UI capabilities aligned with backend RBAC (`requireRole`).
- * - `ADMIN`: full access (projects, export, bulk import, magic links).
+ * - `ADMIN`: full access (projects, 360° reports, export, bulk import, magic links).
  * - `MANAGER`: projects, metrics, assignment details, and Excel export only.
  * - `EMPLOYEE`: no admin access.
  */
@@ -175,9 +176,10 @@ export function getAdminPermissions(role: UserRole): AdminPermissions {
       canAccessAdmin: true,
       canViewProjects: true,
       canExportProjects: true,
+      canViewReports: true,
       canImportExcel: true,
       canIssueMagicLinks: true,
-      availableTabs: ['projects', 'import'],
+      availableTabs: ['projects', 'reports', 'import'],
     };
   }
 
@@ -186,6 +188,7 @@ export function getAdminPermissions(role: UserRole): AdminPermissions {
       canAccessAdmin: true,
       canViewProjects: true,
       canExportProjects: true,
+      canViewReports: false,
       canImportExcel: false,
       canIssueMagicLinks: false,
       availableTabs: ['projects'],
@@ -196,6 +199,7 @@ export function getAdminPermissions(role: UserRole): AdminPermissions {
     canAccessAdmin: false,
     canViewProjects: false,
     canExportProjects: false,
+    canViewReports: false,
     canImportExcel: false,
     canIssueMagicLinks: false,
     availableTabs: [],

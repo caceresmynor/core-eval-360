@@ -110,3 +110,69 @@
     background-color: var(--brand-primary);
   }
 }
+
+/*
+ * Executive PDF / Print Mode (@media print).
+ * Forces crisp white paper colors regardless of active UI theme, hides
+ * interactive navigation/tabs (`.no-print`), and prevents mid-card splits.
+ */
+@page {
+  size: auto;
+  margin: 14mm;
+}
+
+@media print {
+  :root,
+  :root[data-theme='dark'],
+  :root[data-theme='light'] {
+    color-scheme: light !important;
+    --brand-primary: #2563eb !important;
+    --brand-primary-hover: #1d4ed8 !important;
+    --brand-primary-contrast: #ffffff !important;
+    --brand-accent-soft: #eff6ff !important;
+    --brand-accent-text: #1d4ed8 !important;
+    --brand-background: #ffffff !important;
+    --brand-surface: #ffffff !important;
+    --brand-text: #0f172a !important;
+    --brand-muted: #475569 !important;
+    --brand-border: #cbd5e1 !important;
+    --brand-success: #047857 !important;
+    --brand-success-bg: #ecfdf5 !important;
+    --brand-warning: #b45309 !important;
+    --brand-warning-bg: #fffbeb !important;
+    --brand-danger: #b91c1c !important;
+    --brand-danger-bg: #fef2f2 !important;
+    --brand-progress-track: #e2e8f0 !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    min-height: auto !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-page-break {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+}

@@ -75,7 +75,7 @@ export function AppLayout({ auth, onLogout, loggingOut, children }: AppLayoutPro
 
   return (
     <div className="bg-brand-background text-brand-text flex min-h-dvh flex-col">
-      <header className="border-brand-border bg-brand-surface sticky top-0 z-30 border-b">
+      <header className="no-print border-brand-border bg-brand-surface sticky top-0 z-30 border-b">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <button
             type="button"
@@ -169,7 +169,9 @@ export function AppLayout({ auth, onLogout, loggingOut, children }: AppLayoutPro
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">{children}</main>
 
-      <footer className="text-brand-muted px-4 py-6 text-center text-xs">{t.footer.environment}</footer>
+      <footer className="no-print text-brand-muted px-4 py-6 text-center text-xs">
+        {t.footer.environment}
+      </footer>
     </div>
   );
 }

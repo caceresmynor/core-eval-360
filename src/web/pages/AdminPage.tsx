@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   AlertTriangle,
+  BarChart3,
   CheckCircle2,
   Database,
   FileSpreadsheet,
@@ -16,6 +17,7 @@ import { useState } from 'react';
 import type { UserRole } from '../../shared/types';
 import { AdminImportSection } from '../components/admin/AdminImportSection';
 import { AdminProjectsSection } from '../components/admin/AdminProjectsSection';
+import { AdminReportsSection } from '../components/admin/AdminReportsSection';
 import { es } from '../i18n/es';
 import { getAdminPermissions, type AdminTabId } from '../lib/admin-helpers';
 import { ApiClientError, apiClient } from '../lib/api-client';
@@ -60,6 +62,8 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
       });
       void qc.invalidateQueries({ queryKey: ['admin-projects'] });
       void qc.invalidateQueries({ queryKey: ['admin-project-detail'] });
+      void qc.invalidateQueries({ queryKey: ['admin-project-report'] });
+      void qc.invalidateQueries({ queryKey: ['admin-individual-report'] });
       void qc.invalidateQueries({ queryKey: ['demo-users'] });
     },
     onError: (error) => {
@@ -92,7 +96,7 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <header className="no-print flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-brand-ink text-xl font-bold sm:text-2xl">{es.admin.title}</h1>
@@ -149,7 +153,7 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
       {seedFeedback && (
         <div
           role="status"
-          className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
+          className={`no-print flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
             seedFeedback.type === 'success'
               ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
               : 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger'
@@ -166,7 +170,7 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
 
       {/* Manager RBAC Scope Notice */}
       {userRole === 'MANAGER' && (
-        <div className="border-brand-border bg-brand-surface text-brand-muted flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs">
+        <div className="no-print border-brand-border bg-brand-surface text-brand-muted flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs">
           <Info className="text-brand-primary mt-0.5 size-4 shrink-0" />
           <p>{es.admin.managerNotice}</p>
         </div>
@@ -176,7 +180,7 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
       {permissions.availableTabs.length > 1 && (
         <nav
           aria-label="Secciones de administración"
-          className="border-brand-border bg-brand-surface inline-flex w-full rounded-2xl border p-1 shadow-sm sm:w-auto"
+          className="no-print border-brand-border bg-brand-surface inline-flex w-full flex-wrap rounded-2xl border p-1 shadow-sm sm:w-auto"
         >
           <button
             type="button"
@@ -192,6 +196,22 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
             <FolderKanban className="size-4" />
             {es.admin.tabs.projects}
           </button>
+          {permissions.canViewReports && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('reports');
+              }}
+              className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors sm:flex-initial ${
+                resolvedTab === 'reports'
+                  ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
+                  : 'text-brand-muted hover:text-brand-ink'
+              }`}
+            >
+              <BarChart3 className="size-4" />
+              {es.admin.tabs.reports}
+            </button>
+          )}
           {permissions.canImportExcel && (
             <button
               type="button"
@@ -214,6 +234,8 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
       {/* Active Section */}
       {resolvedTab === 'import' && permissions.canImportExcel ? (
         <AdminImportSection tenantName={tenantName} />
+      ) : resolvedTab === 'reports' && permissions.canViewReports ? (
+        <AdminReportsSection />
       ) : (
         <AdminProjectsSection canIssueMagicLinks={permissions.canIssueMagicLinks} />
       )}
@@ -224,7 +246,7 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="reset-demo-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
         >
           <div className="border-brand-border bg-brand-surface text-brand-text w-full max-w-md rounded-2xl border p-6 shadow-xl">
             <div className="flex items-start gap-3">
