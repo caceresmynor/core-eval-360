@@ -22,24 +22,41 @@ function bandFillClass(band: PerformanceBandDto | null): string {
   }
 }
 
-function truncateLabel(text: string, maxChars: number): string {
-  return text.length <= maxChars ? text : `${text.slice(0, maxChars - 1).trimEnd()}…`;
+function bandBadgeClass(band: PerformanceBandDto | null): string {
+  switch (band) {
+    case 'OUTSTANDING':
+      return 'border-brand-success/30 bg-brand-success-bg text-brand-success';
+    case 'SOLID':
+      return 'border-brand-primary/30 bg-brand-accent-soft text-brand-accent-text';
+    case 'DEVELOPING':
+      return 'border-brand-warning/30 bg-brand-warning-bg text-brand-warning';
+    case 'PRIORITY':
+      return 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger';
+    case null:
+      return 'border-brand-border bg-brand-background text-brand-muted';
+  }
+}
+
+function bandLabel(band: PerformanceBandDto | null): string {
+  if (!band) return es.admin.reports.noDataDash;
+  switch (band) {
+    case 'OUTSTANDING':
+      return es.admin.reports.bandLabels.OUTSTANDING;
+    case 'SOLID':
+      return es.admin.reports.bandLabels.SOLID;
+    case 'DEVELOPING':
+      return es.admin.reports.bandLabels.DEVELOPING;
+    case 'PRIORITY':
+      return es.admin.reports.bandLabels.PRIORITY;
+  }
 }
 
 /**
- * Pure SVG horizontal bar chart for organizational competency averages (zero inline styles).
+ * Fluid stacked horizontal bars for organizational competency averages.
+ * Occupies 100% of container width with zero horizontal overflow on mobile or PDF print,
+ * using pure SVG geometry (`viewBox="0 0 100 10"`) and zero inline styles (strict CSP).
  */
 export function OrgCompetencyBarChart({ competencies, scaleMin, scaleMax }: OrgCompetencyBarChartProps) {
-  const rowHeight = 46;
-  const topPad = 14;
-  const bottomPad = 28;
-  const labelX = 8;
-  const barStartX = 210;
-  const barMaxWidth = 310;
-  const valueX = barStartX + barMaxWidth + 12;
-  const svgWidth = 640;
-  const svgHeight = topPad + competencies.length * rowHeight + bottomPad;
-
   const span = Math.max(1, scaleMax - scaleMin);
   const ticks: number[] = [];
   for (let v = scaleMin; v <= scaleMax; v += 1) {
@@ -47,92 +64,79 @@ export function OrgCompetencyBarChart({ competencies, scaleMin, scaleMax }: OrgC
   }
 
   return (
-    <div className="w-full overflow-x-auto">
-      <svg
-        viewBox={`0 0 ${String(svgWidth)} ${String(svgHeight)}`}
-        role="img"
-        aria-label={es.admin.reports.orgChartTitle}
-        className="h-auto w-full min-w-[460px]"
-      >
-        {/* Vertical Grid Lines & Scale Axis */}
-        {ticks.map((tick) => {
-          const x = barStartX + ((tick - scaleMin) / span) * barMaxWidth;
-          return (
-            <g key={tick}>
-              <line
-                x1={x}
-                y1={topPad}
-                x2={x}
-                y2={svgHeight - bottomPad}
-                className="stroke-brand-border"
-                strokeWidth={1}
-                strokeDasharray={tick === scaleMin ? undefined : '3 3'}
-              />
-              <text
-                x={x}
-                y={svgHeight - 8}
-                textAnchor="middle"
-                fontSize={11}
-                className="fill-brand-muted font-medium"
-              >
-                {tick}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Competency Bars */}
-        {competencies.map((comp, idx) => {
-          const y = topPad + idx * rowHeight;
-          const barY = y + 11;
-          const barHeight = 20;
+    <div role="region" aria-label={es.admin.reports.orgChartTitle} className="w-full space-y-4">
+      <ul className="space-y-4">
+        {competencies.map((comp) => {
           const clampedMean = comp.mean !== null ? Math.max(scaleMin, Math.min(scaleMax, comp.mean)) : null;
-          const barWidth =
-            clampedMean !== null ? Math.max(4, ((clampedMean - scaleMin) / span) * barMaxWidth) : 0;
+          const pct = clampedMean !== null ? ((clampedMean - scaleMin) / span) * 100 : 0;
+          const fillWidth = clampedMean !== null ? Math.max(2, pct) : 0;
 
           return (
-            <g key={comp.competencyId}>
-              <title>
-                {comp.name}: {comp.mean !== null ? comp.mean.toFixed(2) : es.admin.reports.noDataDash}
-                {comp.stdDev !== null ? ` (σ ${comp.stdDev.toFixed(2)})` : ''}
-              </title>
+            <li key={comp.competencyId} className="print-avoid-break space-y-1.5">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                <p className="text-brand-ink text-sm leading-snug font-medium">{comp.name}</p>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <span className="text-brand-ink text-xs font-semibold tabular-nums">
+                    {comp.mean !== null ? comp.mean.toFixed(2) : es.admin.reports.noDataDash}
+                    {comp.stdDev !== null ? ` · σ ${comp.stdDev.toFixed(2)}` : ''}
+                  </span>
+                  {comp.band !== null && (
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${bandBadgeClass(comp.band)}`}
+                    >
+                      {bandLabel(comp.band)}
+                    </span>
+                  )}
+                </div>
+              </div>
 
-              <text x={labelX} y={y + 25} fontSize={12} className="fill-brand-ink font-medium">
-                {truncateLabel(comp.name, 28)}
-              </text>
+              <div className="bg-brand-progress-track/60 h-2.5 w-full overflow-hidden rounded-full">
+                <svg
+                  viewBox="0 0 100 10"
+                  preserveAspectRatio="none"
+                  role="img"
+                  aria-label={`${comp.name}: ${comp.mean !== null ? comp.mean.toFixed(2) : es.admin.reports.noDataDash}`}
+                  className="block h-full w-full"
+                >
+                  <title>
+                    {`${comp.name}: ${comp.mean !== null ? comp.mean.toFixed(2) : es.admin.reports.noDataDash}${comp.stdDev !== null ? ` (σ ${comp.stdDev.toFixed(2)})` : ''}`}
+                  </title>
 
-              {/* Track */}
-              <rect
-                x={barStartX}
-                y={barY}
-                width={barMaxWidth}
-                height={barHeight}
-                rx={6}
-                className="fill-brand-progress-track"
-                fillOpacity={0.55}
-              />
+                  {/* Subtle tick dividers aligned with scaleMin..scaleMax */}
+                  {ticks.slice(1, -1).map((tick) => {
+                    const tx = ((tick - scaleMin) / span) * 100;
+                    return (
+                      <line
+                        key={tick}
+                        x1={tx}
+                        y1={0}
+                        x2={tx}
+                        y2={10}
+                        className="stroke-brand-surface/70"
+                        strokeWidth={0.4}
+                      />
+                    );
+                  })}
 
-              {/* Value bar */}
-              {barWidth > 0 && (
-                <rect
-                  x={barStartX}
-                  y={barY}
-                  width={barWidth}
-                  height={barHeight}
-                  rx={6}
-                  className={bandFillClass(comp.band)}
-                />
-              )}
-
-              {/* Value + Sigma label */}
-              <text x={valueX} y={y + 25} fontSize={12} className="fill-brand-ink font-semibold">
-                {comp.mean !== null ? comp.mean.toFixed(2) : es.admin.reports.noDataDash}
-                {comp.stdDev !== null ? ` · σ ${comp.stdDev.toFixed(2)}` : ''}
-              </text>
-            </g>
+                  {fillWidth > 0 && (
+                    <rect x={0} y={0} width={fillWidth} height={10} className={bandFillClass(comp.band)} />
+                  )}
+                </svg>
+              </div>
+            </li>
           );
         })}
-      </svg>
+      </ul>
+
+      {/* Scale axis footer aligned cleanly to [scaleMin, scaleMax] */}
+      <div
+        aria-hidden="true"
+        className="border-brand-border text-brand-muted flex items-center justify-between border-t pt-2 text-[11px] font-medium tabular-nums"
+      >
+        {ticks.map((tick) => (
+          <span key={tick}>{tick}</span>
+        ))}
+      </div>
     </div>
   );
 }

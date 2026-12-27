@@ -8,9 +8,11 @@ import {
   CheckCircle2,
   Compass,
   Eye,
+  Hexagon,
   Lightbulb,
   Loader2,
   MessageSquareQuote,
+  PieChart,
   Printer,
   Shield,
   Target,
@@ -34,6 +36,8 @@ import {
 } from '../../lib/api-client';
 import { GapBarChart } from './charts/GapBarChart';
 import { OrgCompetencyBarChart } from './charts/OrgCompetencyBarChart';
+import { isEvaluateeReportAvailable, type CompetencyProfileMode } from './charts/polar-geometry';
+import { PolarAreaChart } from './charts/PolarAreaChart';
 import { RadarChart } from './charts/RadarChart';
 
 function bandBadgeClass(band: PerformanceBandDto | null): string {
@@ -137,7 +141,7 @@ interface OrganizationalDashboardProps {
   readonly onSelectEvaluatee: (evaluateeId: string) => void;
 }
 
-function OrganizationalDashboard({ report, onSelectEvaluatee }: OrganizationalDashboardProps) {
+export function OrganizationalDashboard({ report, onSelectEvaluatee }: OrganizationalDashboardProps) {
   const r = es.admin.reports;
 
   if (report.completedAssignments === 0) {
@@ -152,64 +156,108 @@ function OrganizationalDashboard({ report, onSelectEvaluatee }: OrganizationalDa
 
   return (
     <div className="space-y-6">
-      {/* Executive KPI Cards */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
-          <p className="text-brand-muted text-xs font-medium">{r.kpiParticipation}</p>
-          <p className="text-brand-ink mt-1 text-2xl font-bold">{`${report.participationRate.toFixed(0)}%`}</p>
-          <p className="text-brand-muted mt-0.5 text-xs">
-            {r.kpiParticipationSub(report.completedAssignments, report.totalAssignments)}
-          </p>
-        </div>
+      {/* Top Action Bar for Organizational PDF Export */}
+      <div className="no-print flex flex-wrap items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            window.print();
+          }}
+          className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold shadow-xs transition-colors"
+        >
+          <Printer className="size-4" />
+          {r.printPdfButton}
+        </button>
+      </div>
 
-        <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
-          <p className="text-brand-muted text-xs font-medium">{r.kpiOrgMean}</p>
-          <p className="text-brand-primary mt-1 text-2xl font-bold">
-            {report.orgOverallMean !== null ? report.orgOverallMean.toFixed(2) : r.noDataDash}
-          </p>
-          <p className="text-brand-muted mt-0.5 text-xs">{r.kpiOrgScale(report.scaleMin, report.scaleMax)}</p>
-        </div>
-
-        <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
-          <p className="text-brand-muted text-xs font-medium">{r.kpiConsensus}</p>
-          <p className={`mt-1 text-lg font-bold ${consensusBadgeClass(report.orgConsensusLevel)}`}>
-            {consensusLabel(report.orgConsensusLevel)}
-          </p>
-          <p className="text-brand-muted mt-0.5 text-xs">
-            {report.orgStdDev !== null ? `σ = ${report.orgStdDev.toFixed(2)}` : r.noDataDash}
-          </p>
-        </div>
-
-        <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
-          <p className="text-brand-muted flex items-center gap-1 text-xs font-medium">
-            <Award className="text-brand-success size-3.5" />
-            {r.kpiStrongest}
-          </p>
-          <p className="text-brand-ink mt-1 truncate text-sm font-semibold">
-            {report.strongestCompetency?.name ?? r.noDataDash}
-          </p>
-          <p className="text-brand-success mt-0.5 text-xs font-semibold">
-            {report.strongestCompetency ? report.strongestCompetency.mean.toFixed(2) : r.noDataDash}
-          </p>
-        </div>
-
-        <div className="border-brand-border bg-brand-surface col-span-2 rounded-2xl border p-4 shadow-xs sm:col-span-1">
-          <p className="text-brand-muted flex items-center gap-1 text-xs font-medium">
-            <Target className="text-brand-warning size-3.5" />
-            {r.kpiPriority}
-          </p>
-          <p className="text-brand-ink mt-1 truncate text-sm font-semibold">
-            {report.priorityCompetency?.name ?? r.noDataDash}
-          </p>
-          <p className="text-brand-warning mt-0.5 text-xs font-semibold">
-            {report.priorityCompetency ? report.priorityCompetency.mean.toFixed(2) : r.noDataDash}
-          </p>
+      {/* Print-only White-Label Executive Summary Header */}
+      <section className="print-avoid-break border-brand-border bg-brand-surface hidden rounded-2xl border p-5 print:block">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div
+              aria-hidden="true"
+              className="bg-brand-primary text-brand-primary-contrast rounded-brand grid size-11 shrink-0 place-items-center text-sm font-bold"
+            >
+              360
+            </div>
+            <div>
+              <p className="text-brand-primary text-xs font-semibold tracking-wide uppercase">
+                {`${report.tenantName} · ${r.orgHeaderBadge}`}
+              </p>
+              <h2 className="text-brand-ink mt-0.5 text-xl font-bold">{report.projectName}</h2>
+            </div>
+          </div>
+          <div className="text-brand-muted space-y-0.5 text-right text-xs">
+            <p>{`${r.generatedAtLabel}: ${formatDateEs(report.generatedAt)}`}</p>
+            <p>{r.kpiParticipationSub(report.completedAssignments, report.totalAssignments)}</p>
+          </div>
         </div>
       </section>
 
-      {/* Organizational Competency Bar Chart (Pure SVG) */}
-      <section className="border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+      {/* Executive KPI Cards: Row 1 (numeric summary), Row 2 (paired Strongest & Priority) */}
+      <section className="print-avoid-break space-y-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
+            <p className="text-brand-muted text-xs font-medium">{r.kpiParticipation}</p>
+            <p className="text-brand-ink mt-1 text-2xl font-bold">{`${report.participationRate.toFixed(0)}%`}</p>
+            <p className="text-brand-muted mt-0.5 text-xs">
+              {r.kpiParticipationSub(report.completedAssignments, report.totalAssignments)}
+            </p>
+          </div>
+
+          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
+            <p className="text-brand-muted text-xs font-medium">{r.kpiOrgMean}</p>
+            <p className="text-brand-primary mt-1 text-2xl font-bold">
+              {report.orgOverallMean !== null ? report.orgOverallMean.toFixed(2) : r.noDataDash}
+            </p>
+            <p className="text-brand-muted mt-0.5 text-xs">
+              {r.kpiOrgScale(report.scaleMin, report.scaleMax)}
+            </p>
+          </div>
+
+          <div className="border-brand-border bg-brand-surface col-span-2 rounded-2xl border p-4 shadow-xs sm:col-span-1">
+            <p className="text-brand-muted text-xs font-medium">{r.kpiConsensus}</p>
+            <p className={`mt-1 text-lg font-bold ${consensusBadgeClass(report.orgConsensusLevel)}`}>
+              {consensusLabel(report.orgConsensusLevel)}
+            </p>
+            <p className="text-brand-muted mt-0.5 text-xs">
+              {report.orgStdDev !== null ? `σ = ${report.orgStdDev.toFixed(2)}` : r.noDataDash}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
+            <p className="text-brand-muted flex items-center gap-1 text-xs font-medium">
+              <Award className="text-brand-success size-3.5 shrink-0" />
+              <span>{r.kpiStrongest}</span>
+            </p>
+            <p className="text-brand-ink mt-1.5 line-clamp-2 text-sm leading-snug font-semibold">
+              {report.strongestCompetency?.name ?? r.noDataDash}
+            </p>
+            <p className="text-brand-success mt-1 text-sm font-bold tabular-nums">
+              {report.strongestCompetency ? report.strongestCompetency.mean.toFixed(2) : r.noDataDash}
+            </p>
+          </div>
+
+          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
+            <p className="text-brand-muted flex items-center gap-1 text-xs font-medium">
+              <Target className="text-brand-warning size-3.5 shrink-0" />
+              <span>{r.kpiPriority}</span>
+            </p>
+            <p className="text-brand-ink mt-1.5 line-clamp-2 text-sm leading-snug font-semibold">
+              {report.priorityCompetency?.name ?? r.noDataDash}
+            </p>
+            <p className="text-brand-warning mt-1 text-sm font-bold tabular-nums">
+              {report.priorityCompetency ? report.priorityCompetency.mean.toFixed(2) : r.noDataDash}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Organizational Competency Bar Chart (100% fluid SVG rows) */}
+      <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs sm:p-5">
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-brand-ink text-base font-semibold">{r.orgChartTitle}</h2>
             <p className="text-brand-muted text-xs">{r.orgChartSubtitle}</p>
@@ -218,7 +266,7 @@ function OrganizationalDashboard({ report, onSelectEvaluatee }: OrganizationalDa
             {(['OUTSTANDING', 'SOLID', 'DEVELOPING', 'PRIORITY'] as const).map((band) => (
               <span
                 key={band}
-                className={`rounded-full border px-2 py-0.5 font-medium ${bandBadgeClass(band)}`}
+                className={`rounded-full border px-2 py-0.5 font-medium whitespace-nowrap ${bandBadgeClass(band)}`}
               >
                 {bandLabel(band)}
               </span>
@@ -233,47 +281,83 @@ function OrganizationalDashboard({ report, onSelectEvaluatee }: OrganizationalDa
       </section>
 
       {/* Organizational Heatmap Table */}
-      <section className="border-brand-border bg-brand-surface rounded-2xl border shadow-xs">
-        <div className="border-brand-border border-b px-5 py-4">
+      <section className="print-avoid-break border-brand-border bg-brand-surface overflow-hidden rounded-2xl border shadow-xs print:overflow-visible">
+        <div className="border-brand-border border-b px-4 py-4 sm:px-5">
           <h2 className="text-brand-ink text-base font-semibold">{r.heatmapTitle}</h2>
           <p className="text-brand-muted text-xs">{r.heatmapSubtitle}</p>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+        <div className="print-overflow-visible overflow-x-auto">
+          <table className="print-table-fit w-full min-w-[700px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-brand-border bg-brand-background/70 text-brand-muted border-b text-xs">
-                <th className="px-4 py-3 font-semibold">{r.heatmapColEvaluatee}</th>
-                <th className="px-3 py-3 text-center font-semibold">{r.heatmapColCompleted}</th>
+              <tr className="border-brand-border bg-brand-background text-brand-muted border-b text-[11px]">
+                <th className="bg-brand-background border-brand-border print-unsticky sticky left-0 z-10 min-w-40 border-r px-3 py-2.5 font-semibold shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] print:min-w-0 print:border-r-0">
+                  {r.heatmapColEvaluatee}
+                </th>
+                <th className="px-2 py-2.5 text-center font-semibold whitespace-nowrap">
+                  {r.heatmapColCompleted}
+                </th>
                 {report.competencySummary.map((comp) => (
-                  <th key={comp.competencyId} className="max-w-32 px-2.5 py-3 text-center font-semibold">
-                    <span className="line-clamp-2">{comp.name}</span>
+                  <th
+                    key={comp.competencyId}
+                    className="max-w-28 px-1.5 py-2.5 text-center leading-tight font-semibold"
+                  >
+                    <span>{comp.name}</span>
                   </th>
                 ))}
-                <th className="px-3 py-3 text-center font-semibold">{r.heatmapColOverall}</th>
-                <th className="px-3 py-3 text-center font-semibold">{r.heatmapColDelta}</th>
-                <th className="px-4 py-3 text-right font-semibold">{r.heatmapColAction}</th>
+                <th className="px-2 py-2.5 text-center font-semibold whitespace-nowrap">
+                  {r.heatmapColOverall}
+                </th>
+                <th className="px-2 py-2.5 text-center font-semibold whitespace-nowrap">
+                  {r.heatmapColDelta}
+                </th>
+                <th className="no-print px-3 py-2.5 text-right font-semibold whitespace-nowrap">
+                  {r.heatmapColAction}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-brand-border divide-y">
               {report.heatmap.map((row) => {
                 const compScoreMap = new Map(Object.entries(row.scoresByCompetency));
+                const canOpenReport = isEvaluateeReportAvailable(row.completedCount);
+
                 return (
-                  <tr key={row.evaluateeId} className="hover:bg-brand-background/40 transition-colors">
-                    <td className="px-4 py-3">
-                      <p className="text-brand-ink font-medium">{row.name}</p>
-                      <p className="text-brand-muted text-xs">{row.email}</p>
+                  <tr key={row.evaluateeId} className="group hover:bg-brand-background/40 transition-colors">
+                    <td className="bg-brand-surface border-brand-border print-unsticky sticky left-0 z-10 border-r px-3 py-2.5 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] print:border-r-0">
+                      {canOpenReport ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectEvaluatee(row.evaluateeId);
+                          }}
+                          className="group/link block w-full text-left focus:outline-none"
+                        >
+                          <p className="text-brand-ink group-hover/link:text-brand-primary text-xs font-semibold transition-colors sm:text-sm">
+                            {row.name}
+                          </p>
+                          <p className="text-brand-muted truncate text-[11px]">{row.email}</p>
+                          <p className="no-print text-brand-primary mt-0.5 text-[11px] font-medium">
+                            {r.viewReportLink}
+                          </p>
+                        </button>
+                      ) : (
+                        <div aria-disabled="true" className="opacity-70">
+                          <p className="text-brand-ink text-xs font-semibold sm:text-sm">{row.name}</p>
+                          <p className="text-brand-muted truncate text-[11px]">{row.email}</p>
+                          <p className="text-brand-muted mt-0.5 text-[11px]">{r.pendingEvaluationsOnly}</p>
+                        </div>
+                      )}
                     </td>
-                    <td className="text-brand-muted px-3 py-3 text-center text-xs font-medium">
+                    <td className="text-brand-muted px-2 py-2.5 text-center text-xs font-medium tabular-nums whitespace-nowrap">
                       {`${String(row.completedCount)} / ${String(row.completedCount + row.pendingCount)}`}
                     </td>
                     {report.competencySummary.map((comp) => {
                       const cell = compScoreMap.get(comp.competencyId);
                       return (
-                        <td key={comp.competencyId} className="px-2 py-3 text-center">
+                        <td key={comp.competencyId} className="px-1.5 py-2.5 text-center">
                           {cell && cell.mean !== null ? (
                             <span
-                              className={`inline-flex min-w-12 items-center justify-center rounded-lg border px-2 py-1 text-xs font-semibold ${bandBadgeClass(cell.band)}`}
+                              className={`inline-flex min-w-11 items-center justify-center rounded-lg border px-1.5 py-1 text-xs font-semibold tabular-nums ${bandBadgeClass(cell.band)}`}
                             >
                               {cell.mean.toFixed(2)}
                             </span>
@@ -283,18 +367,18 @@ function OrganizationalDashboard({ report, onSelectEvaluatee }: OrganizationalDa
                         </td>
                       );
                     })}
-                    <td className="px-3 py-3 text-center">
+                    <td className="px-2 py-2.5 text-center">
                       {row.overallMean !== null ? (
                         <span
-                          className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-bold ${bandBadgeClass(row.overallBand)}`}
+                          className={`inline-flex items-center rounded-lg border px-2 py-1 text-xs font-bold tabular-nums ${bandBadgeClass(row.overallBand)}`}
                         >
                           {row.overallMean.toFixed(2)}
                         </span>
                       ) : (
-                        <span className="text-brand-muted text-xs">{r.pendingEvaluationsOnly}</span>
+                        <span className="text-brand-muted text-[11px]">{r.pendingEvaluationsOnly}</span>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-center text-xs font-semibold">
+                    <td className="px-2 py-2.5 text-center text-xs font-semibold tabular-nums whitespace-nowrap">
                       <span
                         className={
                           row.orgDelta === null
@@ -307,16 +391,23 @@ function OrganizationalDashboard({ report, onSelectEvaluatee }: OrganizationalDa
                         {formatDelta(row.orgDelta)}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="no-print px-3 py-2.5 text-right">
                       <button
                         type="button"
+                        disabled={!canOpenReport}
+                        aria-disabled={!canOpenReport}
                         onClick={() => {
+                          if (!canOpenReport) return;
                           onSelectEvaluatee(row.evaluateeId);
                         }}
-                        className="border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors"
+                        className={
+                          canOpenReport
+                            ? 'border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-9 items-center gap-1 rounded-xl border px-2.5 text-xs font-medium whitespace-nowrap transition-colors'
+                            : 'border-brand-border bg-brand-background text-brand-muted inline-flex min-h-9 cursor-not-allowed items-center gap-1 rounded-xl border px-2.5 text-[11px] font-medium whitespace-nowrap opacity-60'
+                        }
                       >
-                        <Eye className="size-3.5" />
-                        {r.viewReportButton}
+                        <Eye className="size-3.5 shrink-0" />
+                        {canOpenReport ? r.viewReportButton : r.pendingEvaluationsOnly}
                       </button>
                     </td>
                   </tr>
@@ -338,6 +429,7 @@ interface IndividualReportViewProps {
 function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
   const r = es.admin.reports;
   const [overlayRelation, setOverlayRelation] = useState<AssignmentRelationship | null>(null);
+  const [chartMode, setChartMode] = useState<CompetencyProfileMode>('radar');
 
   const effectiveOverlayRelation =
     overlayRelation !== null && report.relationGroups.some((g) => g.relation === overlayRelation)
@@ -345,6 +437,8 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
       : null;
 
   const overallMean = report.completedAssignments > 0 ? report.overallMean : null;
+  const supportsPolarToggle = report.competencies.length >= 3;
+  const activeChartMode: CompetencyProfileMode = supportsPolarToggle ? chartMode : 'radar';
 
   return (
     <div className="space-y-6">
@@ -501,15 +595,58 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
 
           {/* Charts: Radar + Diverging Gap Chart */}
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
-              <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <h3 className="text-brand-ink text-base font-semibold">{r.radarTitle}</h3>
-                  <p className="text-brand-muted text-xs">{r.radarSubtitle}</p>
+            <div className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs sm:p-5">
+              <div className="mb-3 space-y-2.5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <h3 className="text-brand-ink text-base font-semibold">{r.radarTitle}</h3>
+                    <p className="text-brand-muted text-xs">
+                      {activeChartMode === 'polar' ? r.polarSubtitle : r.radarSubtitle}
+                    </p>
+                  </div>
+
+                  {supportsPolarToggle && (
+                    <div
+                      role="group"
+                      aria-label={r.chartModeLabel}
+                      className="no-print border-brand-border bg-brand-background inline-grid shrink-0 grid-cols-2 rounded-xl border p-0.5"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={activeChartMode === 'radar'}
+                        onClick={() => {
+                          setChartMode('radar');
+                        }}
+                        className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                          activeChartMode === 'radar'
+                            ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
+                            : 'text-brand-muted hover:text-brand-ink'
+                        }`}
+                      >
+                        <Hexagon className="size-3.5" />
+                        {r.chartModeRadar}
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={activeChartMode === 'polar'}
+                        onClick={() => {
+                          setChartMode('polar');
+                        }}
+                        className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                          activeChartMode === 'polar'
+                            ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
+                            : 'text-brand-muted hover:text-brand-ink'
+                        }`}
+                      >
+                        <PieChart className="size-3.5" />
+                        {r.chartModePolar}
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {report.relationGroups.length > 0 && (
-                  <div className="no-print shrink-0">
+                  <div className="no-print flex justify-end">
                     <label htmlFor="radar-overlay-select" className="sr-only">
                       {r.radarOverlayLabel}
                     </label>
@@ -542,12 +679,21 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
                 )}
               </div>
 
-              <RadarChart
-                competencies={report.competencies}
-                scaleMin={report.scaleMin}
-                scaleMax={report.scaleMax}
-                overlayRelation={effectiveOverlayRelation}
-              />
+              {activeChartMode === 'polar' ? (
+                <PolarAreaChart
+                  competencies={report.competencies}
+                  scaleMin={report.scaleMin}
+                  scaleMax={report.scaleMax}
+                  overlayRelation={effectiveOverlayRelation}
+                />
+              ) : (
+                <RadarChart
+                  competencies={report.competencies}
+                  scaleMin={report.scaleMin}
+                  scaleMax={report.scaleMax}
+                  overlayRelation={effectiveOverlayRelation}
+                />
+              )}
             </div>
 
             <div className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">

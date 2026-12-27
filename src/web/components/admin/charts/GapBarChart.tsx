@@ -120,8 +120,7 @@ export function GapBarChart({ competencies }: GapBarChartProps) {
           return (
             <g key={comp.competencyId}>
               <title>
-                {comp.name}: Δ {deltaLabel}
-                {comp.stdDev !== null ? ` · σ ${comp.stdDev.toFixed(2)}` : ''}
+                {`${comp.name}: Δ ${deltaLabel}${comp.stdDev !== null ? ` · σ ${comp.stdDev.toFixed(2)}` : ''}`}
               </title>
 
               <text x={labelX} y={y + 25} fontSize={11.5} className="fill-brand-ink font-medium">

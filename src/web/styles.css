@@ -171,6 +171,21 @@
     page-break-before: always !important;
   }
 
+  .print-overflow-visible {
+    overflow: visible !important;
+  }
+
+  .print-unsticky {
+    position: static !important;
+    box-shadow: none !important;
+  }
+
+  .print-table-fit {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 11px !important;
+  }
+
   main {
     max-width: 100% !important;
     padding: 0 !important;

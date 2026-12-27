@@ -22,7 +22,7 @@ function relationLabel(relation: AssignmentRelationship): string {
   }
 }
 
-function splitLabelLines(label: string, maxCharsPerLine = 16): readonly string[] {
+function splitLabelLines(label: string, maxCharsPerLine = 18): readonly string[] {
   const words = label.trim().split(/\s+/);
   const lines: string[] = [];
   let current = '';
@@ -38,7 +38,7 @@ function splitLabelLines(label: string, maxCharsPerLine = 16): readonly string[]
     }
   }
   if (current.length > 0) lines.push(current);
-  return lines.slice(0, 2);
+  return lines.slice(0, 3);
 }
 
 function normalizeRadius(
