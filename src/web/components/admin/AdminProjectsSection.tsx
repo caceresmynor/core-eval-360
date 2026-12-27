@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Check,
@@ -15,6 +15,7 @@ import {
   Mail,
   MessageCircle,
   Phone,
+  Plus,
   RefreshCw,
   Send,
   Users,
@@ -37,6 +38,7 @@ type AssignmentFilter = 'ALL' | 'PENDING' | 'COMPLETED';
 
 interface AdminProjectsSectionProps {
   readonly canIssueMagicLinks: boolean;
+  readonly canManageProjects?: boolean;
 }
 
 function getProjectStatusLabel(status: ProjectStatus): string {
@@ -93,7 +95,11 @@ function sanitizeFilenameSlug(name: string): string {
   return slug.length > 0 ? `${slug}-export.xlsx` : 'evaluacion-360-export.xlsx';
 }
 
-export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectionProps) {
+export function AdminProjectsSection({
+  canIssueMagicLinks,
+  canManageProjects = false,
+}: AdminProjectsSectionProps) {
+  const qc = useQueryClient();
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('ALL');
   const [assignmentsExpanded, setAssignmentsExpanded] = useState(true);
@@ -102,6 +108,11 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
     readonly type: 'success' | 'error';
     readonly message: string;
   } | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newProjectName, setNewProjectName] = useState('');
+  const [newProjectDesc, setNewProjectDesc] = useState('');
+  const [newProjectStatus, setNewProjectStatus] = useState<'DRAFT' | 'ACTIVE'>('ACTIVE');
+  const [loadStandardTemplate, setLoadStandardTemplate] = useState(true);
   const [issuedResult, setIssuedResult] = useState<IssueProjectMagicLinksResponse | null>(null);
   const [distributionNotice, setDistributionNotice] = useState<string | null>(null);
   const [copiedEvaluatorId, setCopiedEvaluatorId] = useState<string | null>(null);
@@ -114,6 +125,61 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
     queryKey: ['admin-projects'],
     queryFn: () => apiClient.fetchAdminProjects(),
     staleTime: 15_000,
+  });
+
+  const createProjectMutation = useMutation({
+    mutationFn: () =>
+      apiClient.createAdminProject({
+        name: newProjectName.trim(),
+        description: newProjectDesc.trim() || null,
+        status: newProjectStatus,
+        loadStandardTemplate,
+      }),
+    onSuccess: (result) => {
+      setCreateOpen(false);
+      setNewProjectName('');
+      setNewProjectDesc('');
+      setNewProjectStatus('ACTIVE');
+      setLoadStandardTemplate(true);
+      setSelectedProjectId(result.project.id);
+      setExportFeedback({
+        type: 'success',
+        message: es.admin.projects.createSuccess(
+          result.project.name,
+          result.templateLoaded.competenciesCreated,
+          result.templateLoaded.questionsCreated,
+        ),
+      });
+      void qc.invalidateQueries({ queryKey: ['admin-projects'] });
+      void qc.invalidateQueries({ queryKey: ['admin-questionnaire'] });
+      void qc.invalidateQueries({ queryKey: ['my-evaluations'] });
+    },
+    onError: (error) => {
+      setExportFeedback({
+        type: 'error',
+        message: error instanceof ApiClientError ? error.message : es.admin.projects.createError,
+      });
+    },
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: (vars: { readonly projectId: string; readonly status: ProjectStatus }) =>
+      apiClient.updateAdminProject(vars.projectId, { status: vars.status }),
+    onSuccess: (result) => {
+      setExportFeedback({
+        type: 'success',
+        message: es.admin.projects.statusUpdated(getProjectStatusLabel(result.project.status)),
+      });
+      void qc.invalidateQueries({ queryKey: ['admin-projects'] });
+      void qc.invalidateQueries({ queryKey: ['admin-project-detail', result.project.id] });
+      void qc.invalidateQueries({ queryKey: ['my-evaluations'] });
+    },
+    onError: (error) => {
+      setExportFeedback({
+        type: 'error',
+        message: error instanceof ApiClientError ? error.message : es.admin.projects.statusUpdateError,
+      });
+    },
   });
 
   const projects: readonly AdminProjectSummaryDto[] = useMemo(
@@ -301,16 +367,162 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
     );
   }
 
+  const createProjectForm = createOpen ? (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        setExportFeedback(null);
+        createProjectMutation.mutate();
+      }}
+      className="border-brand-primary/40 bg-brand-surface space-y-4 rounded-2xl border p-4 shadow-sm sm:p-5"
+    >
+      <div>
+        <h3 className="text-brand-ink text-base font-semibold">{es.admin.projects.createModalTitle}</h3>
+        <p className="text-brand-muted mt-0.5 text-xs">{es.admin.projects.createModalSubtitle}</p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="new-project-name" className="text-brand-muted mb-1 block text-xs font-medium">
+            {es.admin.projects.nameLabel}
+          </label>
+          <input
+            id="new-project-name"
+            type="text"
+            required
+            minLength={2}
+            maxLength={160}
+            value={newProjectName}
+            onChange={(e) => {
+              setNewProjectName(e.target.value);
+            }}
+            placeholder={es.admin.projects.namePlaceholder}
+            className="border-brand-border bg-brand-background text-brand-ink focus:border-brand-primary min-h-11 w-full rounded-xl border px-3 text-sm outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="new-project-status" className="text-brand-muted mb-1 block text-xs font-medium">
+            {es.admin.projects.initialStatusLabel}
+          </label>
+          <select
+            id="new-project-status"
+            value={newProjectStatus}
+            onChange={(e) => {
+              setNewProjectStatus(e.target.value === 'DRAFT' ? 'DRAFT' : 'ACTIVE');
+            }}
+            className="border-brand-border bg-brand-background text-brand-ink focus:border-brand-primary min-h-11 w-full rounded-xl border px-3 text-sm outline-none"
+          >
+            <option value="ACTIVE">{es.admin.projects.statusLabels.ACTIVE}</option>
+            <option value="DRAFT">{es.admin.projects.statusLabels.DRAFT}</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="new-project-desc" className="text-brand-muted mb-1 block text-xs font-medium">
+          {es.admin.projects.descriptionLabel}
+        </label>
+        <input
+          id="new-project-desc"
+          type="text"
+          maxLength={1000}
+          value={newProjectDesc}
+          onChange={(e) => {
+            setNewProjectDesc(e.target.value);
+          }}
+          placeholder={es.admin.projects.descriptionPlaceholder}
+          className="border-brand-border bg-brand-background text-brand-ink focus:border-brand-primary min-h-11 w-full rounded-xl border px-3 text-sm outline-none"
+        />
+      </div>
+
+      <label className="border-brand-border bg-brand-background flex cursor-pointer items-start gap-2.5 rounded-xl border p-3">
+        <input
+          type="checkbox"
+          checked={loadStandardTemplate}
+          onChange={(e) => {
+            setLoadStandardTemplate(e.target.checked);
+          }}
+          className="mt-0.5 size-4 shrink-0 accent-blue-600"
+        />
+        <span className="min-w-0">
+          <span className="text-brand-ink block text-xs font-semibold">
+            {es.admin.projects.loadStandardTemplateLabel}
+          </span>
+          <span className="text-brand-muted mt-0.5 block text-[11px]">
+            {es.admin.projects.loadStandardTemplateHint}
+          </span>
+        </span>
+      </label>
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          onClick={() => {
+            setCreateOpen(false);
+          }}
+          disabled={createProjectMutation.isPending}
+          className="border-brand-border bg-brand-surface text-brand-ink hover:bg-brand-background inline-flex min-h-11 items-center justify-center rounded-xl border px-4 text-sm font-medium disabled:opacity-60"
+        >
+          {es.admin.projects.cancel}
+        </button>
+        <button
+          type="submit"
+          disabled={createProjectMutation.isPending || newProjectName.trim().length < 2}
+          className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-60"
+        >
+          {createProjectMutation.isPending && <Loader2 className="size-4 animate-spin" />}
+          {createProjectMutation.isPending ? es.admin.projects.creating : es.admin.projects.createSubmit}
+        </button>
+      </div>
+    </form>
+  ) : null;
+
   if (projects.length === 0) {
     return (
-      <div className="border-brand-border bg-brand-surface rounded-2xl border px-6 py-12 text-center shadow-sm">
-        <div className="bg-brand-primary/10 text-brand-primary mx-auto flex size-12 items-center justify-center rounded-2xl">
-          <FolderKanban className="size-6" />
+      <div className="space-y-4">
+        {exportFeedback && (
+          <div
+            role="status"
+            className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
+              exportFeedback.type === 'success'
+                ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
+                : 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger'
+            }`}
+          >
+            {exportFeedback.type === 'success' ? (
+              <CheckCircle2 className="size-4 shrink-0" />
+            ) : (
+              <AlertCircle className="size-4 shrink-0" />
+            )}
+            <span>{exportFeedback.message}</span>
+          </div>
+        )}
+
+        {createProjectForm}
+
+        <div className="border-brand-border bg-brand-surface rounded-2xl border px-6 py-12 text-center shadow-sm">
+          <div className="bg-brand-primary/10 text-brand-primary mx-auto flex size-12 items-center justify-center rounded-2xl">
+            <FolderKanban className="size-6" />
+          </div>
+          <h2 className="text-brand-ink mt-4 text-base font-semibold">{es.admin.projects.emptyTitle}</h2>
+          <p className="text-brand-muted mx-auto mt-1.5 max-w-md text-sm">
+            {es.admin.projects.emptyDescription}
+          </p>
+          {canManageProjects && !createOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setExportFeedback(null);
+                setCreateOpen(true);
+              }}
+              className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors"
+            >
+              <Plus className="size-4" />
+              {es.admin.projects.newProjectButton}
+            </button>
+          )}
         </div>
-        <h2 className="text-brand-ink mt-4 text-base font-semibold">{es.admin.projects.emptyTitle}</h2>
-        <p className="text-brand-muted mx-auto mt-1.5 max-w-md text-sm">
-          {es.admin.projects.emptyDescription}
-        </p>
       </div>
     );
   }
@@ -369,9 +581,26 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
         </div>
       )}
 
+      {createProjectForm}
+
       {/* Projects List */}
       <section className="space-y-3">
-        <h2 className="text-brand-ink text-sm font-semibold">{es.admin.projects.listTitle}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-brand-ink text-sm font-semibold">{es.admin.projects.listTitle}</h2>
+          {canManageProjects && !createOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setExportFeedback(null);
+                setCreateOpen(true);
+              }}
+              className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors"
+            >
+              <Plus className="size-4" />
+              {es.admin.projects.newProjectButton}
+            </button>
+          )}
+        </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {projects.map((project) => {
             const isSelected = project.id === effectiveProjectId;
@@ -483,8 +712,8 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
           ) : (
             <div className="space-y-6">
               {/* Project Detail Header */}
-              <div className="border-brand-border flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
+              <div className="border-brand-border flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-brand-ink text-lg font-semibold">{detail.name}</h3>
                     <span
@@ -493,16 +722,56 @@ export function AdminProjectsSection({ canIssueMagicLinks }: AdminProjectsSectio
                       {getProjectStatusLabel(detail.status)}
                     </span>
                   </div>
-                  {detail.description && (
-                    <p className="text-brand-muted mt-1 text-sm">{detail.description}</p>
-                  )}
-                  <p className="text-brand-muted mt-1.5 text-xs">
+                  {detail.description && <p className="text-brand-muted text-sm">{detail.description}</p>}
+                  <p className="text-brand-muted text-xs">
                     {es.admin.projects.assignmentsRatio(
                       detail.metrics.completedAssignments,
                       detail.metrics.totalAssignments,
                     )}{' '}
                     · {detail.metrics.completionRate}%
                   </p>
+
+                  {/* Quick Lifecycle Status Selector (ADMIN only) */}
+                  {canManageProjects && (
+                    <div className="pt-1">
+                      <p className="text-brand-muted mb-1.5 text-[11px] font-medium">
+                        {es.admin.projects.statusControlLabel}
+                      </p>
+                      <div
+                        role="group"
+                        aria-label={es.admin.projects.statusControlLabel}
+                        className="border-brand-border bg-brand-background inline-grid grid-cols-3 gap-1 rounded-xl border p-1"
+                      >
+                        {(['DRAFT', 'ACTIVE', 'CLOSED'] as const).map((status) => {
+                          const active = detail.status === status;
+                          return (
+                            <button
+                              key={status}
+                              type="button"
+                              disabled={updateStatusMutation.isPending || active}
+                              onClick={() => {
+                                setExportFeedback(null);
+                                updateStatusMutation.mutate({ projectId: detail.id, status });
+                              }}
+                              aria-pressed={active}
+                              className={`min-h-9 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors disabled:cursor-default ${
+                                active
+                                  ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
+                                  : 'text-brand-muted hover:text-brand-ink'
+                              }`}
+                            >
+                              {getProjectStatusLabel(status)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {detail.status === 'CLOSED' && (
+                        <p className="text-brand-muted mt-1.5 text-[11px]">
+                          {es.admin.projects.closedNotice}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <button

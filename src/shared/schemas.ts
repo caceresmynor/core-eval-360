@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   ASSIGNMENT_RELATIONSHIPS,
   ASSIGNMENT_STATUSES,
+  BRAND_THEME_PALETTES,
   PROJECT_STATUSES,
   QUESTION_TYPES,
   RATING_SCALE,
@@ -146,3 +147,103 @@ export const reportQuerySchema = z.object({
     .optional()
     .transform((value): 1 | 2 | 3 => (value ? (Number(value) as 1 | 2 | 3) : 3)),
 });
+
+export const brandThemePaletteSchema = z.enum(BRAND_THEME_PALETTES);
+
+export const updateTenantBrandingBodySchema = z.strictObject({
+  organizationName: z.string().trim().min(2).max(80),
+  subtitle: z.string().trim().min(2).max(80),
+  badgeText: z
+    .string()
+    .trim()
+    .min(1)
+    .max(4)
+    .regex(/^[A-Za-z0-9]+$/, {
+      error: 'La insignia debe contener solo letras o números (1 a 4 caracteres).',
+    }),
+  themePalette: brandThemePaletteSchema,
+});
+
+export const adminCreateProjectBodySchema = z.strictObject({
+  name: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(1_000).nullable().optional(),
+  status: z.enum(['DRAFT', 'ACTIVE']).optional(),
+  loadStandardTemplate: z.boolean().optional(),
+});
+
+export const adminUpdateProjectBodySchema = z
+  .strictObject({
+    name: z.string().trim().min(2).max(160).optional(),
+    description: z.string().trim().max(1_000).nullable().optional(),
+    status: projectStatusSchema.optional(),
+  })
+  .refine((data) => data.name !== undefined || data.description !== undefined || data.status !== undefined, {
+    error: 'Debes enviar al menos un campo para actualizar el proyecto.',
+  });
+
+export const adminCreateCompetencyBodySchema = z.strictObject({
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(500).nullable().optional(),
+  sortOrder: z.number().int().nonnegative().max(1_000).optional(),
+});
+
+export const adminUpdateCompetencyBodySchema = z
+  .strictObject({
+    name: z.string().trim().min(2).max(120).optional(),
+    description: z.string().trim().max(500).nullable().optional(),
+    sortOrder: z.number().int().nonnegative().max(1_000).optional(),
+  })
+  .refine(
+    (data) => data.name !== undefined || data.description !== undefined || data.sortOrder !== undefined,
+    { error: 'Debes enviar al menos un campo para actualizar la competencia.' },
+  );
+
+export const questionnaireQuestionTypeSchema = z
+  .enum(['SCALE', 'TEXT', 'RATING', 'OPEN'])
+  .transform((value): 'SCALE' | 'TEXT' => {
+    if (value === 'RATING' || value === 'SCALE') return 'SCALE';
+    return 'TEXT';
+  });
+
+export const adminCreateQuestionBodySchema = z
+  .strictObject({
+    prompt: z.string().trim().min(5).max(500),
+    type: questionnaireQuestionTypeSchema,
+    scaleMin: z.number().int().min(1).max(7).optional(),
+    scaleMax: z.number().int().min(1).max(7).optional(),
+    required: z.boolean().optional(),
+    sortOrder: z.number().int().nonnegative().max(1_000).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === 'SCALE') {
+      const min = data.scaleMin ?? 1;
+      const max = data.scaleMax ?? 7;
+      if (min !== 1 || (max !== 5 && max !== 7)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['scaleMax'],
+          message: 'Las preguntas de escala deben usar rango 1–5 o 1–7.',
+        });
+      }
+    }
+  });
+
+export const adminUpdateQuestionBodySchema = z
+  .strictObject({
+    prompt: z.string().trim().min(5).max(500).optional(),
+    type: questionnaireQuestionTypeSchema.optional(),
+    scaleMin: z.number().int().min(1).max(7).optional(),
+    scaleMax: z.number().int().min(1).max(7).optional(),
+    required: z.boolean().optional(),
+    sortOrder: z.number().int().nonnegative().max(1_000).optional(),
+  })
+  .refine(
+    (data) =>
+      data.prompt !== undefined ||
+      data.type !== undefined ||
+      data.scaleMin !== undefined ||
+      data.scaleMax !== undefined ||
+      data.required !== undefined ||
+      data.sortOrder !== undefined,
+    { error: 'Debes enviar al menos un campo para actualizar la pregunta.' },
+  );

@@ -39,6 +39,12 @@ export interface ITenantRepository {
   findBySlug(slug: string): Promise<Tenant | null>;
   create(input: CreateTenantRecord): Promise<Tenant>;
   updateBranding(id: string, brandingJson: string | null, now: number): Promise<Tenant | null>;
+  updateNameAndBranding(
+    id: string,
+    name: string,
+    brandingJson: string | null,
+    now: number,
+  ): Promise<Tenant | null>;
   /** Deletes a tenant and all of its dependent rows in reverse FK order. */
   deleteBySlugCascade(slug: string): Promise<boolean>;
 }
@@ -77,11 +83,19 @@ export interface CreateCompetencyRecord {
   readonly now: number;
 }
 
+export interface UpdateCompetencyRecord {
+  readonly name?: string;
+  readonly description?: string | null;
+  readonly displayOrder?: number;
+  readonly now: number;
+}
+
 export interface ICompetencyRepository {
   findById(tenantId: string, id: string): Promise<Competency | null>;
   findByName(tenantId: string, name: string): Promise<Competency | null>;
   listByTenant(tenantId: string): Promise<readonly Competency[]>;
   create(input: CreateCompetencyRecord): Promise<Competency>;
+  update(tenantId: string, id: string, input: UpdateCompetencyRecord): Promise<Competency | null>;
   delete(tenantId: string, id: string): Promise<boolean>;
 }
 
@@ -98,12 +112,23 @@ export interface CreateQuestionRecord {
   readonly now: number;
 }
 
+export interface UpdateQuestionRecord {
+  readonly prompt?: string;
+  readonly type?: QuestionType;
+  readonly scaleMin?: number;
+  readonly scaleMax?: number;
+  readonly isRequired?: boolean;
+  readonly displayOrder?: number;
+  readonly now: number;
+}
+
 export interface IQuestionRepository {
   findById(tenantId: string, id: string): Promise<Question | null>;
   findByPrompt(tenantId: string, competencyId: string, prompt: string): Promise<Question | null>;
   listByTenant(tenantId: string): Promise<readonly Question[]>;
   listByCompetency(tenantId: string, competencyId: string): Promise<readonly Question[]>;
   create(input: CreateQuestionRecord): Promise<Question>;
+  update(tenantId: string, id: string, input: UpdateQuestionRecord): Promise<Question | null>;
   delete(tenantId: string, id: string): Promise<boolean>;
 }
 
@@ -118,11 +143,19 @@ export interface CreateProjectRecord {
   readonly now: number;
 }
 
+export interface UpdateProjectRecord {
+  readonly name?: string;
+  readonly description?: string | null;
+  readonly status?: ProjectStatus;
+  readonly now: number;
+}
+
 export interface IProjectRepository {
   findById(tenantId: string, id: string): Promise<Project | null>;
   findByName(tenantId: string, name: string): Promise<Project | null>;
   listByTenant(tenantId: string): Promise<readonly Project[]>;
   create(input: CreateProjectRecord): Promise<Project>;
+  update(tenantId: string, id: string, input: UpdateProjectRecord): Promise<Project | null>;
   updateStatus(tenantId: string, id: string, status: ProjectStatus, now: number): Promise<Project | null>;
   delete(tenantId: string, id: string): Promise<boolean>;
 }
@@ -168,6 +201,7 @@ export interface IAnswerRepository {
   findById(tenantId: string, id: string): Promise<Answer | null>;
   listByAssignment(tenantId: string, assignmentId: string): Promise<readonly Answer[]>;
   listByAssignmentIds(tenantId: string, assignmentIds: readonly string[]): Promise<readonly Answer[]>;
+  countByQuestionIds(tenantId: string, questionIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   upsert(input: UpsertAnswerRecord): Promise<Answer>;
   deleteByAssignment(tenantId: string, assignmentId: string): Promise<number>;
 }

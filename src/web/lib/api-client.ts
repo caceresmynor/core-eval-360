@@ -5,6 +5,10 @@ import type {
   AdminProjectsResponse,
   AnonymityThresholdDto,
   AuthMeResponse,
+  CreateAdminProjectPayload,
+  CreateAdminProjectResponse,
+  CreateCompetencyPayload,
+  CreateQuestionPayload,
   DemoUsersResponse,
   DraftAnswerPayload,
   EvaluatorPortalDto,
@@ -13,10 +17,19 @@ import type {
   IssueProjectMagicLinksResponse,
   MagicLinkResponse,
   ProjectAnalyticsReportDto,
+  ProjectQuestionnaireResponse,
+  QuestionnaireCompetencyDto,
+  QuestionnaireQuestionDto,
   ResetDemoResponseDto,
   SaveDraftResponse,
   SeedSummaryDto,
   SubmitAssignmentResponse,
+  TenantBrandingResponse,
+  UpdateAdminProjectPayload,
+  UpdateAdminProjectResponse,
+  UpdateCompetencyPayload,
+  UpdateQuestionPayload,
+  UpdateTenantBrandingPayload,
 } from './api-types';
 
 export type {
@@ -32,6 +45,10 @@ export type {
   CompetencyHighlightDto,
   CompetencyRelationScoreDto,
   ConsensusLevelDto,
+  CreateAdminProjectPayload,
+  CreateAdminProjectResponse,
+  CreateCompetencyPayload,
+  CreateQuestionPayload,
   DemoUsersResponse,
   DevelopmentInsightCodeDto,
   DevelopmentInsightDto,
@@ -60,12 +77,21 @@ export type {
   PerspectiveAlertTypeDto,
   ProjectAnalyticsReportDto,
   ProjectMetricsDto,
+  ProjectQuestionnaireResponse,
   QualitativeFeedbackGroupDto,
+  QuestionnaireCompetencyDto,
+  QuestionnaireQuestionDto,
   RelationGroupSummaryDto,
   ResetDemoResponseDto,
   SaveDraftResponse,
   SeedSummaryDto,
   SubmitAssignmentResponse,
+  TenantBrandingResponse,
+  UpdateAdminProjectPayload,
+  UpdateAdminProjectResponse,
+  UpdateCompetencyPayload,
+  UpdateQuestionPayload,
+  UpdateTenantBrandingPayload,
 } from './api-types';
 
 export class ApiClientError extends Error {
@@ -317,4 +343,85 @@ export const apiClient = {
       summary: interpreted.summary,
     };
   },
+
+  createAdminProject: (payload: CreateAdminProjectPayload) =>
+    requestJson<CreateAdminProjectResponse>('/api/admin/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateAdminProject: (projectId: string, payload: UpdateAdminProjectPayload) =>
+    requestJson<UpdateAdminProjectResponse>(`/api/admin/projects/${encodeURIComponent(projectId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  fetchProjectQuestionnaire: (projectId: string) =>
+    requestJson<ProjectQuestionnaireResponse>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/questionnaire`,
+    ),
+
+  createCompetency: (projectId: string, payload: CreateCompetencyPayload) =>
+    requestJson<{ readonly competency: QuestionnaireCompetencyDto }>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/competencies`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  updateCompetency: (projectId: string, competencyId: string, payload: UpdateCompetencyPayload) =>
+    requestJson<{ readonly competency: QuestionnaireCompetencyDto }>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/competencies/${encodeURIComponent(competencyId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  deleteCompetency: (projectId: string, competencyId: string) =>
+    requestJson<{
+      readonly deleted: true;
+      readonly competencyId: string;
+      readonly removedQuestions: number;
+    }>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/competencies/${encodeURIComponent(competencyId)}`,
+      {
+        method: 'DELETE',
+      },
+    ),
+
+  createQuestion: (projectId: string, competencyId: string, payload: CreateQuestionPayload) =>
+    requestJson<{ readonly question: QuestionnaireQuestionDto }>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/competencies/${encodeURIComponent(competencyId)}/questions`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  updateQuestion: (projectId: string, questionId: string, payload: UpdateQuestionPayload) =>
+    requestJson<{ readonly question: QuestionnaireQuestionDto }>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/questions/${encodeURIComponent(questionId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  deleteQuestion: (projectId: string, questionId: string) =>
+    requestJson<{ readonly deleted: true; readonly questionId: string }>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/questions/${encodeURIComponent(questionId)}`,
+      {
+        method: 'DELETE',
+      },
+    ),
+
+  fetchTenantBranding: () => requestJson<TenantBrandingResponse>('/api/admin/branding'),
+
+  updateTenantBranding: (payload: UpdateTenantBrandingPayload) =>
+    requestJson<TenantBrandingResponse>('/api/admin/branding', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 };

@@ -152,11 +152,14 @@ export function interpretImportResponse(status: number, body: unknown): Interpre
   };
 }
 
-export type AdminTabId = 'projects' | 'reports' | 'import';
+export type AdminTabId = 'projects' | 'questionnaire' | 'reports' | 'import' | 'branding';
 
 export interface AdminPermissions {
   readonly canAccessAdmin: boolean;
   readonly canViewProjects: boolean;
+  readonly canManageProjects: boolean;
+  readonly canManageQuestionnaire: boolean;
+  readonly canManageBranding: boolean;
   readonly canExportProjects: boolean;
   readonly canViewReports: boolean;
   readonly canImportExcel: boolean;
@@ -166,7 +169,7 @@ export interface AdminPermissions {
 
 /**
  * Resolves UI capabilities aligned with backend RBAC (`requireRole`).
- * - `ADMIN`: full access (projects, 360° reports, export, bulk import, magic links).
+ * - `ADMIN`: full access (projects, questionnaire, 360° reports, export, bulk import, magic links, branding).
  * - `MANAGER`: projects, metrics, assignment details, and Excel export only.
  * - `EMPLOYEE`: no admin access.
  */
@@ -175,11 +178,14 @@ export function getAdminPermissions(role: UserRole): AdminPermissions {
     return {
       canAccessAdmin: true,
       canViewProjects: true,
+      canManageProjects: true,
+      canManageQuestionnaire: true,
+      canManageBranding: true,
       canExportProjects: true,
       canViewReports: true,
       canImportExcel: true,
       canIssueMagicLinks: true,
-      availableTabs: ['projects', 'reports', 'import'],
+      availableTabs: ['projects', 'questionnaire', 'reports', 'import', 'branding'],
     };
   }
 
@@ -187,6 +193,9 @@ export function getAdminPermissions(role: UserRole): AdminPermissions {
     return {
       canAccessAdmin: true,
       canViewProjects: true,
+      canManageProjects: false,
+      canManageQuestionnaire: false,
+      canManageBranding: false,
       canExportProjects: true,
       canViewReports: false,
       canImportExcel: false,
@@ -198,6 +207,9 @@ export function getAdminPermissions(role: UserRole): AdminPermissions {
   return {
     canAccessAdmin: false,
     canViewProjects: false,
+    canManageProjects: false,
+    canManageQuestionnaire: false,
+    canManageBranding: false,
     canExportProjects: false,
     canViewReports: false,
     canImportExcel: false,

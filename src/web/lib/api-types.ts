@@ -1,8 +1,11 @@
 import type {
   AssignmentRelationship,
   AssignmentStatus,
+  BrandThemePalette,
   ProjectStatus,
+  QuestionnaireQuestionType,
   QuestionType,
+  TenantBranding,
   UserRole,
 } from '../../shared/types';
 
@@ -18,6 +21,7 @@ export interface AuthTenantDto {
   readonly name: string;
   readonly slug: string;
   readonly brandingJson: string | null;
+  readonly branding?: TenantBranding;
 }
 
 export interface AuthMeResponse {
@@ -408,4 +412,117 @@ export interface IndividualAnalyticsReportDto {
   readonly topOpportunities: readonly BehaviorRankingItemDto[];
   readonly developmentInsights: readonly DevelopmentInsightDto[];
   readonly qualitativeFeedback: readonly QualitativeFeedbackGroupDto[];
+}
+
+export interface CreateAdminProjectPayload {
+  readonly name: string;
+  readonly description?: string | null;
+  readonly status?: 'DRAFT' | 'ACTIVE';
+  readonly loadStandardTemplate?: boolean;
+}
+
+export interface CreateAdminProjectResponse {
+  readonly project: {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string | null;
+    readonly status: ProjectStatus;
+    readonly createdAt: number;
+  };
+  readonly templateLoaded: {
+    readonly competenciesCreated: number;
+    readonly questionsCreated: number;
+  };
+}
+
+export interface UpdateAdminProjectPayload {
+  readonly name?: string;
+  readonly description?: string | null;
+  readonly status?: ProjectStatus;
+}
+
+export interface UpdateAdminProjectResponse {
+  readonly project: {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string | null;
+    readonly status: ProjectStatus;
+  };
+}
+
+export interface QuestionnaireQuestionDto {
+  readonly id: string;
+  readonly competencyId: string;
+  readonly prompt: string;
+  readonly type: QuestionnaireQuestionType;
+  readonly storageType: QuestionType;
+  readonly scaleMin: number;
+  readonly scaleMax: number;
+  readonly required: boolean;
+  readonly sortOrder: number;
+  readonly answerCount: number;
+  readonly hasAnswers: boolean;
+}
+
+export interface QuestionnaireCompetencyDto {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly sortOrder: number;
+  readonly answerCount: number;
+  readonly hasAnswers: boolean;
+  readonly questions: readonly QuestionnaireQuestionDto[];
+}
+
+export interface ProjectQuestionnaireResponse {
+  readonly project: {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string | null;
+    readonly status: ProjectStatus;
+  };
+  readonly competencies: readonly QuestionnaireCompetencyDto[];
+  readonly totalCompetencies: number;
+  readonly totalQuestions: number;
+}
+
+export interface CreateCompetencyPayload {
+  readonly name: string;
+  readonly description?: string | null;
+  readonly sortOrder?: number;
+}
+
+export interface UpdateCompetencyPayload {
+  readonly name?: string;
+  readonly description?: string | null;
+  readonly sortOrder?: number;
+}
+
+export interface CreateQuestionPayload {
+  readonly prompt: string;
+  readonly type: QuestionnaireQuestionType;
+  readonly scaleMin?: number;
+  readonly scaleMax?: number;
+  readonly required?: boolean;
+  readonly sortOrder?: number;
+}
+
+export interface UpdateQuestionPayload {
+  readonly prompt?: string;
+  readonly type?: QuestionnaireQuestionType;
+  readonly scaleMin?: number;
+  readonly scaleMax?: number;
+  readonly required?: boolean;
+  readonly sortOrder?: number;
+}
+
+export interface TenantBrandingResponse {
+  readonly branding: TenantBranding;
+}
+
+export interface UpdateTenantBrandingPayload {
+  readonly organizationName: string;
+  readonly subtitle: string;
+  readonly badgeText: string;
+  readonly themePalette: BrandThemePalette;
 }

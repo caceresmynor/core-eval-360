@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { OrganizationalDashboard } from '../src/web/components/admin/AdminReportsSection';
+import { GapBarChart } from '../src/web/components/admin/charts/GapBarChart';
 import { OrgCompetencyBarChart } from '../src/web/components/admin/charts/OrgCompetencyBarChart';
 import {
   computePolarSectors,
@@ -259,6 +260,17 @@ describe('UI-02: PolarAreaChart, fluid OrgCompetencyBarChart, Heatmap gating & p
     expect(html).toContain('disabled=""');
     expect(html).toContain('aria-disabled="true"');
     expect(html).toContain('Sin respuestas');
+    expect(html).not.toContain('style=');
+  });
+
+  it('renders fluid GapBarChart without horizontal scroll, clipping, or inline styles', () => {
+    const html = renderToStaticMarkup(<GapBarChart competencies={sampleCompetencies} />);
+    expect(html).toContain('viewBox="0 0 100 10"');
+    expect(html).toContain('preserveAspectRatio="none"');
+    expect(html).toContain('Adaptabilidad y Trabajo en Equipo');
+    expect(html).toContain('Consenso moderado');
+    expect(html).toContain('0.0 (Org)');
+    expect(html).not.toContain('min-w-[460px]');
     expect(html).not.toContain('style=');
   });
 });

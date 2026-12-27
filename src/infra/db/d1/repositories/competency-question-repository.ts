@@ -5,6 +5,8 @@ import type {
   CreateQuestionRecord,
   ICompetencyRepository,
   IQuestionRepository,
+  UpdateCompetencyRecord,
+  UpdateQuestionRecord,
 } from '../../../../domain/ports/repositories';
 import type { Competency, Question } from '../../../../shared/entities';
 import type { QuestionType } from '../../../../shared/types';
@@ -89,6 +91,22 @@ export class D1CompetencyRepository implements ICompetencyRepository {
     return toCompetency(created);
   }
 
+  async update(tenantId: string, id: string, input: UpdateCompetencyRecord): Promise<Competency | null> {
+    const patch: Partial<typeof competencies.$inferInsert> = {
+      updatedAt: input.now,
+    };
+    if (input.name !== undefined) patch.name = input.name.trim();
+    if (input.description !== undefined) patch.description = input.description;
+    if (input.displayOrder !== undefined) patch.displayOrder = input.displayOrder;
+
+    const rows = await this.db
+      .update(competencies)
+      .set(patch)
+      .where(and(eq(competencies.tenantId, tenantId), eq(competencies.id, id)))
+      .returning();
+    return rows[0] ? toCompetency(rows[0]) : null;
+  }
+
   async delete(tenantId: string, id: string): Promise<boolean> {
     const rows = await this.db
       .delete(competencies)
@@ -165,6 +183,25 @@ export class D1QuestionRepository implements IQuestionRepository {
     const created = rows[0];
     if (!created) throw new Error('Failed to create question');
     return toQuestion(created);
+  }
+
+  async update(tenantId: string, id: string, input: UpdateQuestionRecord): Promise<Question | null> {
+    const patch: Partial<typeof questions.$inferInsert> = {
+      updatedAt: input.now,
+    };
+    if (input.prompt !== undefined) patch.prompt = input.prompt.trim();
+    if (input.type !== undefined) patch.type = input.type;
+    if (input.scaleMin !== undefined) patch.scaleMin = input.scaleMin;
+    if (input.scaleMax !== undefined) patch.scaleMax = input.scaleMax;
+    if (input.isRequired !== undefined) patch.isRequired = input.isRequired ? 1 : 0;
+    if (input.displayOrder !== undefined) patch.displayOrder = input.displayOrder;
+
+    const rows = await this.db
+      .update(questions)
+      .set(patch)
+      .where(and(eq(questions.tenantId, tenantId), eq(questions.id, id)))
+      .returning();
+    return rows[0] ? toQuestion(rows[0]) : null;
   }
 
   async delete(tenantId: string, id: string): Promise<boolean> {

@@ -69,6 +69,20 @@ export class D1TenantRepository implements ITenantRepository {
     return rows[0] ? toTenant(rows[0]) : null;
   }
 
+  async updateNameAndBranding(
+    id: string,
+    name: string,
+    brandingJson: string | null,
+    now: number,
+  ): Promise<Tenant | null> {
+    const rows = await this.db
+      .update(tenants)
+      .set({ name: name.trim(), brandingJson, updatedAt: now })
+      .where(eq(tenants.id, id))
+      .returning();
+    return rows[0] ? toTenant(rows[0]) : null;
+  }
+
   async deleteBySlugCascade(slug: string): Promise<boolean> {
     const tenant = await this.findBySlug(slug);
     if (!tenant) return false;

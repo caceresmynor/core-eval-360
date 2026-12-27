@@ -22,7 +22,7 @@ _(Todas las tareas de Fase 4 están en Doing o Done.)_
 
 ## 🚀 Doing
 
-_(Sin tareas en progreso actualmente.)_
+_(Sin tareas activas en curso.)_
 
 ## ✅ Done
 
@@ -42,3 +42,4 @@ _(Sin tareas en progreso actualmente.)_
 - [x] **DIST-01:** Distribución real de invitaciones y recordatorios por Correo HTML (Resend), WhatsApp 1-Clic (`wa.me`), teléfono opcional (`users.phone`) y TTL diferenciado de 72h para enlaces Admin. → [`feature/DIST-01-email-whatsapp-reminders`](https://github.com/caceresmynor/core-eval-360/pull/11) (PR #11)
 - [x] **REP-01:** Motor de Analítica Psicométrica 360°, Dashboard Organizacional (Heatmap + Ranking), Reporte Individual Ejecutivo con Gráficas SVG Puras (Radar + Brecha) y Exportación PDF (`@media print`). → [`feature/REP-01-analytics-reports-pdf`](https://github.com/caceresmynor/core-eval-360/pull/13) (PR #13)
 - [x] **UI-02:** Pulido integral UX móvil (Admin, Excel y Estado), barras organizacionales fluidas, Heatmap con columna fija, impresión PDF organizacional y vista alternativa Rueda de Competencias (Área Polar) SVG pura. → [`feature/UI-02-mobile-polish-polar-chart`](https://github.com/caceresmynor/core-eval-360/pull/14) (PR #14)
+- [x] **CFG-01:** Constructor de Proyectos y Cuestionarios (Competencias y Preguntas), Personalización White-Label en Vivo (`branding_json`), bloqueo de respuestas en proyectos cerrados y `GapBarChart` 100 % fluido móvil/PDF. → [`feature/CFG-01-questionnaire-builder-whitelabel`](https://github.com/caceresmynor/core-eval-360/pull/15) (PR #15)

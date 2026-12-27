@@ -18,9 +18,11 @@ import type {
 import type { ISpreadsheetReader, ISpreadsheetWriter } from '../domain/ports/spreadsheet';
 import { AdminProjectService } from '../domain/services/admin-project-service';
 import { AuthService } from '../domain/services/auth-service';
+import { BrandingService } from '../domain/services/branding-service';
 import { EvaluationService } from '../domain/services/evaluation-service';
 import { ExportService } from '../domain/services/export-service';
 import { ImportService } from '../domain/services/import-service';
+import { QuestionnaireService } from '../domain/services/questionnaire-service';
 import { ReportService } from '../domain/services/report-service';
 import { SeedService } from '../domain/services/seed-service';
 import type { AppConfig } from './config';
@@ -62,6 +64,8 @@ export interface PersistenceContainer {
   readonly authService: AuthService;
   readonly evaluationService: EvaluationService;
   readonly adminProjectService: AdminProjectService;
+  readonly questionnaireService: QuestionnaireService;
+  readonly brandingService: BrandingService;
   readonly importService: ImportService;
   readonly exportService: ExportService;
   readonly reportService: ReportService;
@@ -217,6 +221,23 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
     idGenerator,
   });
 
+  const questionnaireService = new QuestionnaireService({
+    projects: repositories.projects,
+    competencies: repositories.competencies,
+    questions: repositories.questions,
+    answers: repositories.answers,
+    auditLogs: repositories.auditLogs,
+    clock,
+    idGenerator,
+  });
+
+  const brandingService = new BrandingService({
+    tenants: repositories.tenants,
+    auditLogs: repositories.auditLogs,
+    clock,
+    idGenerator,
+  });
+
   return {
     healthProbe,
     crypto,
@@ -229,6 +250,8 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
       authService,
       evaluationService,
       adminProjectService,
+      questionnaireService,
+      brandingService,
       importService,
       exportService,
       reportService,

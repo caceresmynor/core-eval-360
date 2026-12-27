@@ -14,6 +14,9 @@ export interface MagicLinkMailPayload {
   readonly projectName?: string;
   readonly isReminder?: boolean;
   readonly pendingAssignments?: number;
+  readonly brandColorHex?: string;
+  readonly brandSoftBgHex?: string;
+  readonly brandSoftTextHex?: string;
 }
 
 export type MailDeliveryStatus = 'sent' | 'preview' | 'failed';

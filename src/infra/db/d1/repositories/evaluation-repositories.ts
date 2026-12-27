@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 import type {
   CreateAssignmentRecord,
@@ -6,6 +6,7 @@ import type {
   IAnswerRepository,
   IAssignmentRepository,
   IProjectRepository,
+  UpdateProjectRecord,
   UpsertAnswerRecord,
 } from '../../../../domain/ports/repositories';
 import type { Answer, Assignment, Project } from '../../../../shared/entities';
@@ -105,6 +106,22 @@ export class D1ProjectRepository implements IProjectRepository {
     const created = rows[0];
     if (!created) throw new Error('Failed to create project');
     return toProject(created);
+  }
+
+  async update(tenantId: string, id: string, input: UpdateProjectRecord): Promise<Project | null> {
+    const patch: Partial<typeof projects.$inferInsert> = {
+      updatedAt: input.now,
+    };
+    if (input.name !== undefined) patch.name = input.name.trim();
+    if (input.description !== undefined) patch.description = input.description;
+    if (input.status !== undefined) patch.status = input.status;
+
+    const rows = await this.db
+      .update(projects)
+      .set(patch)
+      .where(and(eq(projects.tenantId, tenantId), eq(projects.id, id)))
+      .returning();
+    return rows[0] ? toProject(rows[0]) : null;
   }
 
   async updateStatus(
@@ -265,6 +282,27 @@ export class D1AnswerRepository implements IAnswerRepository {
       .where(and(eq(answers.tenantId, tenantId), inArray(answers.assignmentId, uniqueIds)))
       .orderBy(asc(answers.createdAt));
     return rows.map(toAnswer);
+  }
+
+  async countByQuestionIds(
+    tenantId: string,
+    questionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, number>> {
+    const result = new Map<string, number>();
+    if (questionIds.length === 0) return result;
+    const uniqueIds = [...new Set(questionIds)];
+    const rows = await this.db
+      .select({
+        questionId: answers.questionId,
+        total: sql<number>`count(*)`,
+      })
+      .from(answers)
+      .where(and(eq(answers.tenantId, tenantId), inArray(answers.questionId, uniqueIds)))
+      .groupBy(answers.questionId);
+    for (const row of rows) {
+      result.set(row.questionId, row.total);
+    }
+    return result;
   }
 
   async upsert(input: UpsertAnswerRecord): Promise<Answer> {
