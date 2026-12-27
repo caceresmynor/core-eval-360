@@ -8,15 +8,19 @@ import {
   FileSpreadsheet,
   FolderKanban,
   Info,
+  Layers,
   Loader2,
+  Palette,
   RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
 import { useState } from 'react';
 
 import type { UserRole } from '../../shared/types';
+import { AdminBrandingSection } from '../components/admin/AdminBrandingSection';
 import { AdminImportSection } from '../components/admin/AdminImportSection';
 import { AdminProjectsSection } from '../components/admin/AdminProjectsSection';
+import { AdminQuestionnaireSection } from '../components/admin/AdminQuestionnaireSection';
 import { AdminReportsSection } from '../components/admin/AdminReportsSection';
 import { es } from '../i18n/es';
 import { getAdminPermissions, type AdminTabId } from '../lib/admin-helpers';
@@ -62,6 +66,7 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
       });
       void qc.invalidateQueries({ queryKey: ['admin-projects'] });
       void qc.invalidateQueries({ queryKey: ['admin-project-detail'] });
+      void qc.invalidateQueries({ queryKey: ['admin-questionnaire'] });
       void qc.invalidateQueries({ queryKey: ['admin-project-report'] });
       void qc.invalidateQueries({ queryKey: ['admin-individual-report'] });
       void qc.invalidateQueries({ queryKey: ['demo-users'] });
@@ -176,18 +181,18 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
         </div>
       )}
 
-      {/* Tabs (balanced 3-column grid on mobile, inline pill bar on desktop) */}
+      {/* Tabs (2x2 + full-width Brand pill on mobile, clean inline pill bar on sm+) */}
       {permissions.availableTabs.length > 1 && (
         <nav
           aria-label="Secciones de administración"
-          className="no-print border-brand-border bg-brand-surface grid w-full grid-cols-3 gap-1 rounded-2xl border p-1 shadow-sm sm:inline-flex sm:w-auto"
+          className="no-print border-brand-border bg-brand-surface grid w-full grid-cols-2 gap-1 rounded-2xl border p-1 shadow-sm sm:inline-flex sm:w-auto sm:flex-wrap"
         >
           <button
             type="button"
             onClick={() => {
               setActiveTab('projects');
             }}
-            className={`inline-flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] leading-tight font-medium whitespace-nowrap transition-colors sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:py-0 sm:text-sm ${
+            className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
               resolvedTab === 'projects'
                 ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
                 : 'text-brand-muted hover:text-brand-ink'
@@ -196,13 +201,31 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
             <FolderKanban className="size-4 shrink-0" />
             <span>{es.admin.tabs.projects}</span>
           </button>
+
+          {permissions.canManageQuestionnaire && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('questionnaire');
+              }}
+              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
+                resolvedTab === 'questionnaire'
+                  ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
+                  : 'text-brand-muted hover:text-brand-ink'
+              }`}
+            >
+              <Layers className="size-4 shrink-0" />
+              <span>{es.admin.tabs.questionnaire}</span>
+            </button>
+          )}
+
           {permissions.canViewReports && (
             <button
               type="button"
               onClick={() => {
                 setActiveTab('reports');
               }}
-              className={`inline-flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] leading-tight font-medium whitespace-nowrap transition-colors sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:py-0 sm:text-sm ${
+              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
                 resolvedTab === 'reports'
                   ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
                   : 'text-brand-muted hover:text-brand-ink'
@@ -212,13 +235,14 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
               <span>{es.admin.tabs.reports}</span>
             </button>
           )}
+
           {permissions.canImportExcel && (
             <button
               type="button"
               onClick={() => {
                 setActiveTab('import');
               }}
-              className={`inline-flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] leading-tight font-medium whitespace-nowrap transition-colors sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:py-0 sm:text-sm ${
+              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
                 resolvedTab === 'import'
                   ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
                   : 'text-brand-muted hover:text-brand-ink'
@@ -228,16 +252,40 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
               <span>{es.admin.tabs.import}</span>
             </button>
           )}
+
+          {permissions.canManageBranding && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('branding');
+              }}
+              className={`col-span-2 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:col-span-1 sm:px-4 sm:text-sm ${
+                resolvedTab === 'branding'
+                  ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
+                  : 'text-brand-muted hover:text-brand-ink'
+              }`}
+            >
+              <Palette className="size-4 shrink-0" />
+              <span>{es.admin.tabs.branding}</span>
+            </button>
+          )}
         </nav>
       )}
 
       {/* Active Section */}
-      {resolvedTab === 'import' && permissions.canImportExcel ? (
+      {resolvedTab === 'questionnaire' && permissions.canManageQuestionnaire ? (
+        <AdminQuestionnaireSection />
+      ) : resolvedTab === 'branding' && permissions.canManageBranding ? (
+        <AdminBrandingSection />
+      ) : resolvedTab === 'import' && permissions.canImportExcel ? (
         <AdminImportSection tenantName={tenantName} />
       ) : resolvedTab === 'reports' && permissions.canViewReports ? (
         <AdminReportsSection />
       ) : (
-        <AdminProjectsSection canIssueMagicLinks={permissions.canIssueMagicLinks} />
+        <AdminProjectsSection
+          canIssueMagicLinks={permissions.canIssueMagicLinks}
+          canManageProjects={permissions.canManageProjects}
+        />
       )}
 
       {/* Reset Demo Data Confirmation Modal */}

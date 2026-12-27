@@ -1,3 +1,4 @@
+import { getBrandPaletteHex, resolveTenantBranding } from '../../shared/branding';
 import { AUTH } from '../../shared/constants';
 import type { Session, Tenant, User } from '../../shared/entities';
 import type { UserRole } from '../../shared/types';
@@ -123,12 +124,18 @@ export class AuthService {
     const baseUrl = metadata.baseUrl.replace(/\/+$/, '');
     const magicLinkUrl = `${baseUrl}/auth/verify?token=${encodeURIComponent(rawToken)}`;
 
+    const branding = resolveTenantBranding(tenant.name, tenant.brandingJson);
+    const paletteHex = getBrandPaletteHex(branding.themePalette);
+
     const mailResult = await this.deps.mailer.sendMagicLink({
       toEmail: user.email,
       toName: user.name,
-      tenantName: tenant.name,
+      tenantName: branding.organizationName,
       magicLinkUrl,
       expiresInMinutes: Math.round(AUTH.magicLinkTtlMs / 60_000),
+      brandColorHex: paletteHex.primary,
+      brandSoftBgHex: paletteHex.softBg,
+      brandSoftTextHex: paletteHex.softText,
     });
 
     await this.deps.auditLogs.append({

@@ -1,3 +1,4 @@
+import { getBrandPaletteHex, resolveTenantBranding } from '../../shared/branding';
 import { AUTH } from '../../shared/constants';
 import type {
   AssignmentRelationship,
@@ -327,16 +328,22 @@ export class AdminProjectService {
       let errorReason: string | undefined;
       let previewUrl: string | undefined;
 
+      const branding = resolveTenantBranding(tenant.name, tenant.brandingJson);
+      const paletteHex = getBrandPaletteHex(branding.themePalette);
+
       if (sendEmail) {
         const dispatch = await this.deps.mailer.sendMagicLink({
           toEmail: evaluator.email,
           toName: evaluator.name,
-          tenantName: tenant.name,
+          tenantName: branding.organizationName,
           magicLinkUrl,
           expiresInMinutes,
           projectName: project.name,
           isReminder,
           pendingAssignments: pendingCount,
+          brandColorHex: paletteHex.primary,
+          brandSoftBgHex: paletteHex.softBg,
+          brandSoftTextHex: paletteHex.softText,
         });
         emailStatus = dispatch.status;
         if (dispatch.status === 'sent') sentCount += 1;

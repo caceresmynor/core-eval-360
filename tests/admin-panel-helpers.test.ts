@@ -140,21 +140,27 @@ describe('Admin Panel helpers (FRONT-03)', () => {
   });
 
   describe('getAdminPermissions (RBAC)', () => {
-    it('grants full admin capabilities and all three tabs to ADMIN', () => {
+    it('grants full admin capabilities and all five tabs to ADMIN', () => {
       const perms = getAdminPermissions('ADMIN');
       expect(perms.canAccessAdmin).toBe(true);
       expect(perms.canViewProjects).toBe(true);
+      expect(perms.canManageProjects).toBe(true);
+      expect(perms.canManageQuestionnaire).toBe(true);
+      expect(perms.canManageBranding).toBe(true);
       expect(perms.canExportProjects).toBe(true);
       expect(perms.canViewReports).toBe(true);
       expect(perms.canImportExcel).toBe(true);
       expect(perms.canIssueMagicLinks).toBe(true);
-      expect(perms.availableTabs).toEqual(['projects', 'reports', 'import']);
+      expect(perms.availableTabs).toEqual(['projects', 'questionnaire', 'reports', 'import', 'branding']);
     });
 
     it('restricts MANAGER to projects, metrics, and export only', () => {
       const perms = getAdminPermissions('MANAGER');
       expect(perms.canAccessAdmin).toBe(true);
       expect(perms.canViewProjects).toBe(true);
+      expect(perms.canManageProjects).toBe(false);
+      expect(perms.canManageQuestionnaire).toBe(false);
+      expect(perms.canManageBranding).toBe(false);
       expect(perms.canExportProjects).toBe(true);
       expect(perms.canViewReports).toBe(false);
       expect(perms.canImportExcel).toBe(false);
@@ -166,6 +172,9 @@ describe('Admin Panel helpers (FRONT-03)', () => {
       const perms = getAdminPermissions('EMPLOYEE');
       expect(perms.canAccessAdmin).toBe(false);
       expect(perms.canViewProjects).toBe(false);
+      expect(perms.canManageProjects).toBe(false);
+      expect(perms.canManageQuestionnaire).toBe(false);
+      expect(perms.canManageBranding).toBe(false);
       expect(perms.canExportProjects).toBe(false);
       expect(perms.canViewReports).toBe(false);
       expect(perms.canImportExcel).toBe(false);

@@ -404,6 +404,16 @@ export class EvaluationService {
     if (assignment.status === 'COMPLETED') {
       throw new ConflictError('Esta evaluación ya fue enviada y no puede modificarse.');
     }
+    const project = await this.deps.projects.findById(tenantId, assignment.projectId);
+    if (!project) {
+      throw new NotFoundError('El proyecto asociado a esta evaluación no existe.');
+    }
+    if (project.status === 'CLOSED') {
+      throw new ConflictError('Este proyecto está cerrado y ya no admite nuevas respuestas.');
+    }
+    if (project.status !== 'ACTIVE') {
+      throw new ConflictError('Este proyecto aún no está activo para recibir respuestas.');
+    }
     return assignment;
   }
 }

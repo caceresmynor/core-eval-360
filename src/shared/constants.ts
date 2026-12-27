@@ -66,3 +66,6 @@ export const IMPORT_OPTIONAL_HEADERS = ['EvaluatorPhone', 'EvaluateePhone'] as c
 
 /** Full header row included in the downloadable official Excel template. */
 export const IMPORT_TEMPLATE_HEADERS = [...IMPORT_EXCEL_HEADERS, ...IMPORT_OPTIONAL_HEADERS] as const;
+
+/** Curated CSP-safe White-Label brand theme palettes (`[data-brand-theme="..."]`). */
+export const BRAND_THEME_PALETTES = ['blue', 'indigo', 'emerald', 'teal', 'slate', 'rose'] as const;

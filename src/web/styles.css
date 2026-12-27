@@ -52,6 +52,155 @@
   --brand-progress-track: #1e293b;
 }
 
+/* Curated White-Label Palettes — Light Mode (default) */
+:root[data-brand-theme='blue'] {
+  --brand-primary: #2563eb;
+  --brand-primary-hover: #1d4ed8;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #eff6ff;
+  --brand-accent-text: #1d4ed8;
+}
+
+:root[data-brand-theme='indigo'] {
+  --brand-primary: #4f46e5;
+  --brand-primary-hover: #4338ca;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #eef2ff;
+  --brand-accent-text: #3730a3;
+}
+
+:root[data-brand-theme='emerald'] {
+  --brand-primary: #059669;
+  --brand-primary-hover: #047857;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #ecfdf5;
+  --brand-accent-text: #065f46;
+}
+
+:root[data-brand-theme='teal'] {
+  --brand-primary: #0d9488;
+  --brand-primary-hover: #0f766e;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #f0fdfa;
+  --brand-accent-text: #115e59;
+}
+
+:root[data-brand-theme='slate'] {
+  --brand-primary: #334155;
+  --brand-primary-hover: #1e293b;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #f1f5f9;
+  --brand-accent-text: #1e293b;
+}
+
+:root[data-brand-theme='rose'] {
+  --brand-primary: #e11d48;
+  --brand-primary-hover: #be123c;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #fff1f2;
+  --brand-accent-text: #9f1239;
+}
+
+/* Curated White-Label Palettes — Dark Mode (WCAG AA contrast) */
+:root[data-theme='dark'][data-brand-theme='blue'] {
+  --brand-primary: #3b82f6;
+  --brand-primary-hover: #60a5fa;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #172554;
+  --brand-accent-text: #93c5fd;
+}
+
+:root[data-theme='dark'][data-brand-theme='indigo'] {
+  --brand-primary: #6366f1;
+  --brand-primary-hover: #818cf8;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #1e1b4b;
+  --brand-accent-text: #c7d2fe;
+}
+
+:root[data-theme='dark'][data-brand-theme='emerald'] {
+  --brand-primary: #10b981;
+  --brand-primary-hover: #34d399;
+  --brand-primary-contrast: #052e23;
+  --brand-accent-soft: #064e3b;
+  --brand-accent-text: #a7f3d0;
+}
+
+:root[data-theme='dark'][data-brand-theme='teal'] {
+  --brand-primary: #14b8a6;
+  --brand-primary-hover: #2dd4bf;
+  --brand-primary-contrast: #042f2e;
+  --brand-accent-soft: #134e4a;
+  --brand-accent-text: #99f6e4;
+}
+
+:root[data-theme='dark'][data-brand-theme='slate'] {
+  --brand-primary: #64748b;
+  --brand-primary-hover: #94a3b8;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #1e293b;
+  --brand-accent-text: #cbd5e1;
+}
+
+:root[data-theme='dark'][data-brand-theme='rose'] {
+  --brand-primary: #f43f5e;
+  --brand-primary-hover: #fb7185;
+  --brand-primary-contrast: #ffffff;
+  --brand-accent-soft: #4c0519;
+  --brand-accent-text: #fecdd3;
+}
+
+/* CSP-safe live preview scopes for the Branding settings page */
+[data-preview-palette='blue'] {
+  --preview-primary: #2563eb;
+  --preview-soft: #eff6ff;
+  --preview-soft-text: #1d4ed8;
+}
+
+[data-preview-palette='indigo'] {
+  --preview-primary: #4f46e5;
+  --preview-soft: #eef2ff;
+  --preview-soft-text: #3730a3;
+}
+
+[data-preview-palette='emerald'] {
+  --preview-primary: #059669;
+  --preview-soft: #ecfdf5;
+  --preview-soft-text: #065f46;
+}
+
+[data-preview-palette='teal'] {
+  --preview-primary: #0d9488;
+  --preview-soft: #f0fdfa;
+  --preview-soft-text: #115e59;
+}
+
+[data-preview-palette='slate'] {
+  --preview-primary: #334155;
+  --preview-soft: #f1f5f9;
+  --preview-soft-text: #1e293b;
+}
+
+[data-preview-palette='rose'] {
+  --preview-primary: #e11d48;
+  --preview-soft: #fff1f2;
+  --preview-soft-text: #9f1239;
+}
+
+.brand-preview-badge {
+  background-color: var(--preview-primary);
+  color: #ffffff;
+}
+
+.brand-preview-pill {
+  background-color: var(--preview-soft);
+  color: var(--preview-soft-text);
+}
+
+.brand-preview-dot {
+  background-color: var(--preview-primary);
+}
+
 @theme inline {
   --color-brand-primary: var(--brand-primary);
   --color-brand-primary-hover: var(--brand-primary-hover);
@@ -113,8 +262,8 @@
 
 /*
  * Executive PDF / Print Mode (@media print).
- * Forces crisp white paper colors regardless of active UI theme, hides
- * interactive navigation/tabs (`.no-print`), and prevents mid-card splits.
+ * Forces crisp white paper colors regardless of active UI theme while preserving
+ * the tenant's chosen White-Label brand palette, hides `.no-print`, and avoids splits.
  */
 @page {
   size: auto;
@@ -143,6 +292,46 @@
     --brand-danger: #b91c1c !important;
     --brand-danger-bg: #fef2f2 !important;
     --brand-progress-track: #e2e8f0 !important;
+  }
+
+  :root[data-brand-theme='indigo'],
+  :root[data-theme='dark'][data-brand-theme='indigo'] {
+    --brand-primary: #4f46e5 !important;
+    --brand-primary-hover: #4338ca !important;
+    --brand-accent-soft: #eef2ff !important;
+    --brand-accent-text: #3730a3 !important;
+  }
+
+  :root[data-brand-theme='emerald'],
+  :root[data-theme='dark'][data-brand-theme='emerald'] {
+    --brand-primary: #059669 !important;
+    --brand-primary-hover: #047857 !important;
+    --brand-accent-soft: #ecfdf5 !important;
+    --brand-accent-text: #065f46 !important;
+  }
+
+  :root[data-brand-theme='teal'],
+  :root[data-theme='dark'][data-brand-theme='teal'] {
+    --brand-primary: #0d9488 !important;
+    --brand-primary-hover: #0f766e !important;
+    --brand-accent-soft: #f0fdfa !important;
+    --brand-accent-text: #115e59 !important;
+  }
+
+  :root[data-brand-theme='slate'],
+  :root[data-theme='dark'][data-brand-theme='slate'] {
+    --brand-primary: #334155 !important;
+    --brand-primary-hover: #1e293b !important;
+    --brand-accent-soft: #f1f5f9 !important;
+    --brand-accent-text: #1e293b !important;
+  }
+
+  :root[data-brand-theme='rose'],
+  :root[data-theme='dark'][data-brand-theme='rose'] {
+    --brand-primary: #e11d48 !important;
+    --brand-primary-hover: #be123c !important;
+    --brand-accent-soft: #fff1f2 !important;
+    --brand-accent-text: #9f1239 !important;
   }
 
   * {

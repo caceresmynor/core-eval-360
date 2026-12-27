@@ -17,157 +17,117 @@ function consensusLabel(level: ConsensusLevelDto | null): string {
   }
 }
 
-function consensusClass(level: ConsensusLevelDto | null): string {
+function consensusPillClasses(level: ConsensusLevelDto | null): string {
   switch (level) {
     case 'HIGH':
-      return 'fill-brand-success';
+      return 'border-brand-success/30 bg-brand-success-bg text-brand-success';
     case 'MODERATE':
-      return 'fill-brand-warning';
+      return 'border-brand-warning/30 bg-brand-warning-bg text-brand-warning';
     case 'POLARIZED':
-      return 'fill-brand-danger';
+      return 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger';
     case null:
-      return 'fill-brand-muted';
+      return 'border-brand-border bg-brand-background text-brand-muted';
   }
 }
 
-function truncate(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+function deltaTextClasses(delta: number | null): string {
+  if (delta === null) return 'text-brand-muted';
+  if (delta > 0) return 'text-brand-success';
+  if (delta <= -0.75) return 'text-brand-danger';
+  if (delta < 0) return 'text-brand-warning';
+  return 'text-brand-ink';
+}
+
+function deltaBarFillClass(delta: number): string {
+  if (delta >= 0) return 'fill-brand-success';
+  if (delta <= -0.75) return 'fill-brand-danger';
+  return 'fill-brand-warning';
 }
 
 /**
- * Pure SVG diverging horizontal bar chart displaying competency gaps (Delta vs Org)
- * and consensus dispersion (sigma). Zero inline styles (strict CSP).
+ * 100% fluid, responsive diverging gap bar chart displaying competency gaps (Delta vs Org)
+ * and consensus dispersion (sigma). Zero horizontal scroll, zero clipping in mobile or PDF,
+ * and zero inline styles (strict CSP).
  */
 export function GapBarChart({ competencies }: GapBarChartProps) {
-  const rowHeight = 46;
-  const topPad = 20;
-  const bottomPad = 24;
-  const labelX = 6;
-  const zeroX = 305;
-  const halfTrackWidth = 105;
-  const sigmaX = zeroX + halfTrackWidth + 52;
-  const svgWidth = 590;
-  const svgHeight = topPad + Math.max(1, competencies.length) * rowHeight + bottomPad;
-
   const absDeltas = competencies
     .map((c) => (c.delta !== null ? Math.abs(c.delta) : 0))
     .filter((v) => Number.isFinite(v));
   const maxAbsDelta = Math.max(1.5, Math.ceil(Math.max(...absDeltas, 0) * 2) / 2);
 
   return (
-    <div className="w-full overflow-x-auto">
-      <svg
-        viewBox={`0 0 ${String(svgWidth)} ${String(svgHeight)}`}
-        role="img"
-        aria-label={es.admin.reports.gapChartTitle}
-        className="h-auto w-full min-w-[460px]"
-      >
-        {/* Axis Headers */}
-        <text
-          x={zeroX - halfTrackWidth}
-          y={13}
-          textAnchor="start"
-          fontSize={10}
-          className="fill-brand-muted font-medium"
-        >
-          {`-${maxAbsDelta.toFixed(1)}`}
-        </text>
-        <text x={zeroX} y={13} textAnchor="middle" fontSize={10} className="fill-brand-muted font-semibold">
-          0.0 (Org)
-        </text>
-        <text
-          x={zeroX + halfTrackWidth}
-          y={13}
-          textAnchor="end"
-          fontSize={10}
-          className="fill-brand-muted font-medium"
-        >
-          {`+${maxAbsDelta.toFixed(1)}`}
-        </text>
-        <text x={sigmaX} y={13} fontSize={10} className="fill-brand-muted font-medium">
-          Consenso (σ)
-        </text>
+    <div role="img" aria-label={es.admin.reports.gapChartTitle} className="w-full space-y-3.5">
+      {competencies.map((comp) => {
+        const delta = comp.delta ?? 0;
+        const clampedRatio = Math.min(1, Math.abs(delta) / maxAbsDelta);
+        const barWidth = comp.delta !== null ? Math.max(2, clampedRatio * 50) : 0;
+        const isPositive = delta >= 0;
+        const barX = isPositive ? 50 : 50 - barWidth;
+        const deltaLabel =
+          comp.delta !== null ? `${comp.delta >= 0 ? '+' : ''}${comp.delta.toFixed(2)}` : '—';
+        const sigmaText =
+          comp.stdDev !== null
+            ? `σ ${comp.stdDev.toFixed(2)} · ${consensusLabel(comp.consensusLevel)}`
+            : es.admin.reports.noDataDash;
 
-        {/* Zero Center Line */}
-        <line
-          x1={zeroX}
-          y1={topPad}
-          x2={zeroX}
-          y2={svgHeight - bottomPad}
-          className="stroke-brand-border"
-          strokeWidth={1.5}
-        />
+        return (
+          <div key={comp.competencyId} className="print-avoid-break space-y-1.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <span className="text-brand-ink text-xs font-semibold sm:text-sm">{comp.name}</span>
 
-        {/* Diverging Rows */}
-        {competencies.map((comp, idx) => {
-          const y = topPad + idx * rowHeight;
-          const barY = y + 12;
-          const barH = 18;
-          const delta = comp.delta ?? 0;
-          const clampedRatio = Math.min(1, Math.abs(delta) / maxAbsDelta);
-          const barW = comp.delta !== null ? Math.max(3, clampedRatio * halfTrackWidth) : 0;
-          const isPositive = delta >= 0;
-          const barX = isPositive ? zeroX : zeroX - barW;
-          const barFill = isPositive
-            ? 'fill-brand-success'
-            : delta <= -0.75
-              ? 'fill-brand-danger'
-              : 'fill-brand-warning';
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className={`font-bold tabular-nums ${deltaTextClasses(comp.delta)}`}>
+                  {`Δ ${deltaLabel}`}
+                </span>
+                <span
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${consensusPillClasses(comp.consensusLevel)}`}
+                >
+                  {sigmaText}
+                </span>
+              </div>
+            </div>
 
-          const deltaLabel =
-            comp.delta !== null ? `${comp.delta >= 0 ? '+' : ''}${comp.delta.toFixed(2)}` : '—';
-
-          return (
-            <g key={comp.competencyId}>
-              <title>
-                {`${comp.name}: Δ ${deltaLabel}${comp.stdDev !== null ? ` · σ ${comp.stdDev.toFixed(2)}` : ''}`}
-              </title>
-
-              <text x={labelX} y={y + 25} fontSize={11.5} className="fill-brand-ink font-medium">
-                {truncate(comp.name, 26)}
-              </text>
-
-              {/* Background subtle track */}
+            <svg
+              viewBox="0 0 100 10"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              className="block h-2.5 w-full overflow-hidden rounded-full"
+            >
+              <title>{`${comp.name}: Δ ${deltaLabel} (${sigmaText})`}</title>
               <rect
-                x={zeroX - halfTrackWidth}
-                y={barY}
-                width={halfTrackWidth * 2}
-                height={barH}
+                x={0}
+                y={0}
+                width={100}
+                height={10}
                 rx={5}
                 className="fill-brand-progress-track"
-                fillOpacity={0.35}
+                fillOpacity={0.45}
               />
-
-              {/* Diverging bar */}
               {comp.delta !== null && (
-                <rect x={barX} y={barY} width={barW} height={barH} rx={4} className={barFill} />
+                <rect
+                  x={barX}
+                  y={0}
+                  width={barWidth}
+                  height={10}
+                  rx={3}
+                  className={deltaBarFillClass(delta)}
+                />
               )}
+              <line x1={50} y1={0} x2={50} y2={10} className="stroke-brand-muted" strokeWidth={0.8} />
+            </svg>
+          </div>
+        );
+      })}
 
-              {/* Delta value */}
-              <text
-                x={zeroX + halfTrackWidth + 8}
-                y={y + 25}
-                fontSize={11}
-                className="fill-brand-ink font-semibold"
-              >
-                {deltaLabel}
-              </text>
-
-              {/* Consensus + Sigma */}
-              <text
-                x={sigmaX}
-                y={y + 25}
-                fontSize={10.5}
-                className={`${consensusClass(comp.consensusLevel)} font-medium`}
-              >
-                {comp.stdDev !== null
-                  ? `σ ${comp.stdDev.toFixed(2)} · ${consensusLabel(comp.consensusLevel)}`
-                  : es.admin.reports.noDataDash}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+      {/* Clean aligned footer scale */}
+      <div
+        aria-hidden="true"
+        className="border-brand-border text-brand-muted flex items-center justify-between border-t pt-2 text-[11px] font-medium tabular-nums"
+      >
+        <span>{`-${maxAbsDelta.toFixed(1)}`}</span>
+        <span className="text-brand-ink font-semibold">0.0 (Org)</span>
+        <span>{`+${maxAbsDelta.toFixed(1)}`}</span>
+      </div>
     </div>
   );
 }

@@ -23,6 +23,12 @@ function formatExpiration(minutes: number): string {
   return minutes === 1 ? '1 minuto' : `${String(minutes)} minutos`;
 }
 
+const SAFE_HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
+
+function resolveSafeHex(candidate: string | undefined, fallback: string): string {
+  return candidate && SAFE_HEX_COLOR.test(candidate) ? candidate.toLowerCase() : fallback;
+}
+
 /**
  * Pure White-Label HTML + plain-text email builder for Magic Links & reminders.
  * NOTE: Inline CSS is strictly confined to transactional email markup (never used in React UI).
@@ -31,6 +37,9 @@ export function buildMagicLinkEmailTemplate(payload: MagicLinkMailPayload): Rend
   const safeTenant = escapeHtml(payload.tenantName);
   const safeName = escapeHtml(payload.toName);
   const safeUrl = escapeHtml(payload.magicLinkUrl);
+  const brandPrimary = resolveSafeHex(payload.brandColorHex, '#2563eb');
+  const brandSoftBg = resolveSafeHex(payload.brandSoftBgHex, '#eff6ff');
+  const brandSoftText = resolveSafeHex(payload.brandSoftTextHex, '#1d4ed8');
   const expirationLabel = formatExpiration(payload.expiresInMinutes);
   const isReminder = payload.isReminder === true;
   const pendingCount = payload.pendingAssignments;
@@ -63,7 +72,7 @@ export function buildMagicLinkEmailTemplate(payload: MagicLinkMailPayload): Rend
       : `Usa el siguiente enlace de un solo uso para ingresar de forma segura a ${payload.tenantName}.`;
 
   const projectHtmlBlock = payload.projectName
-    ? `<div style="margin:16px 0;padding:12px 16px;background-color:#eff6ff;border-left:4px solid #2563eb;border-radius:6px;color:#1e3a8a;font-size:14px;">
+    ? `<div style="margin:16px 0;padding:12px 16px;background-color:${brandSoftBg};border-left:4px solid ${brandPrimary};border-radius:6px;color:${brandSoftText};font-size:14px;">
          <strong>Proyecto:</strong> ${escapeHtml(payload.projectName)}${
            pendingSentence ? `<br /><span>${escapeHtml(pendingSentence)}</span>` : ''
          }
@@ -87,7 +96,7 @@ export function buildMagicLinkEmailTemplate(payload: MagicLinkMailPayload): Rend
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
             <tr>
               <td style="padding:24px 28px;border-bottom:1px solid #e2e8f0;background-color:#ffffff;">
-                <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#2563eb;">${safeTenant}</p>
+                <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${brandPrimary};">${safeTenant}</p>
                 <h1 style="margin:6px 0 0;font-size:20px;line-height:1.3;color:#0f172a;">${escapeHtml(headline)}</h1>
               </td>
             </tr>
@@ -98,13 +107,13 @@ export function buildMagicLinkEmailTemplate(payload: MagicLinkMailPayload): Rend
                 ${projectHtmlBlock}
                 <table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0;">
                   <tr>
-                    <td align="center" style="border-radius:8px;background-color:#2563eb;">
+                    <td align="center" style="border-radius:8px;background-color:${brandPrimary};">
                       <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">Ingresar a mis evaluaciones</a>
                     </td>
                   </tr>
                 </table>
                 <p style="margin:0 0 8px;font-size:13px;color:#475569;">Si el botón no funciona, copia y pega este enlace en tu navegador:</p>
-                <p style="margin:0 0 20px;font-size:12px;line-height:1.5;word-break:break-all;color:#2563eb;">${safeUrl}</p>
+                <p style="margin:0 0 20px;font-size:12px;line-height:1.5;word-break:break-all;color:${brandPrimary};">${safeUrl}</p>
                 <div style="padding:12px 14px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;line-height:1.5;color:#475569;">
                   <strong>Seguridad:</strong> este enlace es personal, de <strong>un solo uso</strong> y expira en <strong>${escapeHtml(expirationLabel)}</strong>. No lo compartas con terceros.
                 </div>

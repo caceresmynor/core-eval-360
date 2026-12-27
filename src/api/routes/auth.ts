@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import type { z } from 'zod';
 
 import { ConflictError, ForbiddenError, ValidationError } from '../../domain/errors';
+import { resolveTenantBranding } from '../../shared/branding';
 import { successEnvelope } from '../../shared/envelope';
 import {
   loginWithPasswordBodySchema,
@@ -98,6 +99,7 @@ export function authRoutes() {
             name: result.tenant.name,
             slug: result.tenant.slug,
             brandingJson: result.tenant.brandingJson,
+            branding: resolveTenantBranding(result.tenant.name, result.tenant.brandingJson),
           },
         },
         c.var.requestId,
@@ -131,6 +133,7 @@ export function authRoutes() {
             name: result.tenant.name,
             slug: result.tenant.slug,
             brandingJson: result.tenant.brandingJson,
+            branding: resolveTenantBranding(result.tenant.name, result.tenant.brandingJson),
           },
         },
         c.var.requestId,
@@ -165,6 +168,7 @@ export function authRoutes() {
             name: tenant.name,
             slug: tenant.slug,
             brandingJson: tenant.brandingJson,
+            branding: resolveTenantBranding(tenant.name, tenant.brandingJson),
           },
         },
         c.var.requestId,

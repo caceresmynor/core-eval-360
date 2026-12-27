@@ -1,11 +1,12 @@
 import { Activity, ClipboardList, LogOut, ShieldCheck } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 
+import { resolveTenantBranding } from '../../shared/branding';
 import type { UserRole } from '../../shared/types';
 import { es } from '../i18n/es';
 import type { AuthMeResponse } from '../lib/api-client';
 import { useRouter } from '../lib/router-context';
-import { applyBrandTheme, type BrandTheme } from '../theme/brand';
+import { applyBrandPalette } from '../theme/brand';
 import { ThemeToggle } from './ThemeToggle';
 
 const t = es;
@@ -21,34 +22,6 @@ function roleLabel(role: UserRole): string {
   }
 }
 
-function parseBranding(brandingJson: string | null): BrandTheme | null {
-  if (!brandingJson) return null;
-  try {
-    const parsed: unknown = JSON.parse(brandingJson);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
-    const result: BrandTheme = {};
-    const keys: (keyof BrandTheme)[] = [
-      'primary',
-      'primaryContrast',
-      'background',
-      'surface',
-      'text',
-      'muted',
-      'border',
-      'radius',
-    ];
-    for (const k of keys) {
-      const val: unknown = Reflect.get(parsed, k);
-      if (typeof val === 'string') {
-        Reflect.set(result, k, val);
-      }
-    }
-    return result;
-  } catch {
-    return null;
-  }
-}
-
 interface AppLayoutProps {
   readonly auth: AuthMeResponse;
   readonly onLogout: () => Promise<void>;
@@ -59,11 +32,11 @@ interface AppLayoutProps {
 export function AppLayout({ auth, onLogout, loggingOut, children }: AppLayoutProps) {
   const { pathname, navigate } = useRouter();
   const canAccessAdmin = auth.user.role === 'ADMIN' || auth.user.role === 'MANAGER';
+  const branding = auth.tenant.branding ?? resolveTenantBranding(auth.tenant.name, auth.tenant.brandingJson);
 
   useEffect(() => {
-    const theme = parseBranding(auth.tenant.brandingJson);
-    if (theme) applyBrandTheme(theme);
-  }, [auth.tenant.brandingJson]);
+    applyBrandPalette(branding.themePalette);
+  }, [branding.themePalette]);
 
   const navItems: { path: string; label: string; icon: ReactNode }[] = [
     { path: '/evaluations', label: t.nav.evaluations, icon: <ClipboardList className="size-4" /> },
@@ -88,11 +61,13 @@ export function AppLayout({ auth, onLogout, loggingOut, children }: AppLayoutPro
               aria-hidden="true"
               className="bg-brand-primary text-brand-primary-contrast rounded-brand grid size-10 shrink-0 place-items-center text-sm font-bold tracking-tight"
             >
-              360
+              {branding.badgeText}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm leading-tight font-semibold sm:text-base">{auth.tenant.name}</p>
-              <p className="text-brand-muted truncate text-xs">{t.app.productName}</p>
+              <p className="truncate text-sm leading-tight font-semibold sm:text-base">
+                {branding.organizationName}
+              </p>
+              <p className="text-brand-muted truncate text-xs">{branding.subtitle}</p>
             </div>
           </button>
 
