@@ -290,9 +290,9 @@ export function AdminBrandingSection() {
                   >
                     {selected && <Check className="size-4" />}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-brand-ink truncate text-xs font-semibold">{copy.name}</p>
-                    <p className="text-brand-muted truncate text-[11px]">{copy.hint}</p>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="text-brand-ink text-xs leading-snug font-semibold">{copy.name}</p>
+                    <p className="text-brand-muted text-[11px] leading-snug">{copy.hint}</p>
                   </div>
                 </button>
               );

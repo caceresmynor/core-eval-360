@@ -1063,7 +1063,12 @@ export function AdminProjectsSection({
                     )}
                   </div>
 
-                  {pendingEvaluators.length === 0 ? (
+                  {detail.metrics.totalAssignments === 0 ? (
+                    <p className="text-brand-muted mt-3 flex items-center gap-2 text-xs font-medium">
+                      <AlertCircle className="size-4 shrink-0" />
+                      {es.admin.magicLinks.noAssignmentsLoaded}
+                    </p>
+                  ) : pendingEvaluators.length === 0 ? (
                     <p className="text-brand-success mt-3 flex items-center gap-2 text-xs font-medium">
                       <CheckCircle2 className="size-4 shrink-0" />
                       {es.admin.magicLinks.noPendingEvaluators}

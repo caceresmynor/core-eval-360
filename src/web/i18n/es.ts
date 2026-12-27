@@ -154,7 +154,7 @@ export const es = {
     },
     projects: {
       listTitle: 'Proyectos de tu organización',
-      newProjectButton: '+ Nuevo proyecto',
+      newProjectButton: 'Nuevo proyecto',
       createModalTitle: 'Crear nuevo proyecto 360°',
       createModalSubtitle:
         'Configura un nuevo ciclo de evaluación para tu organización y opcionalmente precarga el cuestionario estándar.',
@@ -183,7 +183,7 @@ export const es = {
       retry: 'Reintentar',
       emptyTitle: 'Aún no hay proyectos registrados',
       emptyDescription:
-        'Crea un proyecto nuevo con el botón "+ Nuevo proyecto", importa un archivo Excel o carga los datos de demostración.',
+        'Crea un proyecto nuevo con el botón "Nuevo proyecto", importa un archivo Excel o carga los datos de demostración.',
       statusLabels: {
         DRAFT: 'Borrador',
         ACTIVE: 'Activo',
@@ -242,7 +242,7 @@ export const es = {
       loadError: 'No fue posible cargar el cuestionario.',
       summaryBadge: (comps: number, questions: number) =>
         `${String(comps)} competencias · ${String(questions)} preguntas`,
-      addCompetencyButton: '+ Nueva competencia',
+      addCompetencyButton: 'Nueva competencia',
       newCompetencyTitle: 'Nueva competencia',
       editCompetencyTitle: 'Editar competencia',
       competencyNameLabel: 'Nombre de la competencia',
@@ -255,7 +255,7 @@ export const es = {
       cancel: 'Cancelar',
       edit: 'Editar',
       delete: 'Eliminar',
-      addQuestionButton: '+ Agregar pregunta',
+      addQuestionButton: 'Agregar pregunta',
       newQuestionTitle: 'Nueva pregunta',
       editQuestionTitle: 'Editar pregunta',
       questionPromptLabel: 'Texto de la pregunta',
@@ -340,6 +340,7 @@ export const es = {
       copiedAction: 'Copiado',
       openAction: 'Abrir enlace',
       noPhoneBadge: 'Sin teléfono (selector WhatsApp)',
+      noAssignmentsLoaded: 'Aún no hay asignaciones cargadas en este proyecto.',
       noPendingEvaluators: 'Todos los evaluadores ya completaron sus asignaciones en este proyecto.',
       pendingCount: (count: number) => (count === 1 ? '1 pendiente' : `${String(count)} pendientes`),
       statusSent: 'Enviado',
