@@ -139,3 +139,10 @@ export const importRowInputSchema = z.strictObject({
 export const importRowsBodySchema = z.strictObject({
   rows: z.array(importRowInputSchema).min(1).max(1_000),
 });
+
+export const reportQuerySchema = z.object({
+  anonymityThreshold: z
+    .union([z.literal('1'), z.literal('2'), z.literal('3')])
+    .optional()
+    .transform((value): 1 | 2 | 3 => (value ? (Number(value) as 1 | 2 | 3) : 3)),
+});

@@ -62,8 +62,8 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
       tenantSlug: DEMO_TENANT.slug,
       tenants: { created: 1, existing: 0 },
       users: { created: 5, existing: 0 },
-      competencies: { created: 2, existing: 0 },
-      questions: { created: 4, existing: 0 },
+      competencies: { created: 5, existing: 0 },
+      questions: { created: 12, existing: 0 },
       projects: { created: 1, existing: 0 },
       assignments: { created: 10, existing: 0 },
     });
@@ -74,8 +74,8 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
       tenantId: first.tenantId,
       tenants: { created: 0, existing: 1 },
       users: { created: 0, existing: 5 },
-      competencies: { created: 0, existing: 2 },
-      questions: { created: 0, existing: 4 },
+      competencies: { created: 0, existing: 5 },
+      questions: { created: 0, existing: 12 },
       projects: { created: 0, existing: 1 },
       assignments: { created: 0, existing: 10 },
     });
@@ -97,14 +97,20 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
     expect(users.filter((u) => u.role === 'MANAGER')).toHaveLength(1);
     expect(users.filter((u) => u.role === 'EMPLOYEE')).toHaveLength(3);
 
-    expect(competencies).toHaveLength(2);
-    expect(questions).toHaveLength(4);
-    expect(questions.filter((q) => q.type === 'RATING')).toHaveLength(3);
-    expect(questions.filter((q) => q.type === 'OPEN')).toHaveLength(1);
+    expect(competencies).toHaveLength(5);
+    expect(questions).toHaveLength(12);
+    expect(questions.filter((q) => q.type === 'RATING')).toHaveLength(10);
+    expect(questions.filter((q) => q.type === 'OPEN')).toHaveLength(2);
 
     expect(projects).toHaveLength(1);
     expect(assignments).toHaveLength(10);
     expect(assignments.every((a) => a.evaluatorId !== a.evaluateeId)).toBe(true);
+    expect(assignments.filter((a) => a.status === 'COMPLETED')).toHaveLength(6);
+    expect(assignments.filter((a) => a.status === 'PENDING')).toHaveLength(4);
+
+    const completedIds = assignments.filter((a) => a.status === 'COMPLETED').map((a) => a.id);
+    const seededAnswers = await repositories.answers.listByAssignmentIds(first.tenantId, completedIds);
+    expect(seededAnswers).toHaveLength(6 * 12);
   });
 
   it('returns 403 FORBIDDEN when DEMO_MODE is not enabled', async () => {
@@ -243,8 +249,8 @@ describe('POST /api/dev/reset (DEMO-01)', () => {
       tenantSlug: DEMO_TENANT.slug,
       tenants: { created: 1, existing: 0 },
       users: { created: 5, existing: 0 },
-      competencies: { created: 2, existing: 0 },
-      questions: { created: 4, existing: 0 },
+      competencies: { created: 5, existing: 0 },
+      questions: { created: 12, existing: 0 },
       projects: { created: 1, existing: 0 },
       assignments: { created: 10, existing: 0 },
     });

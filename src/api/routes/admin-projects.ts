@@ -2,15 +2,18 @@ import { Hono } from 'hono';
 
 import { ConflictError, ValidationError } from '../../domain/errors';
 import { successEnvelope } from '../../shared/envelope';
-import { issueProjectMagicLinksBodySchema } from '../../shared/schemas';
+import { issueProjectMagicLinksBodySchema, reportQuerySchema } from '../../shared/schemas';
 import { getVerifiedAuth, requireAuth, requireRole, resolveBaseUrl } from '../middleware/auth';
 import type { AppEnv } from '../types';
 
 /**
- * Admin Panel endpoints (BACK-03), protected by default-deny RBAC:
- * - GET  /api/admin/projects                 (ADMIN, MANAGER)
- * - GET  /api/admin/projects/:id             (ADMIN, MANAGER)
- * - POST /api/admin/projects/:id/magic-links (ADMIN only)
+ * Admin Panel endpoints (BACK-03 / REP-01), protected by default-deny RBAC:
+ * - GET  /api/admin/projects                                  (ADMIN, MANAGER)
+ * - GET  /api/admin/projects/:id                              (ADMIN, MANAGER)
+ * - POST /api/admin/projects/:id/magic-links                  (ADMIN only)
+ * - GET  /api/admin/projects/:id/export                       (ADMIN, MANAGER)
+ * - GET  /api/admin/projects/:id/reports                      (ADMIN only)
+ * - GET  /api/admin/projects/:id/reports/evaluatees/:evalId   (ADMIN only)
  */
 export function adminProjectRoutes() {
   const router = new Hono<AppEnv>();
@@ -124,6 +127,67 @@ export function adminProjectRoutes() {
       },
     });
   });
+
+  router.get('/admin/projects/:id/reports', requireAuth(), requireRole('ADMIN'), async (c) => {
+    const { user, tenantId } = getVerifiedAuth(c);
+    const persistence = c.var.container.persistence;
+    if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
+
+    const projectId = c.req.param('id').trim();
+    if (!projectId) throw new ValidationError('Identificador de proyecto inválido.');
+
+    const parsedQuery = reportQuerySchema.safeParse({
+      anonymityThreshold: c.req.query('anonymityThreshold'),
+    });
+    if (!parsedQuery.success) {
+      throw new ValidationError('Parámetro "anonymityThreshold" inválido. Valores permitidos: 1, 2, 3.');
+    }
+
+    const report = await persistence.reportService.getProjectReport(
+      tenantId,
+      user.id,
+      projectId,
+      parsedQuery.data.anonymityThreshold,
+      c.var.requestId,
+    );
+
+    return c.json(successEnvelope(report, c.var.requestId), 200);
+  });
+
+  router.get(
+    '/admin/projects/:id/reports/evaluatees/:evaluateeId',
+    requireAuth(),
+    requireRole('ADMIN'),
+    async (c) => {
+      const { user, tenantId } = getVerifiedAuth(c);
+      const persistence = c.var.container.persistence;
+      if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
+
+      const projectId = c.req.param('id').trim();
+      const evaluateeId = c.req.param('evaluateeId').trim();
+      if (!projectId || !evaluateeId) {
+        throw new ValidationError('Identificador de proyecto o persona evaluada inválido.');
+      }
+
+      const parsedQuery = reportQuerySchema.safeParse({
+        anonymityThreshold: c.req.query('anonymityThreshold'),
+      });
+      if (!parsedQuery.success) {
+        throw new ValidationError('Parámetro "anonymityThreshold" inválido. Valores permitidos: 1, 2, 3.');
+      }
+
+      const report = await persistence.reportService.getIndividualReport(
+        tenantId,
+        user.id,
+        projectId,
+        evaluateeId,
+        parsedQuery.data.anonymityThreshold,
+        c.var.requestId,
+      );
+
+      return c.json(successEnvelope(report, c.var.requestId), 200);
+    },
+  );
 
   return router;
 }

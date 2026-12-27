@@ -140,14 +140,15 @@ describe('Admin Panel helpers (FRONT-03)', () => {
   });
 
   describe('getAdminPermissions (RBAC)', () => {
-    it('grants full admin capabilities and both tabs to ADMIN', () => {
+    it('grants full admin capabilities and all three tabs to ADMIN', () => {
       const perms = getAdminPermissions('ADMIN');
       expect(perms.canAccessAdmin).toBe(true);
       expect(perms.canViewProjects).toBe(true);
       expect(perms.canExportProjects).toBe(true);
+      expect(perms.canViewReports).toBe(true);
       expect(perms.canImportExcel).toBe(true);
       expect(perms.canIssueMagicLinks).toBe(true);
-      expect(perms.availableTabs).toEqual(['projects', 'import']);
+      expect(perms.availableTabs).toEqual(['projects', 'reports', 'import']);
     });
 
     it('restricts MANAGER to projects, metrics, and export only', () => {
@@ -155,6 +156,7 @@ describe('Admin Panel helpers (FRONT-03)', () => {
       expect(perms.canAccessAdmin).toBe(true);
       expect(perms.canViewProjects).toBe(true);
       expect(perms.canExportProjects).toBe(true);
+      expect(perms.canViewReports).toBe(false);
       expect(perms.canImportExcel).toBe(false);
       expect(perms.canIssueMagicLinks).toBe(false);
       expect(perms.availableTabs).toEqual(['projects']);
@@ -165,6 +167,7 @@ describe('Admin Panel helpers (FRONT-03)', () => {
       expect(perms.canAccessAdmin).toBe(false);
       expect(perms.canViewProjects).toBe(false);
       expect(perms.canExportProjects).toBe(false);
+      expect(perms.canViewReports).toBe(false);
       expect(perms.canImportExcel).toBe(false);
       expect(perms.canIssueMagicLinks).toBe(false);
       expect(perms.availableTabs).toEqual([]);
