@@ -26,15 +26,15 @@ function relationLabel(relation: AssignmentRelationship): string {
 function relationPillClasses(relation: AssignmentRelationship): string {
   switch (relation) {
     case 'SELF':
-      return 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+      return 'border-cyan-300 bg-cyan-50 text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-100';
     case 'MANAGER':
-      return 'border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300';
+      return 'border-indigo-300 bg-indigo-50 text-indigo-900 dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-100';
     case 'PEER':
-      return 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+      return 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100';
     case 'DIRECT_REPORT':
-      return 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+      return 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-100';
     case 'OTHER':
-      return 'border-slate-400/40 bg-slate-500/10 text-slate-700 dark:text-slate-300';
+      return 'border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-800/80 dark:text-slate-100';
   }
 }
 
@@ -74,8 +74,8 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
   }
 
   return (
-    <div role="img" aria-label={es.admin.reports.dotPlotTitle} className="w-full space-y-4">
-      <div className="space-y-3.5">
+    <div role="img" aria-label={es.admin.reports.dotPlotTitle} className="w-full space-y-4 print:space-y-2">
+      <div className="space-y-3.5 print:space-y-1.5">
         {competencies.map((comp) => {
           const weightedScore = comp.weightedMean ?? comp.mean;
           const allPoints: number[] = [
@@ -86,14 +86,17 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
           const maxScore = allPoints.length > 0 ? Math.max(...allPoints) : null;
 
           return (
-            <div key={comp.competencyId} className="print-avoid-break space-y-1.5">
+            <div key={comp.competencyId} className="print-avoid-break space-y-1.5 print:space-y-0.5">
               {/* Competency name + compact numeric perspective pills */}
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <span className="text-brand-ink text-xs font-semibold sm:text-sm">{comp.name}</span>
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium tabular-nums">
+                <span className="text-brand-ink text-xs font-semibold sm:text-sm print:text-xs">
+                  {comp.name}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tabular-nums print:gap-1 print:text-[10px]">
                   {comp.byRelation.map((item) => (
                     <span
                       key={item.relation}
+                      data-dotplot-pill={item.relation}
                       className={`inline-flex items-center rounded-full border px-2 py-0.5 ${relationPillClasses(item.relation)}`}
                     >
                       {`${relationLabel(item.relation)}: ${item.mean.toFixed(2)}`}
@@ -111,7 +114,7 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
               <svg
                 viewBox={`0 0 ${String(SVG_WIDTH)} ${String(SVG_HEIGHT)}`}
                 aria-hidden="true"
-                className="block h-auto w-full"
+                className="block h-auto w-full print:max-h-5"
               >
                 <title>
                   {`${comp.name} — ${comp.byRelation.map((r) => `${relationLabel(r.relation)} ${r.mean.toFixed(2)}`).join(' · ')}${weightedScore !== null ? ` · 360° ${weightedScore.toFixed(2)}` : ''}`}

@@ -11,7 +11,12 @@ import {
 } from '../src/web/components/admin/charts/polar-geometry';
 import { PolarAreaChart } from '../src/web/components/admin/charts/PolarAreaChart';
 import { RadarChart } from '../src/web/components/admin/charts/RadarChart';
-import type { IndividualCompetencyMetricDto, ProjectAnalyticsReportDto } from '../src/web/lib/api-types';
+import { formatPdiInsight } from '../src/web/components/admin/pdi-format';
+import type {
+  IndividualCompetencyMetricDto,
+  JohariInsightDto,
+  ProjectAnalyticsReportDto,
+} from '../src/web/lib/api-types';
 
 const FIXED_TIMESTAMP = 1_760_000_000_000;
 
@@ -295,6 +300,12 @@ describe('UI-02: PolarAreaChart, fluid OrgCompetencyBarChart, Heatmap gating & p
     expect(dotPlotHtml).toContain('data-dot-relation="PEER"');
     expect(dotPlotHtml).toContain('data-dot-relation="DIRECT_REPORT"');
     expect(dotPlotHtml).toContain('data-dot-relation="WEIGHTED_360"');
+    // WCAG AA high-contrast pills (light + dark + print hooks)
+    expect(dotPlotHtml).toContain('data-dotplot-pill="SELF"');
+    expect(dotPlotHtml).toContain('border-cyan-300 bg-cyan-50 text-cyan-900');
+    expect(dotPlotHtml).toContain('border-indigo-300 bg-indigo-50 text-indigo-900');
+    expect(dotPlotHtml).toContain('border-amber-300 bg-amber-50 text-amber-900');
+    expect(dotPlotHtml).toContain('border-emerald-300 bg-emerald-50 text-emerald-900');
     expect(dotPlotHtml).toContain('Autoevaluación');
     expect(dotPlotHtml).toContain('Ponderado 360°');
     expect(dotPlotHtml).not.toContain('style=');
@@ -312,5 +323,59 @@ describe('UI-02: PolarAreaChart, fluid OrgCompetencyBarChart, Heatmap gating & p
     expect(polarSelfHtml).toContain('Autoevaluación');
     expect(polarSelfHtml).toContain('stroke-sky-500');
     expect(polarSelfHtml).not.toContain('style=');
+  });
+
+  it('formats JOHARI_BLIND_SPOT and JOHARI_HIDDEN_STRENGTH PDI insights with exact delta and means', () => {
+    const johariMap = new Map<string, JohariInsightDto>([
+      [
+        'c-comm',
+        {
+          competencyId: 'c-comm',
+          competencyName: 'Comunicación Efectiva',
+          selfMean: 6.5,
+          othersMean: 4.33,
+          delta: 2.17,
+          classification: 'BLIND_SPOT',
+        },
+      ],
+      [
+        'c-lead',
+        {
+          competencyId: 'c-lead',
+          competencyName: 'Liderazgo Colaborativo',
+          selfMean: 4.5,
+          othersMean: 6.36,
+          delta: -1.86,
+          classification: 'HIDDEN_STRENGTH',
+        },
+      ],
+    ]);
+
+    const blindSpotText = formatPdiInsight(
+      {
+        code: 'JOHARI_BLIND_SPOT',
+        competencyId: 'c-comm',
+        competencyName: 'Comunicación Efectiva',
+        metricValue: 2.17,
+        secondaryValue: 6.5,
+      },
+      johariMap,
+    );
+    expect(blindSpotText).toContain('autoevaluación +2.17 puntos por encima de terceros (6.50 vs. 4.33)');
+    expect(blindSpotText).not.toContain('+6.50');
+
+    const hiddenStrengthText = formatPdiInsight(
+      {
+        code: 'JOHARI_HIDDEN_STRENGTH',
+        competencyId: 'c-lead',
+        competencyName: 'Liderazgo Colaborativo',
+        metricValue: 1.86,
+        secondaryValue: 6.36,
+      },
+      johariMap,
+    );
+    expect(hiddenStrengthText).toContain(
+      'terceros +1.86 puntos por encima de tu autoevaluación (6.36 vs. 4.50)',
+    );
   });
 });

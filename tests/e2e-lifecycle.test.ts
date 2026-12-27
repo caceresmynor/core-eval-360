@@ -257,7 +257,12 @@ describe('QA-01: Full E2E Lifecycle & Multi-Tenant/RBAC Negative Audit', () => {
     expect(exportRes.headers.get('content-type')).toBe(XLSX_MIME);
 
     const exportedBytes = new Uint8Array(await exportRes.arrayBuffer());
-    const exportedRows = await reader.readFirstSheet(exportedBytes);
+    const sheetNames = await reader.readSheetNames(exportedBytes);
+    expect(sheetNames).toEqual(['ResumenSeguimiento', 'Evaluaciones360']);
+    const summaryRows = await reader.readSheetByName(exportedBytes, 'ResumenSeguimiento');
+    expect(summaryRows.length).toBe(2); // 1 header + 1 assignment
+    expect(summaryRows[1]?.[1]).toBe('COMPLETED');
+    const exportedRows = await reader.readSheetByName(exportedBytes, 'Evaluaciones360');
     expect(exportedRows.length).toBeGreaterThan(1);
 
     const flatCells = exportedRows.flat().map((cell) => String(cell ?? ''));

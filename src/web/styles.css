@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /*
  * White-Label Corporate Design Tokens (Light-First).
  * Every brandable value is a `--brand-*` CSS variable so Tenants can override
@@ -267,7 +269,7 @@
  */
 @page {
   size: auto;
-  margin: 14mm;
+  margin: 10mm 11mm;
 }
 
 @media print {
@@ -344,6 +346,7 @@
     background: #ffffff !important;
     color: #0f172a !important;
     min-height: auto !important;
+    font-size: 12px !important;
   }
 
   .no-print {
@@ -372,7 +375,52 @@
   .print-table-fit {
     min-width: 0 !important;
     width: 100% !important;
-    font-size: 11px !important;
+    font-size: 10px !important;
+  }
+
+  /* Executive PDF density: tighter gaps and card paddings without changing screen UI */
+  .print-report-stack > :not(:first-child) {
+    margin-top: 0.75rem !important;
+  }
+
+  .print-card-compact {
+    padding: 0.75rem 0.9rem !important;
+    box-shadow: none !important;
+  }
+
+  .print-svg-compact svg {
+    max-height: 235px !important;
+  }
+
+  /* Guaranteed WCAG AA pill colors on paper even if user prints from Dark Mode */
+  [data-dotplot-pill='SELF'] {
+    background-color: #ecfeff !important;
+    border-color: #67e8f9 !important;
+    color: #164e63 !important;
+  }
+
+  [data-dotplot-pill='MANAGER'] {
+    background-color: #eef2ff !important;
+    border-color: #a5b4fc !important;
+    color: #312e81 !important;
+  }
+
+  [data-dotplot-pill='PEER'] {
+    background-color: #fffbeb !important;
+    border-color: #fcd34d !important;
+    color: #78350f !important;
+  }
+
+  [data-dotplot-pill='DIRECT_REPORT'] {
+    background-color: #ecfdf5 !important;
+    border-color: #6ee7b7 !important;
+    color: #064e3b !important;
+  }
+
+  [data-dotplot-pill='OTHER'] {
+    background-color: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
   }
 
   main {
