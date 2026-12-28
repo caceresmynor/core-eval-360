@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  EXPORT_COLUMNS,
   EXPORT_DETAIL_SHEET_NAME,
   EXPORT_SUMMARY_COLUMNS,
   EXPORT_SUMMARY_SHEET_NAME,
@@ -18,6 +19,40 @@ import { AUTH, IMPORT_EXCEL_HEADERS, IMPORT_TEMPLATE_HEADERS, LIMITS } from '../
 import type { ErrorEnvelope, SuccessEnvelope } from '../src/shared/envelope';
 import { createTestApp, FIXED_NOW, testEnv } from './helpers';
 import { createTestSqliteDb, type TestSqliteDb } from './sqlite-d1';
+
+/** Minimal ZIP reader (central directory + raw deflate via Web Streams) to inspect worksheet XML. */
+async function readZipEntries(bytes: Uint8Array): Promise<Map<string, string>> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder('utf-8');
+  let eocd = bytes.byteLength - 22;
+  while (eocd >= 0 && view.getUint32(eocd, true) !== 0x06054b50) eocd -= 1;
+  const total = view.getUint16(eocd + 10, true);
+  let offset = view.getUint32(eocd + 16, true);
+  const out = new Map<string, string>();
+  for (let i = 0; i < total; i += 1) {
+    const method = view.getUint16(offset + 10, true);
+    const compSize = view.getUint32(offset + 20, true);
+    const nameLen = view.getUint16(offset + 28, true);
+    const extraLen = view.getUint16(offset + 30, true);
+    const commentLen = view.getUint16(offset + 32, true);
+    const localOffset = view.getUint32(offset + 42, true);
+    const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLen));
+    const localNameLen = view.getUint16(localOffset + 26, true);
+    const localExtraLen = view.getUint16(localOffset + 28, true);
+    const start = localOffset + 30 + localNameLen + localExtraLen;
+    const raw = bytes.subarray(start, start + compSize);
+    if (method === 0) {
+      out.set(name, decoder.decode(raw));
+    } else {
+      const ds = new DecompressionStream('deflate-raw');
+      const stream = new Blob([raw]).stream().pipeThrough(ds);
+      const xml = await new Response(stream).text();
+      out.set(name, xml);
+    }
+    offset += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const STATIC_TEMPLATE_PATH = join(ROOT, 'public', 'templates', 'core-eval-360-template.xlsx');
@@ -498,21 +533,40 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     expect(summarySheet.length).toBe(15); // 1 header + 14 assignments
     const summaryData = summarySheet.slice(1);
     const statuses = summaryData.map((row) => row[1]);
-    const firstCompletedIndex = statuses.indexOf('COMPLETED');
+    const firstCompletedIndex = statuses.indexOf('Completada');
     expect(firstCompletedIndex).toBeGreaterThan(0);
-    expect(statuses.slice(0, firstCompletedIndex).every((s) => s === 'PENDING')).toBe(true);
-    expect(statuses.slice(firstCompletedIndex).every((s) => s === 'COMPLETED')).toBe(true);
+    expect(statuses.slice(0, firstCompletedIndex).every((s) => s === 'Pendiente')).toBe(true);
+    expect(statuses.slice(firstCompletedIndex).every((s) => s === 'Completada')).toBe(true);
     const summaryFlatStrings = summaryData.flat().filter((v): v is string => typeof v === 'string');
     expect(summaryFlatStrings).toContain('\'=CMD|" /C calc"!A0');
     // Phone numbers starting with '+' are neutralized against Formula Injection
     expect(summaryFlatStrings.some((v) => v.startsWith("'+502"))).toBe(true);
     // Completed rows have AnsweredCount === TotalQuestions (12); pending rows have 0/12
-    const completedSummary = summaryData.find((row) => row[1] === 'COMPLETED');
+    const completedSummary = summaryData.find((row) => row[1] === 'Completada');
     expect(completedSummary?.[9]).toBe(12);
     expect(completedSummary?.[10]).toBe(12);
-    const pendingSummary = summaryData.find((row) => row[1] === 'PENDING');
+    const pendingSummary = summaryData.find((row) => row[1] === 'Pendiente');
     expect(pendingSummary?.[9]).toBe(0);
     expect(pendingSummary?.[10]).toBe(12);
+    // HOTFIX-02: Spanish labels, UTC timestamp format and no raw enum values in the summary sheet
+    expect(pendingSummary?.[8]).toBeNull();
+    expect(String(completedSummary?.[8])).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$/);
+    const relationships = new Set(summaryData.map((row) => row[2]));
+    for (const rel of relationships) {
+      expect(['Autoevaluación', 'Jefe', 'Par', 'Colaborador', 'Otro']).toContain(rel);
+    }
+    expect(relationships.has('Autoevaluación')).toBe(true);
+
+    // Column widths are written on both sheets
+    const sheetXml = await readZipEntries(exportedBytes);
+    for (const [entry, count] of [
+      ['xl/worksheets/sheet1.xml', EXPORT_SUMMARY_COLUMNS.length],
+      ['xl/worksheets/sheet2.xml', EXPORT_COLUMNS.length],
+    ] as const) {
+      const xml = sheetXml.get(entry) ?? '';
+      expect(xml).toContain('<cols>');
+      expect((xml.match(/<col /g) ?? []).length).toBe(count);
+    }
 
     // Second sheet: Evaluaciones360 (detailed raw data, fully intact & sanitized)
     const parsedExport = await reader.readSheetByName(exportedBytes, EXPORT_DETAIL_SHEET_NAME);

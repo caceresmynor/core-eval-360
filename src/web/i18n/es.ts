@@ -528,14 +528,14 @@ export const es = {
         JOHARI_BLIND_SPOT: (comp: string, diff: number, selfMean?: number, othersMean?: number) => {
           const comparison =
             selfMean !== undefined && othersMean !== undefined
-              ? ` (${selfMean.toFixed(2)} vs. ${othersMean.toFixed(2)})`
+              ? ` — ${selfMean.toFixed(2)} vs. ${othersMean.toFixed(2)}`
               : '';
           return `Trabajar punto ciego en "${comp}" (autoevaluación +${Math.abs(diff).toFixed(2)} puntos por encima de terceros${comparison}): solicitar retroalimentación conductual específica para cerrar la brecha de autoconciencia.`;
         },
         JOHARI_HIDDEN_STRENGTH: (comp: string, diff: number, othersMean?: number, selfMean?: number) => {
           const comparison =
             othersMean !== undefined && selfMean !== undefined
-              ? ` (${othersMean.toFixed(2)} vs. ${selfMean.toFixed(2)})`
+              ? ` — ${othersMean.toFixed(2)} vs. ${selfMean.toFixed(2)}`
               : '';
           return `Reconocer fortaleza oculta en "${comp}" (terceros +${Math.abs(diff).toFixed(2)} puntos por encima de tu autoevaluación${comparison}): capitalizar esta capacidad asumiendo mayor protagonismo y confianza.`;
         },

@@ -361,8 +361,9 @@ describe('UI-02: PolarAreaChart, fluid OrgCompetencyBarChart, Heatmap gating & p
       },
       johariMap,
     );
-    expect(blindSpotText).toContain('autoevaluación +2.17 puntos por encima de terceros (6.50 vs. 4.33)');
+    expect(blindSpotText).toContain('autoevaluación +2.17 puntos por encima de terceros — 6.50 vs. 4.33)');
     expect(blindSpotText).not.toContain('+6.50');
+    expect(blindSpotText).not.toContain(')):');
 
     const hiddenStrengthText = formatPdiInsight(
       {
@@ -374,8 +375,20 @@ describe('UI-02: PolarAreaChart, fluid OrgCompetencyBarChart, Heatmap gating & p
       },
       johariMap,
     );
+    expect(hiddenStrengthText).not.toContain(')):');
     expect(hiddenStrengthText).toContain(
-      'terceros +1.86 puntos por encima de tu autoevaluación (6.36 vs. 4.50)',
+      'terceros +1.86 puntos por encima de tu autoevaluación — 6.36 vs. 4.50)',
+    );
+  });
+});
+
+describe('HOTFIX-02 print title', () => {
+  it('builds sanitized descriptive print titles', async () => {
+    const { buildPrintTitle } = await import('../src/web/components/admin/print-title');
+    const ts = Date.UTC(2026, 5, 1);
+    expect(buildPrintTitle('Reporte_360', 'Carlos Dirección', ts)).toBe('Reporte_360_Carlos_Direccion_2026');
+    expect(buildPrintTitle('Resumen_360', 'Evaluación Anual 360', ts)).toBe(
+      'Resumen_360_Evaluacion_Anual_360_2026',
     );
   });
 });

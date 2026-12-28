@@ -61,6 +61,35 @@ export const EXPORT_COLUMNS = [
   'TextValue',
 ] as const;
 
+/** Column widths (characters) so no header or name is cut off when opening the workbook. */
+export const EXPORT_SUMMARY_COLUMN_WIDTHS: readonly number[] = [26, 14, 18, 28, 34, 18, 28, 34, 24, 16, 16];
+export const EXPORT_DETAIL_COLUMN_WIDTHS: readonly number[] = [
+  26, 38, 20, 24, 18, 28, 34, 28, 34, 28, 52, 16, 14, 44,
+];
+
+const SUMMARY_STATUS_LABELS: ReadonlyMap<string, string> = new Map([
+  ['PENDING', 'Pendiente'],
+  ['COMPLETED', 'Completada'],
+]);
+
+const SUMMARY_RELATIONSHIP_LABELS: ReadonlyMap<string, string> = new Map([
+  ['SELF', 'Autoevaluación'],
+  ['MANAGER', 'Jefe'],
+  ['PEER', 'Par'],
+  ['DIRECT_REPORT', 'Colaborador'],
+  ['OTHER', 'Otro'],
+]);
+
+function translateLabel(labels: ReadonlyMap<string, string>, raw: string): string {
+  return labels.get(raw) ?? raw;
+}
+
+/** Formats epoch millis as `YYYY-MM-DD HH:mm UTC` (no locale dependencies). */
+export function formatUtcMinutes(epochMs: number): string {
+  const iso = new Date(epochMs).toISOString();
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}
+
 export interface ExportSummaryRow {
   readonly ProjectName: string;
   readonly Status: string;
@@ -199,8 +228,16 @@ export class ExportService {
     ];
 
     const bytes = await this.deps.spreadsheetWriter.writeSheets([
-      { name: EXPORT_SUMMARY_SHEET_NAME, rows: summarySheetRows },
-      { name: EXPORT_DETAIL_SHEET_NAME, rows: detailSheetRows },
+      {
+        name: EXPORT_SUMMARY_SHEET_NAME,
+        rows: summarySheetRows,
+        columnWidths: EXPORT_SUMMARY_COLUMN_WIDTHS,
+      },
+      {
+        name: EXPORT_DETAIL_SHEET_NAME,
+        rows: detailSheetRows,
+        columnWidths: EXPORT_DETAIL_COLUMN_WIDTHS,
+      },
     ]);
     await this.recordAudit(tenantId, actorUserId, projectId, 'xlsx', built.rows.length, requestId);
 
@@ -275,6 +312,8 @@ export class ExportService {
 
       const completedAtIso = asgn.completedAt !== null ? new Date(asgn.completedAt).toISOString() : '';
 
+      const completedAtDisplay = asgn.completedAt !== null ? formatUtcMinutes(asgn.completedAt) : '';
+
       let answeredCount = 0;
       for (const q of sortedQuestions) {
         if (isAnswerProvided(answerMap.get(`${asgn.id}:${q.id}`))) {
@@ -284,14 +323,14 @@ export class ExportService {
 
       summaryRows.push({
         ProjectName: safeProjectName,
-        Status: sanitizeSpreadsheetCell(asgn.status),
-        Relationship: sanitizeSpreadsheetCell(asgn.relationship),
+        Status: sanitizeSpreadsheetCell(translateLabel(SUMMARY_STATUS_LABELS, asgn.status)),
+        Relationship: sanitizeSpreadsheetCell(translateLabel(SUMMARY_RELATIONSHIP_LABELS, asgn.relationship)),
         EvaluatorName: sanitizeSpreadsheetCell(evaluator.name),
         EvaluatorEmail: sanitizeSpreadsheetCell(evaluator.email),
         EvaluatorPhone: sanitizeOptionalSpreadsheetCell(evaluator.phone),
         EvaluateeName: sanitizeSpreadsheetCell(evaluatee.name),
         EvaluateeEmail: sanitizeSpreadsheetCell(evaluatee.email),
-        CompletedAt: sanitizeSpreadsheetCell(completedAtIso),
+        CompletedAt: sanitizeSpreadsheetCell(completedAtDisplay),
         AnsweredCount: answeredCount,
         TotalQuestions: sortedQuestions.length,
       });

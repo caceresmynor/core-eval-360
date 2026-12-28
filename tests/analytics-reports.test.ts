@@ -254,6 +254,53 @@ describe('REP-01: Pure Psychometric Analytics Engine (unit)', () => {
     expect(ind2.percentile).toBe(100);
   });
 
+  it('computes global consensus as the average of intra-competency sigmas (HIGH when every sigma <= 0.75)', () => {
+    const target = makeUser('u-t', 'Persona', 't@example.test');
+    const e1 = makeUser('u-e1', 'Eval 1', 'e1@example.test');
+    const e2 = makeUser('u-e2', 'Eval 2', 'e2@example.test');
+    const competencies = [
+      makeCompetency('c1', 'Uno', 1),
+      makeCompetency('c2', 'Dos', 2),
+      makeCompetency('c3', 'Tres', 3),
+    ];
+    const questions = [
+      makeQuestion('q1', 'c1', 'P1', 'RATING', 1),
+      makeQuestion('q2', 'c2', 'P2', 'RATING', 2),
+      makeQuestion('q3', 'c3', 'P3', 'RATING', 3),
+    ];
+    const assignments = [
+      makeAssignment('a1', 'u-e1', 'u-t', 'PEER'),
+      makeAssignment('a2', 'u-e2', 'u-t', 'PEER'),
+    ];
+    // Per competency: [x, x+1] => sigma 0.50 each; means differ widely (2.5, 4.5, 6.5).
+    const answers = [
+      makeAnswer('n1', 'a1', 'q1', 2),
+      makeAnswer('n2', 'a2', 'q1', 3),
+      makeAnswer('n3', 'a1', 'q2', 4),
+      makeAnswer('n4', 'a2', 'q2', 5),
+      makeAnswer('n5', 'a1', 'q3', 6),
+      makeAnswer('n6', 'a2', 'q3', 7),
+    ];
+    const input: AnalyticsEngineInput = {
+      project,
+      tenantName: 'Org Test',
+      competencies,
+      questions,
+      assignments,
+      answers,
+      users: [target, e1, e2],
+      anonymityThreshold: 1,
+      generatedAt: FIXED_NOW,
+    };
+    const ind = computeIndividualReport(input, target);
+    for (const c of ind.competencies) expect(c.stdDev).toBe(0.5);
+    expect(ind.overallStdDev).toBe(0.5);
+    expect(ind.consensusLevel).toBe('HIGH');
+    const org = computeOrganizationalReport(input);
+    expect(org.orgStdDev).toBe(0.5);
+    expect(org.orgConsensusLevel).toBe('HIGH');
+  });
+
   it('enforces k-Anonymity merging into OTHER, full suppression, and detects HIDDEN_TALENT', () => {
     const evaluatee = makeUser('u-target', 'Persona Objetivo', 'target@example.test');
     const users = [evaluatee];
