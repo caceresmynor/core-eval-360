@@ -103,6 +103,9 @@ export class ExcelSpreadsheetWriter implements ISpreadsheetWriter {
     const payload: Sheet<Blob>[] = sheets.map((sheet) => ({
       sheet: sheet.name.trim().slice(0, 31) || 'Datos',
       data: toWriteRows(sheet.rows),
+      ...(sheet.columnWidths && sheet.columnWidths.length > 0
+        ? { columns: sheet.columnWidths.map((width) => ({ width })) }
+        : {}),
     }));
 
     const output = writeXlsxFile(payload);

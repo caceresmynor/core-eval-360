@@ -10,6 +10,8 @@ export type SpreadsheetRow = readonly SpreadsheetCellValue[];
 export interface SpreadsheetSheetData {
   readonly name: string;
   readonly rows: readonly SpreadsheetRow[];
+  /** Optional column widths (in characters), one per column, in column order. */
+  readonly columnWidths?: readonly number[];
 }
 
 export interface ISpreadsheetReader {

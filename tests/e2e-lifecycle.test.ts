@@ -261,7 +261,7 @@ describe('QA-01: Full E2E Lifecycle & Multi-Tenant/RBAC Negative Audit', () => {
     expect(sheetNames).toEqual(['ResumenSeguimiento', 'Evaluaciones360']);
     const summaryRows = await reader.readSheetByName(exportedBytes, 'ResumenSeguimiento');
     expect(summaryRows.length).toBe(2); // 1 header + 1 assignment
-    expect(summaryRows[1]?.[1]).toBe('COMPLETED');
+    expect(summaryRows[1]?.[1]).toBe('Completada');
     const exportedRows = await reader.readSheetByName(exportedBytes, 'Evaluaciones360');
     expect(exportedRows.length).toBeGreaterThan(1);
 

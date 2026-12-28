@@ -42,6 +42,7 @@ import { isEvaluateeReportAvailable, type CompetencyProfileMode } from './charts
 import { PolarAreaChart } from './charts/PolarAreaChart';
 import { RadarChart } from './charts/RadarChart';
 import { formatPdiInsight } from './pdi-format';
+import { buildPrintTitle, printWithTitle } from './print-title';
 
 function bandBadgeClass(band: PerformanceBandDto | null): string {
   switch (band) {
@@ -150,7 +151,7 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
         <button
           type="button"
           onClick={() => {
-            window.print();
+            printWithTitle(buildPrintTitle('Resumen_360', report.projectName, report.generatedAt));
           }}
           className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold shadow-xs transition-colors"
         >
@@ -470,7 +471,7 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
         <button
           type="button"
           onClick={() => {
-            window.print();
+            printWithTitle(buildPrintTitle('Reporte_360', report.evaluatee.name, report.generatedAt));
           }}
           className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold shadow-xs transition-colors"
         >
@@ -896,7 +897,7 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
                 {report.developmentInsights.map((insight, idx) => (
                   <li
                     key={`${insight.code}:${insight.competencyId}:${String(idx)}`}
-                    className="print-avoid-break border-brand-border bg-brand-background/50 text-brand-ink flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm print:px-2.5 print:py-1.5 print:text-[11px] print:leading-snug"
+                    className="print-avoid-break border-brand-border bg-brand-background/50 text-brand-ink flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm print:px-2 print:py-1 print:text-[10.5px] print:leading-tight"
                   >
                     <CheckCircle2 className="text-brand-primary mt-0.5 size-4 shrink-0 print:size-3.5" />
                     <span>{formatPdiInsight(insight, johariByCompetency)}</span>
@@ -979,7 +980,7 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
 
           {/* Anonymous Qualitative Feedback (individual blocks avoid break; whole section flows naturally) */}
           {report.qualitativeFeedback.length > 0 && (
-            <section className="print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+            <section className="print-card-compact print-qualitative border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
               <div className="print-avoid-break flex items-center gap-2">
                 <MessageSquareQuote className="text-brand-primary size-5 print:size-4" />
                 <div>
@@ -1005,7 +1006,7 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
                         {group.comments.map((comment, idx) => (
                           <li
                             key={`${group.questionId}:${String(idx)}`}
-                            className="print-avoid-break border-brand-border bg-brand-background/50 text-brand-ink border-l-brand-primary rounded-xl border border-l-4 px-4 py-3 text-sm leading-relaxed print:px-2.5 print:py-1.5 print:text-[11px] print:leading-snug"
+                            className="print-avoid-break border-brand-border bg-brand-background/50 text-brand-ink border-l-brand-primary rounded-xl border border-l-4 px-4 py-3 text-sm leading-relaxed print:px-2 print:py-1 print:text-[10.5px] print:leading-tight"
                           >
                             {`“${comment}”`}
                           </li>

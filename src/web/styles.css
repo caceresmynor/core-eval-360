@@ -388,6 +388,19 @@
     box-shadow: none !important;
   }
 
+  /* Qualitative comments: tighter rhythm so the last open question is not orphaned on a near-empty page */
+  .print-qualitative {
+    margin-top: 0.5rem !important;
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.4rem !important;
+    orphans: 3;
+    widows: 3;
+  }
+
+  .print-qualitative li {
+    margin: 0 !important;
+  }
+
   .print-svg-compact svg {
     max-height: 235px !important;
   }

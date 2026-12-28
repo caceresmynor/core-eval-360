@@ -572,15 +572,15 @@ export function computeOrganizationalReport(input: AnalyticsEngineInput): Projec
     totalAssignments > 0 ? round1((completedAssignments / totalAssignments) * 100) : 0;
 
   const orgRawMean = computeMean(ctx.orgRatingValues);
-  const orgRawStdDev = computePopulationStdDev(ctx.orgRatingValues, orgRawMean ?? undefined);
   const orgOverallMean = orgRawMean !== null ? round2(orgRawMean) : null;
-  const orgStdDev = orgRawStdDev !== null ? round2(orgRawStdDev) : null;
-  const orgConsensusLevel = classifyConsensus(orgRawStdDev);
+  // Global consensus = average of intra-competency sigmas (never a mixed array across competencies).
+  const orgCompetencyStdDevs: number[] = [];
 
   const competencySummary: OrgCompetencySummary[] = ctx.sortedCompetencies.map((comp) => {
     const values = ctx.orgRatingsByCompetency.get(comp.id) ?? [];
     const rawMean = computeMean(values);
     const rawStdDev = computePopulationStdDev(values, rawMean ?? undefined);
+    if (rawStdDev !== null) orgCompetencyStdDevs.push(rawStdDev);
     return {
       competencyId: comp.id,
       name: comp.name,
@@ -593,6 +593,10 @@ export function computeOrganizationalReport(input: AnalyticsEngineInput): Projec
       responseCount: values.length,
     };
   });
+
+  const orgRawStdDev = computeMean(orgCompetencyStdDevs);
+  const orgStdDev = orgRawStdDev !== null ? round2(orgRawStdDev) : null;
+  const orgConsensusLevel = classifyConsensus(orgRawStdDev);
 
   const scoredCompetencies = competencySummary.filter(
     (c): c is OrgCompetencySummary & { mean: number; band: PerformanceBand } =>
@@ -815,7 +819,8 @@ export function computeIndividualReport(
   const weightResolution = resolveEffectiveWeights(ctx.configuredWeights, stats.presentPerspectives);
 
   const overallRawMean = computeMean(stats.othersRatings);
-  const overallRawStdDev = computePopulationStdDev(stats.othersRatings, overallRawMean ?? undefined);
+  // Global consensus = average of intra-competency sigmas (never a mixed array across competencies).
+  const competencyStdDevs: number[] = [];
   const weightedRawMean = stats.weightedMean;
   const selfRawMean = stats.selfMean;
   const primaryScore = weightedRawMean ?? overallRawMean;
@@ -870,6 +875,7 @@ export function computeIndividualReport(
     const compOthersValues = stats.othersRatingsByCompetency.get(comp.id) ?? [];
     const compRawMean = computeMean(compOthersValues);
     const compRawStdDev = computePopulationStdDev(compOthersValues, compRawMean ?? undefined);
+    if (compRawStdDev !== null) competencyStdDevs.push(compRawStdDev);
 
     const compSelfValues = stats.selfRatingsByCompetency.get(comp.id) ?? [];
     const compSelfRawMean = computeMean(compSelfValues);
@@ -973,6 +979,8 @@ export function computeIndividualReport(
       byRelation,
     };
   });
+
+  const overallRawStdDev = computeMean(competencyStdDevs);
 
   // Behavior ranking (individual RATING questions — strictly third-party evaluators)
   const questionRatingsMap = new Map<string, number[]>();
