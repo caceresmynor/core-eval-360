@@ -1,7 +1,8 @@
 import { CheckCircle2, Lock, Send } from 'lucide-react';
 import { Fragment } from 'react';
 
-import type { AssignmentRelationship } from '../../shared/types';
+import { getScaleLabel } from '../../shared/scale-labels';
+import type { AssignmentRelationship, ScaleLabels } from '../../shared/types';
 import { es } from '../i18n/es';
 import type {
   EvaluationCompetencyDto,
@@ -51,6 +52,7 @@ interface MatrixEvaluationViewProps {
   readonly competencies: readonly EvaluationCompetencyDto[];
   readonly questions: readonly EvaluationQuestionDto[];
   readonly assignments: readonly EvaluatorAssignmentDto[];
+  readonly scaleLabels?: ScaleLabels | null;
   readonly onRequestSubmit: (assignment: EvaluatorAssignmentDto) => void;
   readonly submittingId: string | null;
 }
@@ -59,6 +61,7 @@ export function MatrixEvaluationView({
   competencies,
   questions,
   assignments,
+  scaleLabels = null,
   onRequestSubmit,
   submittingId,
 }: MatrixEvaluationViewProps) {
@@ -169,6 +172,11 @@ export function MatrixEvaluationView({
                   className="border-brand-border bg-brand-surface rounded-brand border p-4 shadow-xs"
                 >
                   <div className="border-brand-border border-b pb-3">
+                    {q.behaviorName && (
+                      <p className="text-brand-primary mb-0.5 text-[11px] font-semibold tracking-wide uppercase">
+                        {q.behaviorName}
+                      </p>
+                    )}
                     <p className="text-brand-text text-sm leading-snug font-semibold">
                       {q.prompt}
                       {q.isRequired && (
@@ -192,6 +200,8 @@ export function MatrixEvaluationView({
                       const isCompleted = asgn.status === 'COMPLETED';
                       const entry = answers.get(answerKey(asgn.id, q.id));
                       const highlightedMissing = missingByAssignment.get(asgn.id)?.includes(q.id) ?? false;
+                      const lowText = getScaleLabel(scaleLabels, q.scaleMin);
+                      const highText = getScaleLabel(scaleLabels, q.scaleMax);
 
                       return (
                         <div
@@ -228,12 +238,15 @@ export function MatrixEvaluationView({
                               >
                                 {scale.map((num) => {
                                   const selected = entry?.ratingValue === num;
+                                  const levelLabel = getScaleLabel(scaleLabels, num);
                                   return (
                                     <button
                                       key={num}
                                       type="button"
                                       role="radio"
                                       aria-checked={selected}
+                                      aria-label={levelLabel ? `${String(num)} — ${levelLabel}` : String(num)}
+                                      title={levelLabel ?? undefined}
                                       disabled={isCompleted}
                                       onClick={() => {
                                         setRating(asgn.id, q.id, num);
@@ -250,8 +263,16 @@ export function MatrixEvaluationView({
                                 })}
                               </div>
                               <div className="text-brand-muted mt-1 flex items-center justify-between text-[11px]">
-                                <span>{t.evaluations.scaleLowLabel(q.scaleMin)}</span>
-                                <span>{t.evaluations.scaleHighLabel(q.scaleMax)}</span>
+                                <span>
+                                  {lowText
+                                    ? `${String(q.scaleMin)} · ${lowText}`
+                                    : t.evaluations.scaleLowLabel(q.scaleMin)}
+                                </span>
+                                <span>
+                                  {highText
+                                    ? `${String(q.scaleMax)} · ${highText}`
+                                    : t.evaluations.scaleHighLabel(q.scaleMax)}
+                                </span>
                               </div>
                             </div>
                           ) : (
@@ -392,6 +413,11 @@ export function MatrixEvaluationView({
                           scope="row"
                           className="border-brand-border bg-brand-surface sticky left-0 z-10 border-r px-4 py-3.5 text-sm font-normal shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)]"
                         >
+                          {q.behaviorName && (
+                            <p className="text-brand-primary mb-0.5 text-[11px] font-semibold tracking-wide uppercase">
+                              {q.behaviorName}
+                            </p>
+                          )}
                           <p className="text-brand-text leading-snug font-medium">
                             {q.prompt}
                             {q.isRequired && (
@@ -415,6 +441,8 @@ export function MatrixEvaluationView({
                           const entry = answers.get(answerKey(asgn.id, q.id));
                           const highlightedMissing =
                             missingByAssignment.get(asgn.id)?.includes(q.id) ?? false;
+                          const lowText = getScaleLabel(scaleLabels, q.scaleMin);
+                          const highText = getScaleLabel(scaleLabels, q.scaleMax);
 
                           return (
                             <td
@@ -436,12 +464,17 @@ export function MatrixEvaluationView({
                                   >
                                     {scale.map((num) => {
                                       const selected = entry?.ratingValue === num;
+                                      const levelLabel = getScaleLabel(scaleLabels, num);
                                       return (
                                         <button
                                           key={num}
                                           type="button"
                                           role="radio"
                                           aria-checked={selected}
+                                          aria-label={
+                                            levelLabel ? `${String(num)} — ${levelLabel}` : String(num)
+                                          }
+                                          title={levelLabel ?? undefined}
                                           disabled={isCompleted}
                                           onClick={() => {
                                             setRating(asgn.id, q.id, num);
@@ -458,8 +491,16 @@ export function MatrixEvaluationView({
                                     })}
                                   </div>
                                   <div className="text-brand-muted mt-1 flex items-center justify-between text-[10px]">
-                                    <span>{t.evaluations.scaleLowLabel(q.scaleMin)}</span>
-                                    <span>{t.evaluations.scaleHighLabel(q.scaleMax)}</span>
+                                    <span>
+                                      {lowText
+                                        ? `${String(q.scaleMin)} · ${lowText}`
+                                        : t.evaluations.scaleLowLabel(q.scaleMin)}
+                                    </span>
+                                    <span>
+                                      {highText
+                                        ? `${String(q.scaleMax)} · ${highText}`
+                                        : t.evaluations.scaleHighLabel(q.scaleMax)}
+                                    </span>
                                   </div>
                                 </div>
                               ) : (

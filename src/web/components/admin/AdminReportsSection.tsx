@@ -839,6 +839,87 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
             </div>
           </section>
 
+          {/* Level 2: Observable Behaviors Breakdown (grouped by Competency, shown only when behaviors exist) */}
+          {report.competencies.some((c) => (c.behaviorMetrics?.length ?? 0) > 0) && (
+            <section className="print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+              <div className="print-avoid-break">
+                <h3 className="text-brand-ink text-base font-semibold print:text-sm">
+                  {r.behaviorsBreakdownTitle}
+                </h3>
+                <p className="text-brand-muted mt-0.5 text-xs print:text-[10px]">
+                  {r.behaviorsBreakdownSubtitle}
+                </p>
+              </div>
+
+              <div className="mt-4 space-y-4 print:mt-2 print:space-y-2">
+                {report.competencies
+                  .filter((comp) => (comp.behaviorMetrics?.length ?? 0) > 0)
+                  .map((comp) => (
+                    <div key={comp.competencyId} className="space-y-2 print:space-y-1">
+                      <div className="print-avoid-break border-brand-border flex flex-wrap items-center justify-between gap-2 border-b pb-1.5 print:pb-1">
+                        <h4 className="text-brand-ink text-sm font-semibold print:text-xs">{comp.name}</h4>
+                        {comp.targetScore !== undefined && comp.targetScore !== null && (
+                          <span className="inline-flex items-center rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-900 dark:border-rose-700 dark:bg-rose-950/60 dark:text-rose-100 print:text-[10px]">
+                            {`${r.behaviorsColTarget} ≥ ${Number.isInteger(comp.targetScore) ? String(comp.targetScore) : comp.targetScore.toFixed(1)}`}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-2 print:space-y-1">
+                        {(comp.behaviorMetrics ?? []).map((beh) => (
+                          <div
+                            key={beh.behaviorId}
+                            className="print-avoid-break border-brand-border bg-brand-background/50 flex flex-col gap-2 rounded-xl border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-center print:justify-between print:px-2.5 print:py-1.5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="text-brand-ink text-xs font-medium sm:text-sm print:text-[11px]">
+                                {beh.behaviorName}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tabular-nums sm:shrink-0 print:gap-1 print:text-[10px]">
+                              <span className="border-brand-primary/30 bg-brand-accent-soft text-brand-accent-text inline-flex items-center rounded-full border px-2 py-0.5 font-bold">
+                                {`${r.behaviorsColScore360}: ${beh.weightedMean !== null ? beh.weightedMean.toFixed(2) : '—'}`}
+                              </span>
+                              {beh.selfMean !== null && (
+                                <span className="inline-flex items-center rounded-full border border-cyan-300 bg-cyan-50 px-2 py-0.5 text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-100">
+                                  {`${r.behaviorsColSelf}: ${beh.selfMean.toFixed(2)}`}
+                                </span>
+                              )}
+                              {beh.orgMean !== null && (
+                                <span className="border-brand-border bg-brand-surface text-brand-muted inline-flex items-center rounded-full border px-2 py-0.5">
+                                  {`${r.behaviorsColOrg}: ${beh.orgMean.toFixed(2)}`}
+                                </span>
+                              )}
+                              {beh.targetScore !== null && (
+                                <span className="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
+                                  {`${r.behaviorsColTarget}: ${Number.isInteger(beh.targetScore) ? String(beh.targetScore) : beh.targetScore.toFixed(1)}`}
+                                </span>
+                              )}
+                              {beh.meetsTarget !== null && (
+                                <span
+                                  className={`inline-flex items-center rounded-full border px-2 py-0.5 font-bold ${
+                                    beh.meetsTarget
+                                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-100'
+                                      : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100'
+                                  }`}
+                                >
+                                  {beh.meetsTarget ? r.behaviorMeetsTarget : r.behaviorBelowTarget}
+                                  {beh.deltaVsTarget !== null
+                                    ? ` (${beh.deltaVsTarget >= 0 ? '+' : ''}${beh.deltaVsTarget.toFixed(2)})`
+                                    : ''}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </section>
+          )}
+
           {/* Perspective Divergence Alerts */}
           {report.perspectiveAlerts.length > 0 && (
             <section className="print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">

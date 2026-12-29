@@ -8,6 +8,7 @@ import type {
   ProjectStatus,
   QuestionnaireQuestionType,
   QuestionType,
+  ScaleLabels,
   TenantBranding,
   UserRole,
   WeightedPerspectiveKey,
@@ -45,10 +46,13 @@ export interface DemoUsersResponse {
 export interface EvaluationQuestionDto {
   readonly id: string;
   readonly competencyId: string;
+  readonly behaviorId?: string | null;
+  readonly behaviorName?: string | null;
   readonly prompt: string;
   readonly type: QuestionType;
   readonly scaleMin: number;
   readonly scaleMax: number;
+  readonly targetScore?: number | null;
   readonly isRequired: boolean;
   readonly displayOrder: number;
 }
@@ -89,8 +93,10 @@ export interface EvaluatorProjectDto {
   readonly name: string;
   readonly description: string | null;
   readonly status: ProjectStatus;
+  readonly scaleLabels?: ScaleLabels | null;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
+  readonly competencies?: readonly EvaluationCompetencyDto[];
   readonly assignments: readonly EvaluatorAssignmentDto[];
 }
 
@@ -130,6 +136,7 @@ export interface AdminProjectSummaryDto {
   readonly description: string | null;
   readonly status: ProjectStatus;
   readonly weights?: PerspectiveWeights;
+  readonly scaleLabels?: ScaleLabels | null;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
   readonly createdAt: number;
@@ -342,6 +349,24 @@ export interface CompetencyRelationScoreDto {
   readonly count: number;
 }
 
+export interface BehaviorMetricDto {
+  readonly behaviorId: string;
+  readonly behaviorName: string;
+  readonly competencyId: string;
+  readonly competencyName: string;
+  readonly sortOrder: number;
+  readonly weightedMean: number | null;
+  readonly selfMean: number | null;
+  readonly orgMean: number | null;
+  readonly deltaVsOrg: number | null;
+  readonly stdDev: number | null;
+  readonly targetScore: number | null;
+  readonly deltaVsTarget: number | null;
+  readonly meetsTarget: boolean | null;
+  readonly responseCount: number;
+  readonly byRelation: readonly CompetencyRelationScoreDto[];
+}
+
 export interface IndividualCompetencyMetricDto {
   readonly competencyId: string;
   readonly name: string;
@@ -355,8 +380,11 @@ export interface IndividualCompetencyMetricDto {
   readonly stdDev: number | null;
   readonly consensusLevel: ConsensusLevelDto | null;
   readonly band: PerformanceBandDto | null;
+  readonly targetScore?: number | null;
+  readonly deltaVsTarget?: number | null;
   readonly responseCount: number;
   readonly byRelation: readonly CompetencyRelationScoreDto[];
+  readonly behaviorMetrics?: readonly BehaviorMetricDto[];
 }
 
 export interface JohariInsightDto {
@@ -418,6 +446,7 @@ export interface IndividualAnalyticsReportDto {
   readonly totalAssignments: number;
   readonly scaleMin: number;
   readonly scaleMax: number;
+  readonly scaleLabels?: ScaleLabels | null;
   readonly anonymityThreshold: AnonymityThresholdDto;
   readonly anonymityApplied: boolean;
   readonly configuredWeights?: PerspectiveWeights;
@@ -437,6 +466,7 @@ export interface IndividualAnalyticsReportDto {
   readonly overallBand: PerformanceBandDto | null;
   readonly relationGroups: readonly RelationGroupSummaryDto[];
   readonly competencies: readonly IndividualCompetencyMetricDto[];
+  readonly behaviorMetrics?: readonly BehaviorMetricDto[];
   readonly johariInsights?: readonly JohariInsightDto[];
   readonly perspectiveAlerts: readonly PerspectiveAlertDto[];
   readonly topStrengths: readonly BehaviorRankingItemDto[];
@@ -451,6 +481,7 @@ export interface CreateAdminProjectPayload {
   readonly status?: 'DRAFT' | 'ACTIVE';
   readonly loadStandardTemplate?: boolean;
   readonly weights?: PerspectiveWeights;
+  readonly scaleLabels?: ScaleLabels | null;
 }
 
 export interface CreateAdminProjectResponse {
@@ -460,11 +491,37 @@ export interface CreateAdminProjectResponse {
     readonly description: string | null;
     readonly status: ProjectStatus;
     readonly weights?: PerspectiveWeights;
+    readonly scaleLabels?: ScaleLabels | null;
     readonly createdAt: number;
   };
   readonly templateLoaded: {
     readonly competenciesCreated: number;
+    readonly behaviorsCreated?: number;
     readonly questionsCreated: number;
+  };
+}
+
+export interface CloneAdminProjectPayload {
+  readonly name: string;
+  readonly description?: string | null;
+  readonly status?: 'DRAFT' | 'ACTIVE';
+}
+
+export interface CloneAdminProjectResponse {
+  readonly project: {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string | null;
+    readonly status: ProjectStatus;
+    readonly weights?: PerspectiveWeights;
+    readonly scaleLabels?: ScaleLabels | null;
+    readonly createdAt: number;
+  };
+  readonly cloned: {
+    readonly sourceProjectId: string;
+    readonly competenciesCloned: number;
+    readonly behaviorsCloned: number;
+    readonly questionsCloned: number;
   };
 }
 
@@ -473,6 +530,7 @@ export interface UpdateAdminProjectPayload {
   readonly description?: string | null;
   readonly status?: ProjectStatus;
   readonly weights?: PerspectiveWeights;
+  readonly scaleLabels?: ScaleLabels | null;
 }
 
 export interface UpdateAdminProjectResponse {
@@ -482,17 +540,31 @@ export interface UpdateAdminProjectResponse {
     readonly description: string | null;
     readonly status: ProjectStatus;
     readonly weights?: PerspectiveWeights;
+    readonly scaleLabels?: ScaleLabels | null;
   };
+}
+
+export interface QuestionnaireBehaviorDto {
+  readonly id: string;
+  readonly competencyId: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly sortOrder: number;
+  readonly questionCount: number;
+  readonly answerCount: number;
+  readonly hasAnswers: boolean;
 }
 
 export interface QuestionnaireQuestionDto {
   readonly id: string;
   readonly competencyId: string;
+  readonly behaviorId: string | null;
   readonly prompt: string;
   readonly type: QuestionnaireQuestionType;
   readonly storageType: QuestionType;
   readonly scaleMin: number;
   readonly scaleMax: number;
+  readonly targetScore: number | null;
   readonly required: boolean;
   readonly sortOrder: number;
   readonly answerCount: number;
@@ -506,6 +578,7 @@ export interface QuestionnaireCompetencyDto {
   readonly sortOrder: number;
   readonly answerCount: number;
   readonly hasAnswers: boolean;
+  readonly behaviors: readonly QuestionnaireBehaviorDto[];
   readonly questions: readonly QuestionnaireQuestionDto[];
 }
 
@@ -515,9 +588,11 @@ export interface ProjectQuestionnaireResponse {
     readonly name: string;
     readonly description: string | null;
     readonly status: ProjectStatus;
+    readonly scaleLabels?: ScaleLabels | null;
   };
   readonly competencies: readonly QuestionnaireCompetencyDto[];
   readonly totalCompetencies: number;
+  readonly totalBehaviors: number;
   readonly totalQuestions: number;
 }
 
@@ -533,11 +608,25 @@ export interface UpdateCompetencyPayload {
   readonly sortOrder?: number;
 }
 
+export interface CreateBehaviorPayload {
+  readonly name: string;
+  readonly description?: string | null;
+  readonly sortOrder?: number;
+}
+
+export interface UpdateBehaviorPayload {
+  readonly name?: string;
+  readonly description?: string | null;
+  readonly sortOrder?: number;
+}
+
 export interface CreateQuestionPayload {
   readonly prompt: string;
   readonly type: QuestionnaireQuestionType;
   readonly scaleMin?: number;
   readonly scaleMax?: number;
+  readonly behaviorId?: string | null;
+  readonly targetScore?: number | null;
   readonly required?: boolean;
   readonly sortOrder?: number;
 }
@@ -547,6 +636,8 @@ export interface UpdateQuestionPayload {
   readonly type?: QuestionnaireQuestionType;
   readonly scaleMin?: number;
   readonly scaleMax?: number;
+  readonly behaviorId?: string | null;
+  readonly targetScore?: number | null;
   readonly required?: boolean;
   readonly sortOrder?: number;
 }

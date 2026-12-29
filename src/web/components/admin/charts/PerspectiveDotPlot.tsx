@@ -67,7 +67,11 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
   }
 
   const presentRelations = new Set<AssignmentRelationship>();
+  let hasAnyTarget = false;
   for (const comp of competencies) {
+    if (comp.targetScore !== undefined && comp.targetScore !== null) {
+      hasAnyTarget = true;
+    }
     for (const rel of comp.byRelation) {
       presentRelations.add(rel.relation);
     }
@@ -78,6 +82,7 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
       <div className="space-y-3.5 print:space-y-1.5">
         {competencies.map((comp) => {
           const weightedScore = comp.weightedMean ?? comp.mean;
+          const targetScore = comp.targetScore ?? null;
           const allPoints: number[] = [
             ...comp.byRelation.map((r) => r.mean),
             ...(weightedScore !== null ? [weightedScore] : []),
@@ -107,6 +112,11 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
                       {`360°: ${weightedScore.toFixed(2)}`}
                     </span>
                   )}
+                  {targetScore !== null && (
+                    <span className="inline-flex items-center rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 font-semibold text-rose-900 dark:border-rose-700 dark:bg-rose-950/60 dark:text-rose-100">
+                      {`Meta: ${Number.isInteger(targetScore) ? String(targetScore) : targetScore.toFixed(1)}`}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -117,7 +127,7 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
                 className="block h-auto w-full print:max-h-5"
               >
                 <title>
-                  {`${comp.name} — ${comp.byRelation.map((r) => `${relationLabel(r.relation)} ${r.mean.toFixed(2)}`).join(' · ')}${weightedScore !== null ? ` · 360° ${weightedScore.toFixed(2)}` : ''}`}
+                  {`${comp.name} — ${comp.byRelation.map((r) => `${relationLabel(r.relation)} ${r.mean.toFixed(2)}`).join(' · ')}${weightedScore !== null ? ` · 360° ${weightedScore.toFixed(2)}` : ''}${targetScore !== null ? ` · ${es.admin.reports.dotPlotTargetLegend} ${targetScore.toFixed(2)}` : ''}`}
                 </title>
 
                 {/* Base track */}
@@ -146,6 +156,22 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
                     />
                   );
                 })}
+
+                {/* Expected profile reference marker ("Perfil esperado") */}
+                {targetScore !== null && (
+                  <g data-dot-target="true">
+                    <line
+                      x1={scoreToX(targetScore, scaleMin, scaleMax)}
+                      y1={2}
+                      x2={scoreToX(targetScore, scaleMin, scaleMax)}
+                      y2={SVG_HEIGHT - 2}
+                      className="stroke-rose-600 dark:stroke-rose-400"
+                      strokeWidth={1.75}
+                      strokeDasharray="3 2"
+                    />
+                    <title>{`${es.admin.reports.dotPlotTargetLegend}: ${targetScore.toFixed(2)}`}</title>
+                  </g>
+                )}
 
                 {/* Range connector between lowest and highest perception */}
                 {minScore !== null && maxScore !== null && maxScore > minScore && (
@@ -295,6 +321,23 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
           </svg>
           {es.admin.reports.dotPlotWeightedLegend}
         </span>
+
+        {hasAnyTarget && (
+          <span className="inline-flex items-center gap-1.5 font-medium text-rose-700 dark:text-rose-300">
+            <svg viewBox="0 0 14 14" aria-hidden="true" className="size-3 shrink-0">
+              <line
+                x1={7}
+                y1={1}
+                x2={7}
+                y2={13}
+                className="stroke-rose-600 dark:stroke-rose-400"
+                strokeWidth={2}
+                strokeDasharray="3 2"
+              />
+            </svg>
+            {es.admin.reports.dotPlotTargetLegend}
+          </span>
+        )}
 
         {presentRelations.has('SELF') && (
           <span className="text-brand-muted inline-flex items-center gap-1.5 font-medium">

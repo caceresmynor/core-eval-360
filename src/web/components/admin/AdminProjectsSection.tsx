@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Clock,
   Copy,
+  CopyPlus,
   Download,
   ExternalLink,
   FolderKanban,
@@ -19,14 +20,22 @@ import {
   RefreshCw,
   Scale,
   Send,
+  SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import {
+  AGREEMENT_SCALE_LABELS_5,
+  FREQUENCY_SCALE_LABELS_7,
+  normalizeScaleLabels,
+  VALID_SCALE_KEYS,
+} from '../../../shared/scale-labels';
 import type {
   AssignmentRelationship,
   PerspectiveWeights,
   ProjectStatus,
+  ScaleLabels,
   WeightedPerspectiveKey,
 } from '../../../shared/types';
 import {
@@ -145,6 +154,18 @@ export function AdminProjectsSection({
     readonly type: 'success' | 'error';
     readonly message: string;
   } | null>(null);
+  const [cloneOpenForProjectId, setCloneOpenForProjectId] = useState<string | null>(null);
+  const [cloneName, setCloneName] = useState('');
+  const [cloneDesc, setCloneDesc] = useState('');
+  const [cloneStatus, setCloneStatus] = useState<'DRAFT' | 'ACTIVE'>('DRAFT');
+  const [scaleLabelsDraft, setScaleLabelsDraft] = useState<{
+    readonly projectId: string;
+    readonly labels: Readonly<Record<string, string>>;
+  } | null>(null);
+  const [scaleLabelsFeedback, setScaleLabelsFeedback] = useState<{
+    readonly type: 'success' | 'error';
+    readonly message: string;
+  } | null>(null);
   const [issuedResult, setIssuedResult] = useState<IssueProjectMagicLinksResponse | null>(null);
   const [distributionNotice, setDistributionNotice] = useState<string | null>(null);
   const [copiedEvaluatorId, setCopiedEvaluatorId] = useState<string | null>(null);
@@ -232,6 +253,66 @@ export function AdminProjectsSection({
       setWeightsFeedback({
         type: 'error',
         message: error instanceof ApiClientError ? error.message : es.admin.projects.weights.saveError,
+      });
+    },
+  });
+
+  const cloneProjectMutation = useMutation({
+    mutationFn: (vars: {
+      readonly sourceProjectId: string;
+      readonly name: string;
+      readonly description: string | null;
+      readonly status: 'DRAFT' | 'ACTIVE';
+    }) =>
+      apiClient.cloneAdminProject(vars.sourceProjectId, {
+        name: vars.name,
+        description: vars.description,
+        status: vars.status,
+      }),
+    onSuccess: (result) => {
+      setCloneOpenForProjectId(null);
+      setCloneName('');
+      setCloneDesc('');
+      setCloneStatus('DRAFT');
+      setSelectedProjectId(result.project.id);
+      setExportFeedback({
+        type: 'success',
+        message: es.admin.projects.clone.success(
+          result.project.name,
+          result.cloned.competenciesCloned,
+          result.cloned.behaviorsCloned,
+          result.cloned.questionsCloned,
+        ),
+      });
+      void qc.invalidateQueries({ queryKey: ['admin-projects'] });
+      void qc.invalidateQueries({ queryKey: ['admin-questionnaire'] });
+    },
+    onError: (error) => {
+      setExportFeedback({
+        type: 'error',
+        message: error instanceof ApiClientError ? error.message : es.admin.projects.clone.error,
+      });
+    },
+  });
+
+  const updateScaleLabelsMutation = useMutation({
+    mutationFn: (vars: { readonly projectId: string; readonly scaleLabels: ScaleLabels | null }) =>
+      apiClient.updateAdminProject(vars.projectId, { scaleLabels: vars.scaleLabels }),
+    onSuccess: (result) => {
+      setScaleLabelsDraft(null);
+      setScaleLabelsFeedback({
+        type: 'success',
+        message: es.admin.projects.scaleLabels.saveSuccess,
+      });
+      void qc.invalidateQueries({ queryKey: ['admin-projects'] });
+      void qc.invalidateQueries({ queryKey: ['admin-project-detail', result.project.id] });
+      void qc.invalidateQueries({ queryKey: ['admin-questionnaire'] });
+      void qc.invalidateQueries({ queryKey: ['my-evaluations'] });
+    },
+    onError: (error) => {
+      setScaleLabelsFeedback({
+        type: 'error',
+        message: error instanceof ApiClientError ? error.message : es.admin.projects.scaleLabels.saveError,
       });
     },
   });
@@ -830,24 +911,153 @@ export function AdminProjectsSection({
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleExportProject(detail);
-                  }}
-                  disabled={exportingProjectId === detail.id}
-                  className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors disabled:opacity-60"
-                >
-                  {exportingProjectId === detail.id ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Download className="size-4" />
+                <div className="flex flex-wrap items-center gap-2">
+                  {canManageProjects && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportFeedback(null);
+                        if (cloneOpenForProjectId === detail.id) {
+                          setCloneOpenForProjectId(null);
+                        } else {
+                          setCloneOpenForProjectId(detail.id);
+                          setCloneName(`${detail.name} (Copia)`);
+                          setCloneDesc(detail.description ?? '');
+                          setCloneStatus('DRAFT');
+                        }
+                      }}
+                      className="border-brand-border bg-brand-background text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors"
+                    >
+                      <CopyPlus className="size-4" />
+                      {es.admin.projects.clone.button}
+                    </button>
                   )}
-                  {exportingProjectId === detail.id
-                    ? es.admin.projects.exporting
-                    : es.admin.projects.exportButton}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleExportProject(detail);
+                    }}
+                    disabled={exportingProjectId === detail.id}
+                    className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors disabled:opacity-60"
+                  >
+                    {exportingProjectId === detail.id ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Download className="size-4" />
+                    )}
+                    {exportingProjectId === detail.id
+                      ? es.admin.projects.exporting
+                      : es.admin.projects.exportButton}
+                  </button>
+                </div>
               </div>
+
+              {/* Inline Clone Project Panel (ADMIN only) */}
+              {canManageProjects && cloneOpenForProjectId === detail.id && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (cloneName.trim().length < 2) return;
+                    cloneProjectMutation.mutate({
+                      sourceProjectId: detail.id,
+                      name: cloneName.trim(),
+                      description: cloneDesc.trim() || null,
+                      status: cloneStatus,
+                    });
+                  }}
+                  className="border-brand-primary/30 bg-brand-accent-soft/30 space-y-3.5 rounded-2xl border p-4 sm:p-5"
+                >
+                  <div>
+                    <h4 className="text-brand-ink flex items-center gap-2 text-sm font-semibold">
+                      <CopyPlus className="text-brand-primary size-4" />
+                      {es.admin.projects.clone.modalTitle}
+                    </h4>
+                    <p className="text-brand-muted mt-1 text-xs">{es.admin.projects.clone.modalSubtitle}</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="clone-project-name"
+                        className="text-brand-ink block text-xs font-medium"
+                      >
+                        {es.admin.projects.clone.nameLabel}
+                      </label>
+                      <input
+                        id="clone-project-name"
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={160}
+                        value={cloneName}
+                        onChange={(e) => {
+                          setCloneName(e.target.value);
+                        }}
+                        placeholder={es.admin.projects.clone.namePlaceholder}
+                        className="border-brand-border bg-brand-surface text-brand-ink focus:border-brand-primary mt-1 min-h-11 w-full rounded-xl border px-3 text-sm outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="clone-project-status"
+                        className="text-brand-ink block text-xs font-medium"
+                      >
+                        {es.admin.projects.clone.initialStatusLabel}
+                      </label>
+                      <select
+                        id="clone-project-status"
+                        value={cloneStatus}
+                        onChange={(e) => {
+                          setCloneStatus(e.target.value === 'ACTIVE' ? 'ACTIVE' : 'DRAFT');
+                        }}
+                        className="border-brand-border bg-brand-surface text-brand-ink focus:border-brand-primary mt-1 min-h-11 w-full rounded-xl border px-3 text-sm outline-none"
+                      >
+                        <option value="DRAFT">{es.admin.projects.statusLabels.DRAFT}</option>
+                        <option value="ACTIVE">{es.admin.projects.statusLabels.ACTIVE}</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="clone-project-desc" className="text-brand-ink block text-xs font-medium">
+                      {es.admin.projects.clone.descriptionLabel}
+                    </label>
+                    <input
+                      id="clone-project-desc"
+                      type="text"
+                      maxLength={1000}
+                      value={cloneDesc}
+                      onChange={(e) => {
+                        setCloneDesc(e.target.value);
+                      }}
+                      className="border-brand-border bg-brand-surface text-brand-ink focus:border-brand-primary mt-1 min-h-11 w-full rounded-xl border px-3 text-sm outline-none"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCloneOpenForProjectId(null);
+                      }}
+                      className="border-brand-border bg-brand-surface text-brand-muted hover:text-brand-ink inline-flex min-h-10 items-center rounded-xl border px-3.5 text-xs font-medium"
+                    >
+                      {es.admin.projects.cancel}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={cloneProjectMutation.isPending || cloneName.trim().length < 2}
+                      className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold disabled:opacity-60"
+                    >
+                      {cloneProjectMutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
+                      {cloneProjectMutation.isPending
+                        ? es.admin.projects.clone.cloning
+                        : es.admin.projects.clone.submit}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {/* Perspective Weighting Editor (ADMIN only) */}
               {canManageProjects &&
@@ -1012,6 +1222,155 @@ export function AdminProjectsSection({
                             <AlertCircle className="size-4 shrink-0" />
                           )}
                           <span>{weightsFeedback.message}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+              {/* Custom Scale Labels Editor (ADMIN only) */}
+              {canManageProjects &&
+                (() => {
+                  const serverLabels = detail.scaleLabels ?? {};
+                  const activeLabels =
+                    scaleLabelsDraft?.projectId === detail.id ? scaleLabelsDraft.labels : serverLabels;
+                  const sCopy = es.admin.projects.scaleLabels;
+                  const normalizedServer = JSON.stringify(normalizeScaleLabels(serverLabels));
+                  const normalizedActive = JSON.stringify(normalizeScaleLabels(activeLabels));
+                  const isDirty = normalizedServer !== normalizedActive;
+
+                  const setLabelForKey = (key: string, value: string) => {
+                    setScaleLabelsFeedback(null);
+                    const nextEntries = VALID_SCALE_KEYS.map((k): [string, string] => [
+                      k,
+                      k === key ? value : (new Map(Object.entries(activeLabels)).get(k) ?? ''),
+                    ]);
+                    setScaleLabelsDraft({
+                      projectId: detail.id,
+                      labels: Object.fromEntries(nextEntries),
+                    });
+                  };
+
+                  const activeMap = new Map(Object.entries(activeLabels));
+
+                  return (
+                    <div className="border-brand-border bg-brand-bg/60 space-y-3.5 rounded-2xl border p-4 sm:p-5">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                          <h4 className="text-brand-ink flex items-center gap-2 text-sm font-semibold">
+                            <SlidersHorizontal className="text-brand-primary size-4" />
+                            {sCopy.title}
+                          </h4>
+                          <p className="text-brand-muted mt-1 text-xs">{sCopy.subtitle}</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-brand-muted sr-only">{sCopy.presetsLabel}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setScaleLabelsFeedback(null);
+                              setScaleLabelsDraft({
+                                projectId: detail.id,
+                                labels: { ...FREQUENCY_SCALE_LABELS_7 },
+                              });
+                            }}
+                            className="border-brand-border bg-brand-surface text-brand-muted hover:border-brand-primary/50 hover:text-brand-ink min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-colors"
+                          >
+                            {sCopy.presetFrequency7}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setScaleLabelsFeedback(null);
+                              setScaleLabelsDraft({
+                                projectId: detail.id,
+                                labels: { ...AGREEMENT_SCALE_LABELS_5 },
+                              });
+                            }}
+                            className="border-brand-border bg-brand-surface text-brand-muted hover:border-brand-primary/50 hover:text-brand-ink min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-colors"
+                          >
+                            {sCopy.presetAgreement5}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setScaleLabelsFeedback(null);
+                              setScaleLabelsDraft({
+                                projectId: detail.id,
+                                labels: {},
+                              });
+                            }}
+                            className="border-brand-border bg-brand-surface text-brand-muted hover:border-brand-danger/50 hover:text-brand-danger min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-colors"
+                          >
+                            {sCopy.clearPreset}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                        {VALID_SCALE_KEYS.map((level) => (
+                          <div
+                            key={level}
+                            className="border-brand-border bg-brand-surface rounded-xl border p-2"
+                          >
+                            <label
+                              htmlFor={`scale-label-${level}`}
+                              className="text-brand-muted block text-[11px] font-semibold"
+                            >
+                              {sCopy.levelLabel(level)}
+                            </label>
+                            <input
+                              id={`scale-label-${level}`}
+                              type="text"
+                              maxLength={48}
+                              value={activeMap.get(level) ?? ''}
+                              onChange={(e) => {
+                                setLabelForKey(level, e.target.value);
+                              }}
+                              placeholder={sCopy.placeholder}
+                              className="border-brand-border bg-brand-background text-brand-ink focus:border-brand-primary mt-1 min-h-9 w-full rounded-lg border px-2 text-xs outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-brand-muted text-[11px]">{sCopy.emptyHint}</p>
+                        <button
+                          type="button"
+                          disabled={!isDirty || updateScaleLabelsMutation.isPending}
+                          onClick={() => {
+                            setScaleLabelsFeedback(null);
+                            updateScaleLabelsMutation.mutate({
+                              projectId: detail.id,
+                              scaleLabels: normalizeScaleLabels(activeLabels),
+                            });
+                          }}
+                          className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {updateScaleLabelsMutation.isPending && (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          )}
+                          {updateScaleLabelsMutation.isPending ? sCopy.saving : sCopy.saveButton}
+                        </button>
+                      </div>
+
+                      {scaleLabelsFeedback && (
+                        <div
+                          role="status"
+                          className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                            scaleLabelsFeedback.type === 'success'
+                              ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
+                              : 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger'
+                          }`}
+                        >
+                          {scaleLabelsFeedback.type === 'success' ? (
+                            <CheckCircle2 className="size-4 shrink-0" />
+                          ) : (
+                            <AlertCircle className="size-4 shrink-0" />
+                          )}
+                          <span>{scaleLabelsFeedback.message}</span>
                         </div>
                       )}
                     </div>
