@@ -22,6 +22,7 @@ function toProject(row: typeof projects.$inferSelect): Project {
     description: row.description,
     status: row.status as ProjectStatus,
     weightsJson: row.weightsJson,
+    scaleLabelsJson: row.scaleLabelsJson,
     startsAt: row.startsAt,
     endsAt: row.endsAt,
     createdAt: row.createdAt,
@@ -99,6 +100,7 @@ export class D1ProjectRepository implements IProjectRepository {
       description: input.description ?? null,
       status: input.status ?? 'ACTIVE',
       weightsJson: input.weightsJson ?? null,
+      scaleLabelsJson: input.scaleLabelsJson ?? null,
       startsAt: input.startsAt ?? null,
       endsAt: input.endsAt ?? null,
       createdAt: input.now,
@@ -118,6 +120,7 @@ export class D1ProjectRepository implements IProjectRepository {
     if (input.description !== undefined) patch.description = input.description;
     if (input.status !== undefined) patch.status = input.status;
     if (input.weightsJson !== undefined) patch.weightsJson = input.weightsJson;
+    if (input.scaleLabelsJson !== undefined) patch.scaleLabelsJson = input.scaleLabelsJson;
 
     const rows = await this.db
       .update(projects)

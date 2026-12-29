@@ -7,6 +7,7 @@ import {
   answers,
   assignments,
   auditLogs,
+  behaviors,
   competencies,
   magicLinkTokens,
   projects,
@@ -92,6 +93,7 @@ export class D1TenantRepository implements ITenantRepository {
     await this.db.delete(answers).where(eq(answers.tenantId, tenantId));
     await this.db.delete(assignments).where(eq(assignments.tenantId, tenantId));
     await this.db.delete(questions).where(eq(questions.tenantId, tenantId));
+    await this.db.delete(behaviors).where(eq(behaviors.tenantId, tenantId));
     await this.db.delete(competencies).where(eq(competencies.tenantId, tenantId));
     await this.db.delete(projects).where(eq(projects.tenantId, tenantId));
     await this.db.delete(magicLinkTokens).where(eq(magicLinkTokens.tenantId, tenantId));

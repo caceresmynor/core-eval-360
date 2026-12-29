@@ -1,11 +1,13 @@
 import { getBrandPaletteHex, resolveTenantBranding } from '../../shared/branding';
 import { AUTH } from '../../shared/constants';
+import { resolveProjectScaleLabels } from '../../shared/scale-labels';
 import type {
   AssignmentRelationship,
   AssignmentStatus,
   DistributionChannel,
   PerspectiveWeights,
   ProjectStatus,
+  ScaleLabels,
   UserRole,
 } from '../../shared/types';
 import { resolveProjectWeights } from '../../shared/weights';
@@ -51,6 +53,7 @@ export interface AdminProjectSummary {
   readonly description: string | null;
   readonly status: ProjectStatus;
   readonly weights: PerspectiveWeights;
+  readonly scaleLabels: ScaleLabels | null;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
   readonly createdAt: number;
@@ -161,6 +164,7 @@ export class AdminProjectService {
         description: p.description,
         status: p.status,
         weights: resolveProjectWeights(p.weightsJson),
+        scaleLabels: resolveProjectScaleLabels(p.scaleLabelsJson),
         startsAt: p.startsAt,
         endsAt: p.endsAt,
         createdAt: p.createdAt,
@@ -246,6 +250,7 @@ export class AdminProjectService {
       description: project.description,
       status: project.status,
       weights: resolveProjectWeights(project.weightsJson),
+      scaleLabels: resolveProjectScaleLabels(project.scaleLabelsJson),
       startsAt: project.startsAt,
       endsAt: project.endsAt,
       createdAt: project.createdAt,

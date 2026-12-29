@@ -182,12 +182,19 @@ export const updateTenantBrandingBodySchema = z.strictObject({
   themePalette: brandThemePaletteSchema,
 });
 
+export const scaleLabelsSchema = z
+  .record(z.string().regex(/^[1-7]$/), z.string().trim().min(1).max(48))
+  .refine((labels) => Object.keys(labels).length > 0, {
+    error: 'Debes definir al menos una etiqueta de escala o enviar null para limpiar.',
+  });
+
 export const adminCreateProjectBodySchema = z.strictObject({
   name: z.string().trim().min(2).max(160),
   description: z.string().trim().max(1_000).nullable().optional(),
   status: z.enum(['DRAFT', 'ACTIVE']).optional(),
   loadStandardTemplate: z.boolean().optional(),
   weights: perspectiveWeightsSchema.optional(),
+  scaleLabels: scaleLabelsSchema.nullable().optional(),
 });
 
 export const adminUpdateProjectBodySchema = z
@@ -196,17 +203,25 @@ export const adminUpdateProjectBodySchema = z
     description: z.string().trim().max(1_000).nullable().optional(),
     status: projectStatusSchema.optional(),
     weights: perspectiveWeightsSchema.optional(),
+    scaleLabels: scaleLabelsSchema.nullable().optional(),
   })
   .refine(
     (data) =>
       data.name !== undefined ||
       data.description !== undefined ||
       data.status !== undefined ||
-      data.weights !== undefined,
+      data.weights !== undefined ||
+      data.scaleLabels !== undefined,
     {
       error: 'Debes enviar al menos un campo para actualizar el proyecto.',
     },
   );
+
+export const adminCloneProjectBodySchema = z.strictObject({
+  name: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(1_000).nullable().optional(),
+  status: z.enum(['DRAFT', 'ACTIVE']).optional(),
+});
 
 export const adminCreateCompetencyBodySchema = z.strictObject({
   name: z.string().trim().min(2).max(120),
@@ -225,6 +240,23 @@ export const adminUpdateCompetencyBodySchema = z
     { error: 'Debes enviar al menos un campo para actualizar la competencia.' },
   );
 
+export const adminCreateBehaviorBodySchema = z.strictObject({
+  name: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(500).nullable().optional(),
+  sortOrder: z.number().int().nonnegative().max(1_000).optional(),
+});
+
+export const adminUpdateBehaviorBodySchema = z
+  .strictObject({
+    name: z.string().trim().min(2).max(160).optional(),
+    description: z.string().trim().max(500).nullable().optional(),
+    sortOrder: z.number().int().nonnegative().max(1_000).optional(),
+  })
+  .refine(
+    (data) => data.name !== undefined || data.description !== undefined || data.sortOrder !== undefined,
+    { error: 'Debes enviar al menos un campo para actualizar el comportamiento.' },
+  );
+
 export const questionnaireQuestionTypeSchema = z
   .enum(['SCALE', 'TEXT', 'RATING', 'OPEN'])
   .transform((value): 'SCALE' | 'TEXT' => {
@@ -238,6 +270,8 @@ export const adminCreateQuestionBodySchema = z
     type: questionnaireQuestionTypeSchema,
     scaleMin: z.number().int().min(1).max(7).optional(),
     scaleMax: z.number().int().min(1).max(7).optional(),
+    behaviorId: z.string().trim().min(1).max(128).nullable().optional(),
+    targetScore: z.number().min(1).max(7).nullable().optional(),
     required: z.boolean().optional(),
     sortOrder: z.number().int().nonnegative().max(1_000).optional(),
   })
@@ -252,6 +286,15 @@ export const adminCreateQuestionBodySchema = z
           message: 'Las preguntas de escala deben usar rango 1–5 o 1–7.',
         });
       }
+      if (data.targetScore !== undefined && data.targetScore !== null) {
+        if (data.targetScore < min || data.targetScore > max) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['targetScore'],
+            message: `El nivel mínimo esperado debe estar entre ${String(min)} y ${String(max)}.`,
+          });
+        }
+      }
     }
   });
 
@@ -261,6 +304,8 @@ export const adminUpdateQuestionBodySchema = z
     type: questionnaireQuestionTypeSchema.optional(),
     scaleMin: z.number().int().min(1).max(7).optional(),
     scaleMax: z.number().int().min(1).max(7).optional(),
+    behaviorId: z.string().trim().min(1).max(128).nullable().optional(),
+    targetScore: z.number().min(1).max(7).nullable().optional(),
     required: z.boolean().optional(),
     sortOrder: z.number().int().nonnegative().max(1_000).optional(),
   })
@@ -270,6 +315,8 @@ export const adminUpdateQuestionBodySchema = z
       data.type !== undefined ||
       data.scaleMin !== undefined ||
       data.scaleMax !== undefined ||
+      data.behaviorId !== undefined ||
+      data.targetScore !== undefined ||
       data.required !== undefined ||
       data.sortOrder !== undefined,
     { error: 'Debes enviar al menos un campo para actualizar la pregunta.' },

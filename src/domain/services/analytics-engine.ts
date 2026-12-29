@@ -1,10 +1,20 @@
 import { RATING_SCALE } from '../../shared/constants';
-import type { Answer, Assignment, Competency, Project, Question, User } from '../../shared/entities';
+import type {
+  Answer,
+  Assignment,
+  Behavior,
+  Competency,
+  Project,
+  Question,
+  User,
+} from '../../shared/entities';
+import { resolveProjectScaleLabels } from '../../shared/scale-labels';
 import type {
   AssignmentRelationship,
   EvaluationScope,
   JohariClassification,
   PerspectiveWeights,
+  ScaleLabels,
   WeightedPerspectiveKey,
 } from '../../shared/types';
 import {
@@ -80,6 +90,7 @@ export interface ProjectAnalyticsReport {
   readonly generatedAt: number;
   readonly anonymityThreshold: AnonymityThreshold;
   readonly configuredWeights: PerspectiveWeights;
+  readonly scaleLabels: ScaleLabels | null;
   readonly participationRate: number;
   readonly completedAssignments: number;
   readonly totalAssignments: number;
@@ -108,6 +119,24 @@ export interface CompetencyRelationScore {
   readonly count: number;
 }
 
+export interface BehaviorMetric {
+  readonly behaviorId: string;
+  readonly behaviorName: string;
+  readonly competencyId: string;
+  readonly competencyName: string;
+  readonly sortOrder: number;
+  readonly weightedMean: number | null;
+  readonly selfMean: number | null;
+  readonly orgMean: number | null;
+  readonly deltaVsOrg: number | null;
+  readonly stdDev: number | null;
+  readonly targetScore: number | null;
+  readonly deltaVsTarget: number | null;
+  readonly meetsTarget: boolean | null;
+  readonly responseCount: number;
+  readonly byRelation: readonly CompetencyRelationScore[];
+}
+
 export interface IndividualCompetencyMetric {
   readonly competencyId: string;
   readonly name: string;
@@ -121,8 +150,11 @@ export interface IndividualCompetencyMetric {
   readonly stdDev: number | null;
   readonly consensusLevel: ConsensusLevel | null;
   readonly band: PerformanceBand | null;
+  readonly targetScore: number | null;
+  readonly deltaVsTarget: number | null;
   readonly responseCount: number;
   readonly byRelation: readonly CompetencyRelationScore[];
+  readonly behaviorMetrics: readonly BehaviorMetric[];
 }
 
 export interface JohariInsight {
@@ -184,6 +216,7 @@ export interface IndividualAnalyticsReport {
   readonly totalAssignments: number;
   readonly scaleMin: number;
   readonly scaleMax: number;
+  readonly scaleLabels: ScaleLabels | null;
   readonly anonymityThreshold: AnonymityThreshold;
   readonly anonymityApplied: boolean;
   readonly configuredWeights: PerspectiveWeights;
@@ -203,6 +236,7 @@ export interface IndividualAnalyticsReport {
   readonly overallBand: PerformanceBand | null;
   readonly relationGroups: readonly RelationGroupSummary[];
   readonly competencies: readonly IndividualCompetencyMetric[];
+  readonly behaviorMetrics: readonly BehaviorMetric[];
   readonly johariInsights: readonly JohariInsight[];
   readonly perspectiveAlerts: readonly PerspectiveAlert[];
   readonly topStrengths: readonly BehaviorRankingItem[];
@@ -214,9 +248,11 @@ export interface IndividualAnalyticsReport {
 export interface AnalyticsEngineInput {
   readonly project: Pick<Project, 'id' | 'name' | 'status'> & {
     readonly weightsJson?: string | null | undefined;
+    readonly scaleLabelsJson?: string | null | undefined;
   };
   readonly tenantName: string;
   readonly competencies: readonly Competency[];
+  readonly behaviors?: readonly Behavior[];
   readonly questions: readonly Question[];
   readonly assignments: readonly Assignment[];
   readonly answers: readonly Answer[];
@@ -337,9 +373,11 @@ function computeWeightedMeanFromGroups(
 interface NormalizedContext {
   readonly scaleMin: number;
   readonly scaleMax: number;
+  readonly scaleLabels: ScaleLabels | null;
   readonly configuredWeights: PerspectiveWeights;
   readonly sortedCompetencies: readonly Competency[];
   readonly competencyById: ReadonlyMap<string, Competency>;
+  readonly behaviorsByCompetency: ReadonlyMap<string, readonly Behavior[]>;
   readonly ratingQuestions: readonly Question[];
   readonly openQuestions: readonly Question[];
   readonly questionById: ReadonlyMap<string, Question>;
@@ -347,6 +385,7 @@ interface NormalizedContext {
   readonly answersByAssignmentId: ReadonlyMap<string, readonly Answer[]>;
   readonly orgRatingValues: readonly number[];
   readonly orgRatingsByCompetency: ReadonlyMap<string, readonly number[]>;
+  readonly orgRatingsByBehavior: ReadonlyMap<string, readonly number[]>;
   readonly orgRatingsByQuestion: ReadonlyMap<string, readonly number[]>;
   readonly evaluateeCompletedMap: ReadonlyMap<string, readonly Assignment[]>;
   readonly evaluateePendingCount: ReadonlyMap<string, number>;
@@ -355,11 +394,22 @@ interface NormalizedContext {
 
 function buildContext(input: AnalyticsEngineInput): NormalizedContext {
   const configuredWeights = input.weights ?? resolveProjectWeights(input.project.weightsJson);
+  const scaleLabels = resolveProjectScaleLabels(input.project.scaleLabelsJson);
 
   const sortedCompetencies = [...input.competencies].sort(
     (a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name),
   );
   const competencyById = new Map(sortedCompetencies.map((c) => [c.id, c]));
+
+  const behaviorsByCompetency = new Map<string, Behavior[]>();
+  const sortedBehaviors = [...(input.behaviors ?? [])].sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+  );
+  for (const beh of sortedBehaviors) {
+    const list = behaviorsByCompetency.get(beh.competencyId);
+    if (list) list.push(beh);
+    else behaviorsByCompetency.set(beh.competencyId, [beh]);
+  }
 
   const sortedQuestions = [...input.questions].sort(
     (a, b) => a.displayOrder - b.displayOrder || a.id.localeCompare(b.id),
@@ -389,6 +439,7 @@ function buildContext(input: AnalyticsEngineInput): NormalizedContext {
   // Organizational 360° benchmark strictly excludes SELF (weight 0% by methodology)
   const orgRatingValues: number[] = [];
   const orgRatingsByCompetency = new Map<string, number[]>();
+  const orgRatingsByBehavior = new Map<string, number[]>();
   const orgRatingsByQuestion = new Map<string, number[]>();
 
   for (const assignment of completedAssignments) {
@@ -404,6 +455,12 @@ function buildContext(input: AnalyticsEngineInput): NormalizedContext {
       const compBucket = orgRatingsByCompetency.get(question.competencyId);
       if (compBucket) compBucket.push(ans.ratingValue);
       else orgRatingsByCompetency.set(question.competencyId, [ans.ratingValue]);
+
+      if (question.behaviorId) {
+        const behBucket = orgRatingsByBehavior.get(question.behaviorId);
+        if (behBucket) behBucket.push(ans.ratingValue);
+        else orgRatingsByBehavior.set(question.behaviorId, [ans.ratingValue]);
+      }
 
       const qBucket = orgRatingsByQuestion.get(question.id);
       if (qBucket) qBucket.push(ans.ratingValue);
@@ -432,9 +489,11 @@ function buildContext(input: AnalyticsEngineInput): NormalizedContext {
   return {
     scaleMin,
     scaleMax,
+    scaleLabels,
     configuredWeights,
     sortedCompetencies,
     competencyById,
+    behaviorsByCompetency,
     ratingQuestions,
     openQuestions,
     questionById,
@@ -442,6 +501,7 @@ function buildContext(input: AnalyticsEngineInput): NormalizedContext {
     answersByAssignmentId,
     orgRatingValues,
     orgRatingsByCompetency,
+    orgRatingsByBehavior,
     orgRatingsByQuestion,
     evaluateeCompletedMap,
     evaluateePendingCount,
@@ -466,6 +526,12 @@ interface EvaluateeRatingStats {
   readonly weightedRatingsByCompetency: ReadonlyMap<string, ReadonlyMap<WeightedPerspectiveKey, number[]>>;
   /** SELF ratings per competency. */
   readonly selfRatingsByCompetency: ReadonlyMap<string, readonly number[]>;
+  /** Third-party ratings per behavior (excluding SELF). */
+  readonly othersRatingsByBehavior: ReadonlyMap<string, readonly number[]>;
+  /** Third-party ratings per behavior broken down by weighted perspective key. */
+  readonly weightedRatingsByBehavior: ReadonlyMap<string, ReadonlyMap<WeightedPerspectiveKey, number[]>>;
+  /** SELF ratings per behavior. */
+  readonly selfRatingsByBehavior: ReadonlyMap<string, readonly number[]>;
   /** Present third-party weighted perspective keys with >= 1 rating. */
   readonly presentPerspectives: ReadonlySet<WeightedPerspectiveKey>;
 }
@@ -479,6 +545,9 @@ function collectEvaluateeRatingStats(
   const othersRatingsByCompetency = new Map<string, number[]>();
   const weightedRatingsByCompetency = new Map<string, Map<WeightedPerspectiveKey, number[]>>();
   const selfRatingsByCompetency = new Map<string, number[]>();
+  const othersRatingsByBehavior = new Map<string, number[]>();
+  const weightedRatingsByBehavior = new Map<string, Map<WeightedPerspectiveKey, number[]>>();
+  const selfRatingsByBehavior = new Map<string, number[]>();
   const ratingsByOthersRelation = new Map<AssignmentRelationship, number[]>();
   const ratingsByWeightedKey = new Map<WeightedPerspectiveKey, number[]>();
 
@@ -494,6 +563,12 @@ function collectEvaluateeRatingStats(
         const selfCompBucket = selfRatingsByCompetency.get(question.competencyId);
         if (selfCompBucket) selfCompBucket.push(ans.ratingValue);
         else selfRatingsByCompetency.set(question.competencyId, [ans.ratingValue]);
+
+        if (question.behaviorId) {
+          const selfBehBucket = selfRatingsByBehavior.get(question.behaviorId);
+          if (selfBehBucket) selfBehBucket.push(ans.ratingValue);
+          else selfRatingsByBehavior.set(question.behaviorId, [ans.ratingValue]);
+        }
         continue;
       }
 
@@ -502,6 +577,12 @@ function collectEvaluateeRatingStats(
       const compBucket = othersRatingsByCompetency.get(question.competencyId);
       if (compBucket) compBucket.push(ans.ratingValue);
       else othersRatingsByCompetency.set(question.competencyId, [ans.ratingValue]);
+
+      if (question.behaviorId) {
+        const behBucket = othersRatingsByBehavior.get(question.behaviorId);
+        if (behBucket) behBucket.push(ans.ratingValue);
+        else othersRatingsByBehavior.set(question.behaviorId, [ans.ratingValue]);
+      }
 
       const relBucket = ratingsByOthersRelation.get(assignment.relationship);
       if (relBucket) relBucket.push(ans.ratingValue);
@@ -520,6 +601,17 @@ function collectEvaluateeRatingStats(
         const compKeyBucket = compWeightMap.get(assignment.relationship);
         if (compKeyBucket) compKeyBucket.push(ans.ratingValue);
         else compWeightMap.set(assignment.relationship, [ans.ratingValue]);
+
+        if (question.behaviorId) {
+          let behWeightMap = weightedRatingsByBehavior.get(question.behaviorId);
+          if (!behWeightMap) {
+            behWeightMap = new Map<WeightedPerspectiveKey, number[]>();
+            weightedRatingsByBehavior.set(question.behaviorId, behWeightMap);
+          }
+          const behKeyBucket = behWeightMap.get(assignment.relationship);
+          if (behKeyBucket) behKeyBucket.push(ans.ratingValue);
+          else behWeightMap.set(assignment.relationship, [ans.ratingValue]);
+        }
       }
     }
   }
@@ -554,6 +646,9 @@ function collectEvaluateeRatingStats(
     othersRatingsByCompetency,
     weightedRatingsByCompetency,
     selfRatingsByCompetency,
+    othersRatingsByBehavior,
+    weightedRatingsByBehavior,
+    selfRatingsByBehavior,
     presentPerspectives,
   };
 }
@@ -708,6 +803,7 @@ export function computeOrganizationalReport(input: AnalyticsEngineInput): Projec
     generatedAt: input.generatedAt,
     anonymityThreshold,
     configuredWeights: ctx.configuredWeights,
+    scaleLabels: ctx.scaleLabels,
     participationRate,
     completedAssignments,
     totalAssignments,
@@ -959,6 +1055,103 @@ export function computeIndividualReport(
 
     const primaryCompScore = compWeightedRawMean ?? compRawMean;
 
+    // Competency target score = mean of targetScore across RATING questions belonging to this competency
+    const compTargetValues = ctx.ratingQuestions.flatMap((q) =>
+      q.competencyId === comp.id && q.targetScore !== null ? [q.targetScore] : [],
+    );
+    const compTargetRawMean = computeMean(compTargetValues);
+    const compTargetScore = compTargetRawMean !== null ? round2(compTargetRawMean) : null;
+    const compDeltaVsTarget =
+      primaryCompScore !== null && compTargetRawMean !== null
+        ? round2(primaryCompScore - compTargetRawMean)
+        : null;
+
+    // Level 2: Per-behavior metrics (only behaviors linked to questions with answers)
+    const compBehaviorList = ctx.behaviorsByCompetency.get(comp.id) ?? [];
+    const compBehaviorMetrics: BehaviorMetric[] = [];
+    for (const beh of compBehaviorList) {
+      const behOthersValues = stats.othersRatingsByBehavior.get(beh.id) ?? [];
+      const behSelfValues = stats.selfRatingsByBehavior.get(beh.id) ?? [];
+      if (behOthersValues.length === 0 && behSelfValues.length === 0) continue;
+
+      const behRawMean = computeMean(behOthersValues);
+      const behRawStdDev = computePopulationStdDev(behOthersValues, behRawMean ?? undefined);
+      const behSelfRawMean = computeMean(behSelfValues);
+
+      const behWeightMap = stats.weightedRatingsByBehavior.get(beh.id);
+      const behKeyMeans = new Map<WeightedPerspectiveKey, number>();
+      if (behWeightMap) {
+        for (const [k, vals] of behWeightMap.entries()) {
+          const m = computeMean(vals);
+          if (m !== null) behKeyMeans.set(k, m);
+        }
+      }
+      const behWeightedRawMean =
+        computeWeightedMeanFromGroups(ctx.configuredWeights, behKeyMeans) ?? behRawMean;
+
+      const orgBehValues = ctx.orgRatingsByBehavior.get(beh.id) ?? [];
+      const orgBehRawMean = computeMean(orgBehValues);
+
+      const behTargetValues = ctx.ratingQuestions.flatMap((q) =>
+        q.behaviorId === beh.id && q.targetScore !== null ? [q.targetScore] : [],
+      );
+      const behTargetRawMean = computeMean(behTargetValues);
+
+      const behByRelation: CompetencyRelationScore[] = [];
+      for (const bucket of visibleBuckets) {
+        const vals: number[] = [];
+        for (const asgn of bucket.assignments) {
+          const asgnAnswers = ctx.answersByAssignmentId.get(asgn.id) ?? [];
+          for (const ans of asgnAnswers) {
+            if (ans.ratingValue === null) continue;
+            const q = ctx.questionById.get(ans.questionId);
+            if (q?.type === 'RATING' && q.behaviorId === beh.id) {
+              vals.push(ans.ratingValue);
+            }
+          }
+        }
+        const bucketMean = computeMean(vals);
+        if (bucketMean !== null) {
+          behByRelation.push({
+            relation: bucket.relation,
+            mean: round2(bucketMean),
+            count: vals.length,
+          });
+        }
+      }
+
+      const roundedBehWeighted = behWeightedRawMean !== null ? round2(behWeightedRawMean) : null;
+      const roundedBehTarget = behTargetRawMean !== null ? round2(behTargetRawMean) : null;
+      const behDeltaVsTarget =
+        behWeightedRawMean !== null && behTargetRawMean !== null
+          ? round2(behWeightedRawMean - behTargetRawMean)
+          : null;
+
+      compBehaviorMetrics.push({
+        behaviorId: beh.id,
+        behaviorName: beh.name,
+        competencyId: comp.id,
+        competencyName: comp.name,
+        sortOrder: beh.sortOrder,
+        weightedMean: roundedBehWeighted,
+        selfMean: behSelfRawMean !== null ? round2(behSelfRawMean) : null,
+        orgMean: orgBehRawMean !== null ? round2(orgBehRawMean) : null,
+        deltaVsOrg:
+          behWeightedRawMean !== null && orgBehRawMean !== null
+            ? round2(behWeightedRawMean - orgBehRawMean)
+            : null,
+        stdDev: behRawStdDev !== null ? round2(behRawStdDev) : null,
+        targetScore: roundedBehTarget,
+        deltaVsTarget: behDeltaVsTarget,
+        meetsTarget:
+          roundedBehWeighted !== null && roundedBehTarget !== null
+            ? roundedBehWeighted >= roundedBehTarget
+            : null,
+        responseCount: behOthersValues.length,
+        byRelation: behByRelation,
+      });
+    }
+
     return {
       competencyId: comp.id,
       name: comp.name,
@@ -975,10 +1168,15 @@ export function computeIndividualReport(
       stdDev: compRawStdDev !== null ? round2(compRawStdDev) : null,
       consensusLevel: classifyConsensus(compRawStdDev),
       band: classifyBand(primaryCompScore, ctx.scaleMin, ctx.scaleMax),
+      targetScore: compTargetScore,
+      deltaVsTarget: compDeltaVsTarget,
       responseCount: compOthersValues.length,
       byRelation,
+      behaviorMetrics: compBehaviorMetrics,
     };
   });
+
+  const allBehaviorMetrics: BehaviorMetric[] = competencies.flatMap((c) => c.behaviorMetrics);
 
   const overallRawStdDev = computeMean(competencyStdDevs);
 
@@ -1180,6 +1378,7 @@ export function computeIndividualReport(
     totalAssignments: evaluateeAllAssignments.length,
     scaleMin: ctx.scaleMin,
     scaleMax: ctx.scaleMax,
+    scaleLabels: ctx.scaleLabels,
     anonymityThreshold,
     anonymityApplied,
     configuredWeights: weightResolution.configuredWeights,
@@ -1199,6 +1398,7 @@ export function computeIndividualReport(
     overallBand: classifyBand(primaryScore, ctx.scaleMin, ctx.scaleMax),
     relationGroups,
     competencies,
+    behaviorMetrics: allBehaviorMetrics,
     johariInsights,
     perspectiveAlerts,
     topStrengths,

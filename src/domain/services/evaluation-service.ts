@@ -1,10 +1,12 @@
 import { AUTH } from '../../shared/constants';
 import type { Answer, Assignment, Question } from '../../shared/entities';
+import { resolveProjectScaleLabels } from '../../shared/scale-labels';
 import type {
   AssignmentRelationship,
   AssignmentStatus,
   ProjectStatus,
   QuestionType,
+  ScaleLabels,
   UserRole,
 } from '../../shared/types';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors';
@@ -14,6 +16,7 @@ import type {
   IAnswerRepository,
   IAssignmentRepository,
   IAuditLogRepository,
+  IBehaviorRepository,
   ICompetencyRepository,
   IProjectRepository,
   IQuestionRepository,
@@ -23,6 +26,7 @@ import type {
 export interface EvaluationServiceDeps {
   readonly projects: IProjectRepository;
   readonly competencies: ICompetencyRepository;
+  readonly behaviors: IBehaviorRepository;
   readonly questions: IQuestionRepository;
   readonly assignments: IAssignmentRepository;
   readonly answers: IAnswerRepository;
@@ -35,10 +39,13 @@ export interface EvaluationServiceDeps {
 export interface EvaluationQuestionView {
   readonly id: string;
   readonly competencyId: string;
+  readonly behaviorId: string | null;
+  readonly behaviorName: string | null;
   readonly prompt: string;
   readonly type: QuestionType;
   readonly scaleMin: number;
   readonly scaleMax: number;
+  readonly targetScore: number | null;
   readonly isRequired: boolean;
   readonly displayOrder: number;
 }
@@ -84,8 +91,10 @@ export interface EvaluatorProjectView {
   readonly name: string;
   readonly description: string | null;
   readonly status: ProjectStatus;
+  readonly scaleLabels: ScaleLabels | null;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
+  readonly competencies: readonly EvaluationCompetencyView[];
   readonly assignments: readonly EvaluatorAssignmentView[];
 }
 
@@ -126,7 +135,7 @@ function isAnswerComplete(question: Question, answer: Answer | undefined): boole
 }
 
 /**
- * Pure domain service for the Dual-View Evaluator Portal (BACK-03).
+ * Pure domain service for the Dual-View Evaluator Portal (BACK-03, SCALE-01).
  * Enforces Zero-Trust Multi-Tenant isolation and ownership (`evaluatorId === authUser.id`).
  */
 export class EvaluationService {
@@ -137,10 +146,8 @@ export class EvaluationService {
   }
 
   async getMyEvaluations(tenantId: string, evaluatorId: string): Promise<EvaluatorPortalPayload> {
-    const [allProjects, competencies, questions, myAssignments] = await Promise.all([
+    const [allProjects, myAssignments] = await Promise.all([
       this.deps.projects.listByTenant(tenantId),
-      this.deps.competencies.listByTenant(tenantId),
-      this.deps.questions.listByTenant(tenantId),
       this.deps.assignments.listByEvaluator(tenantId, evaluatorId),
     ]);
 
@@ -164,94 +171,82 @@ export class EvaluationService {
       answersByAssignment.set(ans.assignmentId, list);
     }
 
-    const questionsByCompetency = new Map<string, EvaluationQuestionView[]>();
-    for (const q of questions) {
-      const list = questionsByCompetency.get(q.competencyId) ?? [];
-      list.push({
-        id: q.id,
-        competencyId: q.competencyId,
-        prompt: q.prompt,
-        type: q.type,
-        scaleMin: q.scaleMin,
-        scaleMax: q.scaleMax,
-        isRequired: q.isRequired,
-        displayOrder: q.displayOrder,
-      });
-      questionsByCompetency.set(q.competencyId, list);
-    }
+    const projectsWithAssignments = activeProjects.filter((p) =>
+      visibleAssignments.some((a) => a.projectId === p.id),
+    );
 
-    const competencyViews: EvaluationCompetencyView[] = competencies.map((comp) => ({
-      id: comp.id,
-      name: comp.name,
-      description: comp.description,
-      displayOrder: comp.displayOrder,
-      questions: questionsByCompetency.get(comp.id) ?? [],
-    }));
+    const projectViews: EvaluatorProjectView[] = [];
+    const fallbackCompetencies = await this.loadProjectCompetencyViews(
+      tenantId,
+      projectsWithAssignments[0]?.id ?? null,
+    );
 
-    const requiredQuestions = questions.filter((q) => q.isRequired);
-    const assignmentsByProject = new Map<string, EvaluatorAssignmentView[]>();
+    for (const project of projectsWithAssignments) {
+      const { competencyViews, questions } = await this.loadProjectCompetencyViews(tenantId, project.id);
+      const requiredQuestions = questions.filter((q) => q.isRequired);
+      const projectAssignments = visibleAssignments.filter((a) => a.projectId === project.id);
 
-    for (const asgn of visibleAssignments) {
-      const evaluatee = evaluateeMap.get(asgn.evaluateeId);
-      if (!evaluatee) continue;
+      const assignmentViews: EvaluatorAssignmentView[] = [];
+      for (const asgn of projectAssignments) {
+        const evaluatee = evaluateeMap.get(asgn.evaluateeId);
+        if (!evaluatee) continue;
 
-      const asgnAnswers = answersByAssignment.get(asgn.id) ?? [];
-      const answerByQuestion = new Map(asgnAnswers.map((a) => [a.questionId, a]));
+        const asgnAnswers = answersByAssignment.get(asgn.id) ?? [];
+        const answerByQuestion = new Map(asgnAnswers.map((a) => [a.questionId, a]));
 
-      let answeredCount = 0;
-      let requiredAnsweredCount = 0;
-      for (const q of questions) {
-        if (isAnswerComplete(q, answerByQuestion.get(q.id))) {
-          answeredCount += 1;
-          if (q.isRequired) requiredAnsweredCount += 1;
+        let answeredCount = 0;
+        let requiredAnsweredCount = 0;
+        for (const q of questions) {
+          if (isAnswerComplete(q, answerByQuestion.get(q.id))) {
+            answeredCount += 1;
+            if (q.isRequired) requiredAnsweredCount += 1;
+          }
         }
+
+        assignmentViews.push({
+          id: asgn.id,
+          projectId: asgn.projectId,
+          evaluatee: {
+            id: evaluatee.id,
+            name: evaluatee.name,
+            email: evaluatee.email,
+            role: evaluatee.role,
+          },
+          relationship: asgn.relationship,
+          status: asgn.status,
+          completedAt: asgn.completedAt,
+          progress: {
+            answeredCount,
+            totalQuestions: questions.length,
+            requiredAnsweredCount,
+            requiredQuestions: requiredQuestions.length,
+          },
+          answers: asgnAnswers.map((a) => ({
+            questionId: a.questionId,
+            ratingValue: a.ratingValue,
+            textValue: a.textValue,
+            updatedAt: a.updatedAt,
+          })),
+        });
       }
 
-      const view: EvaluatorAssignmentView = {
-        id: asgn.id,
-        projectId: asgn.projectId,
-        evaluatee: {
-          id: evaluatee.id,
-          name: evaluatee.name,
-          email: evaluatee.email,
-          role: evaluatee.role,
-        },
-        relationship: asgn.relationship,
-        status: asgn.status,
-        completedAt: asgn.completedAt,
-        progress: {
-          answeredCount,
-          totalQuestions: questions.length,
-          requiredAnsweredCount,
-          requiredQuestions: requiredQuestions.length,
-        },
-        answers: asgnAnswers.map((a) => ({
-          questionId: a.questionId,
-          ratingValue: a.ratingValue,
-          textValue: a.textValue,
-          updatedAt: a.updatedAt,
-        })),
-      };
-
-      const projectList = assignmentsByProject.get(asgn.projectId) ?? [];
-      projectList.push(view);
-      assignmentsByProject.set(asgn.projectId, projectList);
+      if (assignmentViews.length > 0) {
+        projectViews.push({
+          id: project.id,
+          name: project.name,
+          description: project.description,
+          status: project.status,
+          scaleLabels: resolveProjectScaleLabels(project.scaleLabelsJson),
+          startsAt: project.startsAt,
+          endsAt: project.endsAt,
+          competencies: competencyViews,
+          assignments: assignmentViews,
+        });
+      }
     }
 
-    const projectViews: EvaluatorProjectView[] = activeProjects
-      .map((project) => ({
-        id: project.id,
-        name: project.name,
-        description: project.description,
-        status: project.status,
-        startsAt: project.startsAt,
-        endsAt: project.endsAt,
-        assignments: assignmentsByProject.get(project.id) ?? [],
-      }))
-      .filter((p) => p.assignments.length > 0);
-
     return {
-      competencies: competencyViews,
+      competencies: projectViews[0]?.competencies ?? fallbackCompetencies.competencyViews,
       projects: projectViews,
     };
   }
@@ -267,8 +262,11 @@ export class EvaluationService {
     }
 
     const assignment = await this.requireOwnedPendingAssignment(tenantId, evaluatorId, assignmentId);
-    const tenantQuestions = await this.deps.questions.listByTenant(tenantId);
-    const questionMap = new Map(tenantQuestions.map((q) => [q.id, q]));
+    const { questions: projectQuestions } = await this.loadProjectCompetencyViews(
+      tenantId,
+      assignment.projectId,
+    );
+    const questionMap = new Map(projectQuestions.map((q) => [q.id, q]));
     const now = this.deps.clock.now();
 
     const validated: {
@@ -345,13 +343,13 @@ export class EvaluationService {
     requestId?: string,
   ): Promise<SubmitAssignmentResult> {
     const assignment = await this.requireOwnedPendingAssignment(tenantId, evaluatorId, assignmentId);
-    const [tenantQuestions, existingAnswers] = await Promise.all([
-      this.deps.questions.listByTenant(tenantId),
+    const [{ questions: projectQuestions }, existingAnswers] = await Promise.all([
+      this.loadProjectCompetencyViews(tenantId, assignment.projectId),
       this.deps.answers.listByAssignment(tenantId, assignment.id),
     ]);
 
     const answerByQuestion = new Map(existingAnswers.map((a) => [a.questionId, a]));
-    const missingQuestionIds = tenantQuestions
+    const missingQuestionIds = projectQuestions
       .filter((q) => q.isRequired && !isAnswerComplete(q, answerByQuestion.get(q.id)))
       .map((q) => q.id);
 
@@ -387,6 +385,53 @@ export class EvaluationService {
       status: 'COMPLETED',
       completedAt: now,
     };
+  }
+
+  private async loadProjectCompetencyViews(
+    tenantId: string,
+    projectId: string | null,
+  ): Promise<{
+    readonly competencyViews: readonly EvaluationCompetencyView[];
+    readonly questions: readonly Question[];
+  }> {
+    const competencies = projectId
+      ? await this.deps.competencies.listForProject(tenantId, projectId)
+      : await this.deps.competencies.listByTenant(tenantId);
+    const competencyIds = competencies.map((c) => c.id);
+    const [behaviors, questions] = await Promise.all([
+      this.deps.behaviors.listByCompetencyIds(tenantId, competencyIds),
+      this.deps.questions.listByCompetencyIds(tenantId, competencyIds),
+    ]);
+
+    const behaviorById = new Map(behaviors.map((b) => [b.id, b]));
+    const questionsByCompetency = new Map<string, EvaluationQuestionView[]>();
+    for (const q of questions) {
+      const list = questionsByCompetency.get(q.competencyId) ?? [];
+      list.push({
+        id: q.id,
+        competencyId: q.competencyId,
+        behaviorId: q.behaviorId,
+        behaviorName: q.behaviorId ? (behaviorById.get(q.behaviorId)?.name ?? null) : null,
+        prompt: q.prompt,
+        type: q.type,
+        scaleMin: q.scaleMin,
+        scaleMax: q.scaleMax,
+        targetScore: q.targetScore,
+        isRequired: q.isRequired,
+        displayOrder: q.displayOrder,
+      });
+      questionsByCompetency.set(q.competencyId, list);
+    }
+
+    const competencyViews: EvaluationCompetencyView[] = competencies.map((comp) => ({
+      id: comp.id,
+      name: comp.name,
+      description: comp.description,
+      displayOrder: comp.displayOrder,
+      questions: questionsByCompetency.get(comp.id) ?? [],
+    }));
+
+    return { competencyViews, questions };
   }
 
   private async requireOwnedPendingAssignment(
