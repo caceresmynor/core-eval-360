@@ -110,6 +110,12 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
   }, [answers, dirtyAssignments, flushDirtyAssignments]);
 
   const activeProject = projects.find((p) => p.id === selectedProjectId) ?? projects[0] ?? null;
+  const activeCompetencies = activeProject?.competencies ?? competencies;
+  const activeQuestions =
+    activeProject?.competencies !== undefined
+      ? activeProject.competencies.flatMap((c) => c.questions)
+      : questions;
+  const activeScaleLabels = activeProject?.scaleLabels ?? null;
   const assignments = activeProject?.assignments ?? [];
 
   const totalAssignments = assignments.length;
@@ -120,7 +126,7 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
 
   const handleRequestSubmit = (assignment: EvaluatorAssignmentDto) => {
     setBanner(null);
-    const missing = computeMissingRequiredIds(questions, answers, assignment.id);
+    const missing = computeMissingRequiredIds(activeQuestions, answers, assignment.id);
     if (missing.length > 0) {
       setMissingHighlight(assignment.id, missing);
       setBanner({ kind: 'error', message: t.evaluations.missingRequiredAlert(missing.length) });
@@ -359,19 +365,45 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
         </div>
       )}
 
+      {activeScaleLabels && Object.keys(activeScaleLabels).length > 0 && (
+        <section
+          aria-label={t.evaluations.scaleLegendTitle}
+          className="border-brand-border bg-brand-surface rounded-brand border px-4 py-3 shadow-xs"
+        >
+          <p className="text-brand-muted mb-2 text-[11px] font-semibold tracking-wide uppercase">
+            {t.evaluations.scaleLegendTitle}
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {Object.entries(activeScaleLabels)
+              .sort((a, b) => Number(a[0]) - Number(b[0]))
+              .map(([level, label]) => (
+                <span
+                  key={level}
+                  className="border-brand-border bg-brand-background text-brand-text inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs"
+                >
+                  <span className="text-brand-primary font-bold tabular-nums">{level}</span>
+                  <span className="text-brand-muted">{label}</span>
+                </span>
+              ))}
+          </div>
+        </section>
+      )}
+
       {viewMode === 'matrix' ? (
         <MatrixEvaluationView
-          competencies={competencies}
-          questions={questions}
+          competencies={activeCompetencies}
+          questions={activeQuestions}
           assignments={assignments}
+          scaleLabels={activeScaleLabels}
           onRequestSubmit={handleRequestSubmit}
           submittingId={submittingId}
         />
       ) : (
         <IndividualEvaluationView
-          competencies={competencies}
-          questions={questions}
+          competencies={activeCompetencies}
+          questions={activeQuestions}
           assignments={assignments}
+          scaleLabels={activeScaleLabels}
           selectedAssignmentId={selectedAssignmentId}
           onSelectAssignment={selectAssignment}
           onRequestSubmit={handleRequestSubmit}

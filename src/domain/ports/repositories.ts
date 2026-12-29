@@ -2,6 +2,7 @@ import type {
   Answer,
   Assignment,
   AuditLog,
+  Behavior,
   Competency,
   MagicLinkToken,
   Project,
@@ -77,6 +78,7 @@ export interface IUserRepository {
 export interface CreateCompetencyRecord {
   readonly id: string;
   readonly tenantId: string;
+  readonly projectId?: string | null;
   readonly name: string;
   readonly description?: string | null;
   readonly displayOrder?: number;
@@ -92,10 +94,42 @@ export interface UpdateCompetencyRecord {
 
 export interface ICompetencyRepository {
   findById(tenantId: string, id: string): Promise<Competency | null>;
-  findByName(tenantId: string, name: string): Promise<Competency | null>;
+  findByName(tenantId: string, name: string, projectId?: string | null): Promise<Competency | null>;
   listByTenant(tenantId: string): Promise<readonly Competency[]>;
+  /** Returns project-scoped competencies if the project owns any, otherwise legacy shared (`project_id IS NULL`) competencies. */
+  listForProject(tenantId: string, projectId: string): Promise<readonly Competency[]>;
+  /** Returns strictly competencies with `project_id = projectId`. */
+  listStrictlyByProject(tenantId: string, projectId: string): Promise<readonly Competency[]>;
   create(input: CreateCompetencyRecord): Promise<Competency>;
   update(tenantId: string, id: string, input: UpdateCompetencyRecord): Promise<Competency | null>;
+  delete(tenantId: string, id: string): Promise<boolean>;
+}
+
+export interface CreateBehaviorRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly competencyId: string;
+  readonly name: string;
+  readonly description?: string | null;
+  readonly sortOrder?: number;
+  readonly now: number;
+}
+
+export interface UpdateBehaviorRecord {
+  readonly name?: string;
+  readonly description?: string | null;
+  readonly sortOrder?: number;
+  readonly now: number;
+}
+
+export interface IBehaviorRepository {
+  findById(tenantId: string, id: string): Promise<Behavior | null>;
+  findByName(tenantId: string, competencyId: string, name: string): Promise<Behavior | null>;
+  listByTenant(tenantId: string): Promise<readonly Behavior[]>;
+  listByCompetency(tenantId: string, competencyId: string): Promise<readonly Behavior[]>;
+  listByCompetencyIds(tenantId: string, competencyIds: readonly string[]): Promise<readonly Behavior[]>;
+  create(input: CreateBehaviorRecord): Promise<Behavior>;
+  update(tenantId: string, id: string, input: UpdateBehaviorRecord): Promise<Behavior | null>;
   delete(tenantId: string, id: string): Promise<boolean>;
 }
 
@@ -103,20 +137,24 @@ export interface CreateQuestionRecord {
   readonly id: string;
   readonly tenantId: string;
   readonly competencyId: string;
+  readonly behaviorId?: string | null;
   readonly prompt: string;
   readonly type: QuestionType;
   readonly scaleMin?: number;
   readonly scaleMax?: number;
+  readonly targetScore?: number | null;
   readonly isRequired?: boolean;
   readonly displayOrder?: number;
   readonly now: number;
 }
 
 export interface UpdateQuestionRecord {
+  readonly behaviorId?: string | null;
   readonly prompt?: string;
   readonly type?: QuestionType;
   readonly scaleMin?: number;
   readonly scaleMax?: number;
+  readonly targetScore?: number | null;
   readonly isRequired?: boolean;
   readonly displayOrder?: number;
   readonly now: number;
@@ -127,6 +165,9 @@ export interface IQuestionRepository {
   findByPrompt(tenantId: string, competencyId: string, prompt: string): Promise<Question | null>;
   listByTenant(tenantId: string): Promise<readonly Question[]>;
   listByCompetency(tenantId: string, competencyId: string): Promise<readonly Question[]>;
+  listByCompetencyIds(tenantId: string, competencyIds: readonly string[]): Promise<readonly Question[]>;
+  listByBehavior(tenantId: string, behaviorId: string): Promise<readonly Question[]>;
+  clearBehaviorId(tenantId: string, behaviorId: string, now: number): Promise<number>;
   create(input: CreateQuestionRecord): Promise<Question>;
   update(tenantId: string, id: string, input: UpdateQuestionRecord): Promise<Question | null>;
   delete(tenantId: string, id: string): Promise<boolean>;
@@ -139,6 +180,7 @@ export interface CreateProjectRecord {
   readonly description?: string | null;
   readonly status?: ProjectStatus;
   readonly weightsJson?: string | null;
+  readonly scaleLabelsJson?: string | null;
   readonly startsAt?: number | null;
   readonly endsAt?: number | null;
   readonly now: number;
@@ -149,6 +191,7 @@ export interface UpdateProjectRecord {
   readonly description?: string | null;
   readonly status?: ProjectStatus;
   readonly weightsJson?: string | null;
+  readonly scaleLabelsJson?: string | null;
   readonly now: number;
 }
 

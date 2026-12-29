@@ -5,11 +5,13 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
+  GitBranch,
   Layers,
   Loader2,
   Lock,
   Plus,
   RefreshCw,
+  Target,
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -23,10 +25,19 @@ import {
   type QuestionnaireCompetencyDto,
   type QuestionnaireQuestionDto,
 } from '../../lib/api-client';
+import type { QuestionnaireBehaviorDto } from '../../lib/api-types';
 
 interface CompetencyFormState {
   readonly mode: 'create' | 'edit';
   readonly competencyId?: string;
+  readonly name: string;
+  readonly description: string;
+}
+
+interface BehaviorFormState {
+  readonly mode: 'create' | 'edit';
+  readonly competencyId: string;
+  readonly behaviorId?: string;
   readonly name: string;
   readonly description: string;
 }
@@ -39,7 +50,16 @@ interface QuestionFormState {
   readonly prompt: string;
   readonly type: QuestionnaireQuestionType;
   readonly scaleMax: 5 | 7;
+  readonly behaviorId: string;
+  readonly targetScore: string;
   readonly required: boolean;
+}
+
+function parseOptionalTargetScore(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 export function AdminQuestionnaireSection() {
@@ -47,6 +67,7 @@ export function AdminQuestionnaireSection() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [competencyForm, setCompetencyForm] = useState<CompetencyFormState | null>(null);
+  const [behaviorForm, setBehaviorForm] = useState<BehaviorFormState | null>(null);
   const [questionForm, setQuestionForm] = useState<QuestionFormState | null>(null);
   const [feedback, setFeedback] = useState<{
     readonly type: 'success' | 'error';
@@ -139,21 +160,78 @@ export function AdminQuestionnaireSection() {
     },
   });
 
+  const saveBehaviorMutation = useMutation({
+    mutationFn: async (form: BehaviorFormState) => {
+      if (!effectiveProjectId) throw new Error('Proyecto no seleccionado');
+      const payload = {
+        name: form.name.trim(),
+        description: form.description.trim() || null,
+      };
+      if (form.mode === 'create') {
+        return apiClient.createBehavior(effectiveProjectId, form.competencyId, payload);
+      }
+      if (!form.behaviorId) throw new Error('Comportamiento no seleccionado');
+      return apiClient.updateBehavior(effectiveProjectId, form.behaviorId, payload);
+    },
+    onSuccess: (_data, form) => {
+      setBehaviorForm(null);
+      setFeedback({
+        type: 'success',
+        message:
+          form.mode === 'create'
+            ? es.admin.questionnaire.feedbackCreatedBehavior
+            : es.admin.questionnaire.feedbackUpdatedBehavior,
+      });
+      invalidateAll();
+    },
+    onError: (error) => {
+      setFeedback({
+        type: 'error',
+        message: error instanceof ApiClientError ? error.message : es.admin.questionnaire.actionError,
+      });
+    },
+  });
+
+  const deleteBehaviorMutation = useMutation({
+    mutationFn: async (behaviorId: string) => {
+      if (!effectiveProjectId) throw new Error('Proyecto no seleccionado');
+      return apiClient.deleteBehavior(effectiveProjectId, behaviorId);
+    },
+    onSuccess: () => {
+      setFeedback({ type: 'success', message: es.admin.questionnaire.feedbackDeletedBehavior });
+      invalidateAll();
+    },
+    onError: (error) => {
+      setFeedback({
+        type: 'error',
+        message: error instanceof ApiClientError ? error.message : es.admin.questionnaire.actionError,
+      });
+    },
+  });
+
   const saveQuestionMutation = useMutation({
     mutationFn: async (form: QuestionFormState) => {
       if (!effectiveProjectId) throw new Error('Proyecto no seleccionado');
+      const resolvedBehaviorId = form.behaviorId.trim() || null;
+      const resolvedTargetScore = form.type === 'SCALE' ? parseOptionalTargetScore(form.targetScore) : null;
+
       if (form.mode === 'create') {
         return apiClient.createQuestion(effectiveProjectId, form.competencyId, {
           prompt: form.prompt.trim(),
           type: form.type,
-          ...(form.type === 'SCALE' ? { scaleMin: 1, scaleMax: form.scaleMax } : {}),
+          ...(form.type === 'SCALE'
+            ? { scaleMin: 1, scaleMax: form.scaleMax, targetScore: resolvedTargetScore }
+            : {}),
+          behaviorId: resolvedBehaviorId,
           required: form.required,
         });
       }
       if (!form.questionId) throw new Error('Pregunta no seleccionada');
       return apiClient.updateQuestion(effectiveProjectId, form.questionId, {
         prompt: form.prompt.trim(),
+        behaviorId: resolvedBehaviorId,
         required: form.required,
+        ...(form.type === 'SCALE' ? { targetScore: resolvedTargetScore } : { targetScore: null }),
         ...(!form.hasAnswers
           ? {
               type: form.type,
@@ -207,8 +285,17 @@ export function AdminQuestionnaireSection() {
     });
   };
 
+  const expandCompetency = (competencyId: string) => {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(competencyId);
+      return next;
+    });
+  };
+
   const openEditCompetency = (comp: QuestionnaireCompetencyDto) => {
     setFeedback(null);
+    setBehaviorForm(null);
     setQuestionForm(null);
     setCompetencyForm({
       mode: 'edit',
@@ -218,14 +305,38 @@ export function AdminQuestionnaireSection() {
     });
   };
 
-  const openCreateQuestion = (competencyId: string) => {
+  const openCreateBehavior = (competencyId: string) => {
     setFeedback(null);
     setCompetencyForm(null);
-    setCollapsedIds((prev) => {
-      const next = new Set(prev);
-      next.delete(competencyId);
-      return next;
+    setQuestionForm(null);
+    expandCompetency(competencyId);
+    setBehaviorForm({
+      mode: 'create',
+      competencyId,
+      name: '',
+      description: '',
     });
+  };
+
+  const openEditBehavior = (behavior: QuestionnaireBehaviorDto) => {
+    setFeedback(null);
+    setCompetencyForm(null);
+    setQuestionForm(null);
+    expandCompetency(behavior.competencyId);
+    setBehaviorForm({
+      mode: 'edit',
+      competencyId: behavior.competencyId,
+      behaviorId: behavior.id,
+      name: behavior.name,
+      description: behavior.description ?? '',
+    });
+  };
+
+  const openCreateQuestion = (competencyId: string, presetBehaviorId = '') => {
+    setFeedback(null);
+    setCompetencyForm(null);
+    setBehaviorForm(null);
+    expandCompetency(competencyId);
     setQuestionForm({
       mode: 'create',
       competencyId,
@@ -233,6 +344,8 @@ export function AdminQuestionnaireSection() {
       prompt: '',
       type: 'SCALE',
       scaleMax: 7,
+      behaviorId: presetBehaviorId,
+      targetScore: '',
       required: true,
     });
   };
@@ -240,6 +353,8 @@ export function AdminQuestionnaireSection() {
   const openEditQuestion = (question: QuestionnaireQuestionDto) => {
     setFeedback(null);
     setCompetencyForm(null);
+    setBehaviorForm(null);
+    expandCompetency(question.competencyId);
     setQuestionForm({
       mode: 'edit',
       competencyId: question.competencyId,
@@ -248,6 +363,8 @@ export function AdminQuestionnaireSection() {
       prompt: question.prompt,
       type: question.type,
       scaleMax: question.scaleMax === 5 ? 5 : 7,
+      behaviorId: question.behaviorId ?? '',
+      targetScore: question.targetScore !== null ? String(question.targetScore) : '',
       required: question.required,
     });
   };
@@ -255,6 +372,8 @@ export function AdminQuestionnaireSection() {
   const isMutating =
     saveCompetencyMutation.isPending ||
     deleteCompetencyMutation.isPending ||
+    saveBehaviorMutation.isPending ||
+    deleteBehaviorMutation.isPending ||
     saveQuestionMutation.isPending ||
     deleteQuestionMutation.isPending;
 
@@ -295,6 +414,7 @@ export function AdminQuestionnaireSection() {
             type="button"
             onClick={() => {
               setFeedback(null);
+              setBehaviorForm(null);
               setQuestionForm(null);
               setCompetencyForm({ mode: 'create', name: '', description: '' });
             }}
@@ -320,6 +440,7 @@ export function AdminQuestionnaireSection() {
               onChange={(e) => {
                 setSelectedProjectId(e.target.value);
                 setCompetencyForm(null);
+                setBehaviorForm(null);
                 setQuestionForm(null);
                 setFeedback(null);
               }}
@@ -337,6 +458,7 @@ export function AdminQuestionnaireSection() {
             <span className="border-brand-border bg-brand-background text-brand-muted inline-flex items-center self-start rounded-full border px-3 py-1 text-xs font-medium sm:self-auto">
               {es.admin.questionnaire.summaryBadge(
                 questionnaire.totalCompetencies,
+                questionnaire.totalBehaviors,
                 questionnaire.totalQuestions,
               )}
             </span>
@@ -479,6 +601,7 @@ export function AdminQuestionnaireSection() {
         <div className="space-y-4">
           {questionnaire.competencies.map((comp) => {
             const isCollapsed = collapsedIds.has(comp.id);
+            const behaviorNameById = new Map(comp.behaviors.map((b) => [b.id, b.name]));
 
             return (
               <article
@@ -499,6 +622,11 @@ export function AdminQuestionnaireSection() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-brand-ink text-base font-semibold">{comp.name}</h3>
+                        {comp.behaviors.length > 0 && (
+                          <span className="border-brand-primary/30 bg-brand-accent-soft/60 text-brand-accent-text rounded-full border px-2 py-0.5 text-[11px] font-medium">
+                            {comp.behaviors.length} comportamientos
+                          </span>
+                        )}
                         <span className="border-brand-border bg-brand-background text-brand-muted rounded-full border px-2 py-0.5 text-[11px] font-medium">
                           {comp.questions.length} preguntas
                         </span>
@@ -519,6 +647,17 @@ export function AdminQuestionnaireSection() {
                   </button>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        openCreateBehavior(comp.id);
+                      }}
+                      disabled={isMutating}
+                      className="border-brand-border bg-brand-background text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors disabled:opacity-60"
+                    >
+                      <GitBranch className="size-3.5" />
+                      {es.admin.questionnaire.addBehaviorButton}
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -562,7 +701,167 @@ export function AdminQuestionnaireSection() {
                 </div>
 
                 {!isCollapsed && (
-                  <div className="border-brand-border bg-brand-background/50 space-y-3 border-t p-4 sm:p-5">
+                  <div className="border-brand-border bg-brand-background/50 space-y-4 border-t p-4 sm:p-5">
+                    {/* Level 2: Behaviors List & Form */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-brand-muted flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
+                          <GitBranch className="text-brand-primary size-3.5" />
+                          {es.admin.questionnaire.behaviorsSectionTitle}
+                        </h4>
+                      </div>
+
+                      {behaviorForm?.competencyId === comp.id && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            saveBehaviorMutation.mutate(behaviorForm);
+                          }}
+                          className="border-brand-primary/40 bg-brand-surface space-y-3 rounded-xl border p-4 shadow-xs"
+                        >
+                          <h5 className="text-brand-ink text-xs font-semibold">
+                            {behaviorForm.mode === 'create'
+                              ? es.admin.questionnaire.newBehaviorTitle
+                              : es.admin.questionnaire.editBehaviorTitle}
+                          </h5>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label
+                                htmlFor="behavior-name-input"
+                                className="text-brand-muted mb-1 block text-xs font-medium"
+                              >
+                                {es.admin.questionnaire.behaviorNameLabel}
+                              </label>
+                              <input
+                                id="behavior-name-input"
+                                type="text"
+                                required
+                                minLength={2}
+                                maxLength={160}
+                                value={behaviorForm.name}
+                                onChange={(e) => {
+                                  setBehaviorForm({ ...behaviorForm, name: e.target.value });
+                                }}
+                                placeholder={es.admin.questionnaire.behaviorNamePlaceholder}
+                                className="border-brand-border bg-brand-background text-brand-ink focus:border-brand-primary min-h-11 w-full rounded-xl border px-3 text-sm outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label
+                                htmlFor="behavior-desc-input"
+                                className="text-brand-muted mb-1 block text-xs font-medium"
+                              >
+                                {es.admin.questionnaire.behaviorDescriptionLabel}
+                              </label>
+                              <input
+                                id="behavior-desc-input"
+                                type="text"
+                                maxLength={500}
+                                value={behaviorForm.description}
+                                onChange={(e) => {
+                                  setBehaviorForm({ ...behaviorForm, description: e.target.value });
+                                }}
+                                placeholder={es.admin.questionnaire.behaviorDescriptionPlaceholder}
+                                className="border-brand-border bg-brand-background text-brand-ink focus:border-brand-primary min-h-11 w-full rounded-xl border px-3 text-sm outline-none"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBehaviorForm(null);
+                              }}
+                              className="border-brand-border bg-brand-surface text-brand-ink hover:bg-brand-background inline-flex min-h-10 items-center justify-center rounded-xl border px-4 text-xs font-medium"
+                            >
+                              {es.admin.questionnaire.cancel}
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={saveBehaviorMutation.isPending || behaviorForm.name.trim().length < 2}
+                              className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold disabled:opacity-60"
+                            >
+                              {saveBehaviorMutation.isPending && (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              )}
+                              {saveBehaviorMutation.isPending
+                                ? es.admin.questionnaire.saving
+                                : es.admin.questionnaire.saveBehavior}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {comp.behaviors.length === 0 ? (
+                        <p className="border-brand-border bg-brand-surface/60 text-brand-muted rounded-xl border border-dashed px-3.5 py-2.5 text-xs">
+                          {es.admin.questionnaire.emptyBehaviors}
+                        </p>
+                      ) : (
+                        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {comp.behaviors.map((beh) => (
+                            <li
+                              key={beh.id}
+                              className="border-brand-border bg-brand-surface flex items-start justify-between gap-2 rounded-xl border px-3.5 py-2.5"
+                            >
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <p className="text-brand-ink text-xs font-semibold sm:text-sm">
+                                  {`${String(beh.sortOrder)}. ${beh.name}`}
+                                </p>
+                                {beh.description && (
+                                  <p className="text-brand-muted text-[11px]">{beh.description}</p>
+                                )}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="border-brand-border bg-brand-background text-brand-muted rounded-full border px-2 py-0.5 text-[10px] font-medium">
+                                    {es.admin.questionnaire.behaviorQuestionsCount(beh.questionCount)}
+                                  </span>
+                                  {beh.hasAnswers && (
+                                    <span className="border-brand-warning/30 bg-brand-warning-bg text-brand-warning inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium">
+                                      <Lock className="size-2.5" />
+                                      {es.admin.questionnaire.protectedBadge(beh.answerCount)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    openEditBehavior(beh);
+                                  }}
+                                  disabled={isMutating}
+                                  aria-label={`${es.admin.questionnaire.edit} ${beh.name}`}
+                                  className="border-brand-border bg-brand-background text-brand-ink hover:border-brand-primary inline-flex size-9 items-center justify-center rounded-lg border disabled:opacity-50"
+                                >
+                                  <Edit3 className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (
+                                      window.confirm(es.admin.questionnaire.confirmDeleteBehavior(beh.name))
+                                    ) {
+                                      setFeedback(null);
+                                      deleteBehaviorMutation.mutate(beh.id);
+                                    }
+                                  }}
+                                  disabled={isMutating || beh.hasAnswers}
+                                  title={
+                                    beh.hasAnswers ? es.admin.questionnaire.behaviorProtectedHint : undefined
+                                  }
+                                  aria-label={`${es.admin.questionnaire.delete} ${beh.name}`}
+                                  className="border-brand-danger/30 bg-brand-background text-brand-danger hover:bg-brand-danger-bg inline-flex size-9 items-center justify-center rounded-lg border disabled:cursor-not-allowed disabled:opacity-45"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    {/* Level 3: Create / Edit Question Form */}
                     {questionForm?.competencyId === comp.id && (
                       <form
                         onSubmit={(e) => {
@@ -606,7 +905,31 @@ export function AdminQuestionnaireSection() {
                           />
                         </div>
 
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <div>
+                            <label
+                              htmlFor="question-behavior-select"
+                              className="text-brand-muted mb-1 block text-xs font-medium"
+                            >
+                              {es.admin.questionnaire.questionBehaviorLabel}
+                            </label>
+                            <select
+                              id="question-behavior-select"
+                              value={questionForm.behaviorId}
+                              onChange={(e) => {
+                                setQuestionForm({ ...questionForm, behaviorId: e.target.value });
+                              }}
+                              className="border-brand-border bg-brand-background text-brand-ink min-h-11 w-full rounded-xl border px-3 text-sm outline-none"
+                            >
+                              <option value="">{es.admin.questionnaire.questionBehaviorNone}</option>
+                              {comp.behaviors.map((beh) => (
+                                <option key={beh.id} value={beh.id}>
+                                  {`${String(beh.sortOrder)}. ${beh.name}`}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
                           <div>
                             <label
                               htmlFor="question-type-select"
@@ -657,7 +980,36 @@ export function AdminQuestionnaireSection() {
                             </div>
                           )}
 
-                          <label className="border-brand-border bg-brand-background text-brand-ink flex min-h-11 cursor-pointer items-center gap-2 self-end rounded-xl border px-3 text-xs font-medium">
+                          {questionForm.type === 'SCALE' && (
+                            <div>
+                              <label
+                                htmlFor="question-target-input"
+                                className="text-brand-muted mb-1 block text-xs font-medium"
+                              >
+                                {es.admin.questionnaire.questionTargetScoreLabel}
+                              </label>
+                              <input
+                                id="question-target-input"
+                                type="number"
+                                min={1}
+                                max={questionForm.scaleMax}
+                                step={0.5}
+                                value={questionForm.targetScore}
+                                onChange={(e) => {
+                                  setQuestionForm({ ...questionForm, targetScore: e.target.value });
+                                }}
+                                placeholder={es.admin.questionnaire.questionTargetScorePlaceholder}
+                                className="border-brand-border bg-brand-background text-brand-ink focus:border-brand-primary min-h-11 w-full rounded-xl border px-3 text-sm tabular-nums outline-none"
+                              />
+                              <p className="text-brand-muted mt-1 text-[11px]">
+                                {es.admin.questionnaire.questionTargetScoreHint(1, questionForm.scaleMax)}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <label className="border-brand-border bg-brand-background text-brand-ink flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-medium">
                             <input
                               type="checkbox"
                               checked={questionForm.required}
@@ -668,103 +1020,125 @@ export function AdminQuestionnaireSection() {
                             />
                             <span>{es.admin.questionnaire.requiredLabel}</span>
                           </label>
-                        </div>
 
-                        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setQuestionForm(null);
-                            }}
-                            className="border-brand-border bg-brand-surface text-brand-ink hover:bg-brand-background inline-flex min-h-11 items-center justify-center rounded-xl border px-4 text-xs font-medium"
-                          >
-                            {es.admin.questionnaire.cancel}
-                          </button>
-                          <button
-                            type="submit"
-                            disabled={saveQuestionMutation.isPending || questionForm.prompt.trim().length < 5}
-                            className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold disabled:opacity-60"
-                          >
-                            {saveQuestionMutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
-                            {saveQuestionMutation.isPending
-                              ? es.admin.questionnaire.saving
-                              : es.admin.questionnaire.saveCompetency.replace('competencia', 'pregunta')}
-                          </button>
+                          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuestionForm(null);
+                              }}
+                              className="border-brand-border bg-brand-surface text-brand-ink hover:bg-brand-background inline-flex min-h-11 items-center justify-center rounded-xl border px-4 text-xs font-medium"
+                            >
+                              {es.admin.questionnaire.cancel}
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={
+                                saveQuestionMutation.isPending || questionForm.prompt.trim().length < 5
+                              }
+                              className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold disabled:opacity-60"
+                            >
+                              {saveQuestionMutation.isPending && (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              )}
+                              {saveQuestionMutation.isPending
+                                ? es.admin.questionnaire.saving
+                                : es.admin.questionnaire.saveCompetency.replace('competencia', 'pregunta')}
+                            </button>
+                          </div>
                         </div>
                       </form>
                     )}
 
+                    {/* Level 3: Questions List */}
                     {comp.questions.length === 0 ? (
                       <p className="text-brand-muted py-3 text-center text-xs">
                         {es.admin.questionnaire.emptyQuestions}
                       </p>
                     ) : (
                       <ul className="space-y-2.5">
-                        {comp.questions.map((q) => (
-                          <li
-                            key={q.id}
-                            className="border-brand-border bg-brand-surface flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                          >
-                            <div className="min-w-0 flex-1 space-y-1.5">
-                              <p className="text-brand-ink text-sm leading-snug">{q.prompt}</p>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="border-brand-primary/30 bg-brand-accent-soft text-brand-accent-text rounded-full border px-2 py-0.5 text-[11px] font-medium">
-                                  {q.type === 'SCALE'
-                                    ? es.admin.questionnaire.scaleBadge(q.scaleMin, q.scaleMax)
-                                    : es.admin.questionnaire.textBadge}
-                                </span>
-                                <span
-                                  className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                                    q.required
-                                      ? 'border-brand-border bg-brand-background text-brand-ink'
-                                      : 'border-brand-border bg-brand-surface text-brand-muted'
-                                  }`}
-                                >
-                                  {q.required
-                                    ? es.admin.questionnaire.requiredBadge
-                                    : es.admin.questionnaire.optionalBadge}
-                                </span>
-                                {q.hasAnswers && (
-                                  <span className="border-brand-warning/30 bg-brand-warning-bg text-brand-warning inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium">
-                                    <Lock className="size-3" />
-                                    {es.admin.questionnaire.protectedBadge(q.answerCount)}
-                                  </span>
+                        {comp.questions.map((q) => {
+                          const linkedBehaviorName = q.behaviorId ? behaviorNameById.get(q.behaviorId) : null;
+                          return (
+                            <li
+                              key={q.id}
+                              className="border-brand-border bg-brand-surface flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <div className="min-w-0 flex-1 space-y-1.5">
+                                {linkedBehaviorName && (
+                                  <p className="text-brand-primary flex items-center gap-1 text-[11px] font-semibold">
+                                    <GitBranch className="size-3 shrink-0" />
+                                    <span>{linkedBehaviorName}</span>
+                                  </p>
                                 )}
+                                <p className="text-brand-ink text-sm leading-snug">{q.prompt}</p>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="border-brand-primary/30 bg-brand-accent-soft text-brand-accent-text rounded-full border px-2 py-0.5 text-[11px] font-medium">
+                                    {q.type === 'SCALE'
+                                      ? es.admin.questionnaire.scaleBadge(q.scaleMin, q.scaleMax)
+                                      : es.admin.questionnaire.textBadge}
+                                  </span>
+                                  {q.targetScore !== null && (
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-900 dark:border-rose-700 dark:bg-rose-950/60 dark:text-rose-100">
+                                      <Target className="size-3" />
+                                      {es.admin.questionnaire.targetBadge(q.targetScore)}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                                      q.required
+                                        ? 'border-brand-border bg-brand-background text-brand-ink'
+                                        : 'border-brand-border bg-brand-surface text-brand-muted'
+                                    }`}
+                                  >
+                                    {q.required
+                                      ? es.admin.questionnaire.requiredBadge
+                                      : es.admin.questionnaire.optionalBadge}
+                                  </span>
+                                  {q.hasAnswers && (
+                                    <span className="border-brand-warning/30 bg-brand-warning-bg text-brand-warning inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium">
+                                      <Lock className="size-3" />
+                                      {es.admin.questionnaire.protectedBadge(q.answerCount)}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            </div>
 
-                            <div className="flex items-center gap-2 self-end sm:self-center">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  openEditQuestion(q);
-                                }}
-                                disabled={isMutating}
-                                aria-label={`${es.admin.questionnaire.edit} pregunta`}
-                                className="border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary inline-flex min-h-11 items-center gap-1 rounded-xl border px-3 text-xs font-medium disabled:opacity-60"
-                              >
-                                <Edit3 className="size-3.5" />
-                                <span>{es.admin.questionnaire.edit}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (window.confirm(es.admin.questionnaire.confirmDeleteQuestion)) {
-                                    setFeedback(null);
-                                    deleteQuestionMutation.mutate(q.id);
+                              <div className="flex items-center gap-2 self-end sm:self-center">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    openEditQuestion(q);
+                                  }}
+                                  disabled={isMutating}
+                                  aria-label={`${es.admin.questionnaire.edit} pregunta`}
+                                  className="border-brand-border bg-brand-surface text-brand-ink hover:border-brand-primary inline-flex min-h-11 items-center gap-1 rounded-xl border px-3 text-xs font-medium disabled:opacity-60"
+                                >
+                                  <Edit3 className="size-3.5" />
+                                  <span>{es.admin.questionnaire.edit}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (window.confirm(es.admin.questionnaire.confirmDeleteQuestion)) {
+                                      setFeedback(null);
+                                      deleteQuestionMutation.mutate(q.id);
+                                    }
+                                  }}
+                                  disabled={isMutating || q.hasAnswers}
+                                  title={
+                                    q.hasAnswers ? es.admin.questionnaire.protectedDeleteHint : undefined
                                   }
-                                }}
-                                disabled={isMutating || q.hasAnswers}
-                                title={q.hasAnswers ? es.admin.questionnaire.protectedDeleteHint : undefined}
-                                aria-label={`${es.admin.questionnaire.delete} pregunta`}
-                                className="border-brand-danger/30 bg-brand-surface text-brand-danger hover:bg-brand-danger-bg inline-flex min-h-11 items-center gap-1 rounded-xl border px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45"
-                              >
-                                <Trash2 className="size-3.5" />
-                                <span>{es.admin.questionnaire.delete}</span>
-                              </button>
-                            </div>
-                          </li>
-                        ))}
+                                  aria-label={`${es.admin.questionnaire.delete} pregunta`}
+                                  className="border-brand-danger/30 bg-brand-surface text-brand-danger hover:bg-brand-danger-bg inline-flex min-h-11 items-center gap-1 rounded-xl border px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                  <span>{es.admin.questionnaire.delete}</span>
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </div>

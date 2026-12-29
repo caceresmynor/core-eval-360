@@ -109,6 +109,8 @@ export const es = {
     retry: 'Reintentar',
     scaleLowLabel: (min: number) => `${String(min)} · Muy bajo`,
     scaleHighLabel: (max: number) => `${String(max)} · Sobresaliente`,
+    scaleLegendTitle: 'Escala de evaluación',
+    behaviorBadgeLabel: 'Comportamiento',
     matrixEvaluateesStrip: 'Evaluados y envío',
   },
   theme: {
@@ -231,17 +233,50 @@ export const es = {
         saveSuccess: 'Ponderación por perspectiva guardada y aplicada a los reportes 360°.',
         saveError: 'No fue posible guardar la ponderación del proyecto.',
       },
+      clone: {
+        button: 'Clonar proyecto',
+        modalTitle: 'Clonar proyecto y cuestionario',
+        modalSubtitle:
+          'Duplica pesos, etiquetas de escala y la estructura completa (competencias, comportamientos y preguntas) con nuevos identificadores, sin copiar asignaciones ni respuestas.',
+        nameLabel: 'Nombre del nuevo proyecto',
+        namePlaceholder: 'Ej. Evaluación Anual 360° 2027',
+        descriptionLabel: 'Descripción (opcional)',
+        initialStatusLabel: 'Estado inicial',
+        submit: 'Clonar ahora',
+        cloning: 'Clonando…',
+        success: (name: string, comps: number, behs: number, qs: number) =>
+          `Proyecto "${name}" clonado (${String(comps)} competencias, ${String(behs)} comportamientos y ${String(qs)} preguntas, sin asignaciones).`,
+        error: 'No fue posible clonar el proyecto.',
+      },
+      scaleLabels: {
+        title: 'Etiquetas de escala',
+        subtitle:
+          'Asigna significado descriptivo a cada valor numérico de la escala para guiar a los evaluadores en el portal.',
+        presetsLabel: 'Presets rápidos',
+        presetFrequency7: 'Frecuencia 1–7 (Nunca → Siempre)',
+        presetAgreement5: 'Acuerdo 1–5 (Desacuerdo → Acuerdo)',
+        clearPreset: 'Sin etiquetas',
+        levelLabel: (level: string) => `Nivel ${level}`,
+        placeholder: 'Etiqueta descriptiva…',
+        saveButton: 'Guardar etiquetas',
+        saving: 'Guardando etiquetas…',
+        saveSuccess: 'Etiquetas de escala guardadas correctamente.',
+        saveError: 'No fue posible guardar las etiquetas de escala.',
+        emptyHint: 'Usa un preset rápido o escribe las etiquetas que verán los evaluadores.',
+      },
     },
     questionnaire: {
       title: 'Constructor de Cuestionario 360°',
       subtitle:
-        'Define las competencias, escalas numéricas (1–5 o 1–7) y preguntas abiertas que verán los evaluadores.',
+        'Organiza el modelo en 3 niveles (Competencia → Comportamiento → Pregunta) o en formato simple de 2 niveles.',
       projectSelectorLabel: 'Proyecto de referencia',
       noProjects: 'Crea un proyecto primero en la pestaña "Proyectos" para gestionar su cuestionario.',
       loading: 'Cargando estructura del cuestionario…',
       loadError: 'No fue posible cargar el cuestionario.',
-      summaryBadge: (comps: number, questions: number) =>
-        `${String(comps)} competencias · ${String(questions)} preguntas`,
+      summaryBadge: (comps: number, behaviors: number, questions: number) =>
+        behaviors > 0
+          ? `${String(comps)} competencias · ${String(behaviors)} comportamientos · ${String(questions)} preguntas`
+          : `${String(comps)} competencias · ${String(questions)} preguntas`,
       addCompetencyButton: 'Nueva competencia',
       newCompetencyTitle: 'Nueva competencia',
       editCompetencyTitle: 'Editar competencia',
@@ -255,6 +290,30 @@ export const es = {
       cancel: 'Cancelar',
       edit: 'Editar',
       delete: 'Eliminar',
+      behaviorsSectionTitle: 'Comportamientos observables (Nivel 2)',
+      addBehaviorButton: 'Agregar comportamiento',
+      newBehaviorTitle: 'Nuevo comportamiento',
+      editBehaviorTitle: 'Editar comportamiento',
+      behaviorNameLabel: 'Nombre del comportamiento',
+      behaviorNamePlaceholder: 'Ej. Escucha activa y construcción de acuerdos',
+      behaviorDescriptionLabel: 'Descripción (opcional)',
+      behaviorDescriptionPlaceholder: 'Detalle breve de la conducta observable esperada…',
+      behaviorOrderLabel: 'Orden',
+      saveBehavior: 'Guardar comportamiento',
+      emptyBehaviors:
+        'Sin comportamientos configurados (modo simple de 2 niveles). Agrega comportamientos para habilitar desglose Nivel 2.',
+      behaviorProtectedHint: 'No se puede eliminar porque tiene preguntas con respuestas registradas.',
+      confirmDeleteBehavior: (name: string) =>
+        `¿Eliminar el comportamiento "${name}"? Sus preguntas sin respuestas quedarán desvinculadas.`,
+      behaviorQuestionsCount: (count: number) => (count === 1 ? '1 pregunta' : `${String(count)} preguntas`),
+      questionBehaviorLabel: 'Comportamiento (Nivel 2, opcional)',
+      questionBehaviorNone: 'Sin comportamiento asignado (Nivel directo)',
+      questionTargetScoreLabel: 'Nivel mínimo esperado (opcional)',
+      questionTargetScorePlaceholder: 'Ej. 6',
+      questionTargetScoreHint: (min: number, max: number) =>
+        `Meta de perfil objetivo dentro del rango ${String(min)}–${String(max)}. Déjalo vacío si no aplica.`,
+      targetBadge: (score: number) => `Meta ≥ ${Number.isInteger(score) ? String(score) : score.toFixed(1)}`,
+      unassignedQuestionsTitle: 'Preguntas directas de la competencia (sin comportamiento)',
       addQuestionButton: 'Agregar pregunta',
       newQuestionTitle: 'Nueva pregunta',
       editQuestionTitle: 'Editar pregunta',
@@ -274,7 +333,7 @@ export const es = {
       protectedBadge: (count: number) =>
         count === 1 ? 'Protegida · 1 respuesta' : `Protegida · ${String(count)} respuestas`,
       protectedScaleHint:
-        'Esta pregunta ya tiene respuestas registradas: puedes ajustar el texto o si es obligatoria, pero su tipo y escala están bloqueados para proteger la integridad del reporte.',
+        'Esta pregunta ya tiene respuestas registradas: puedes ajustar el texto, comportamiento, meta o si es obligatoria, pero su tipo y escala están bloqueados para proteger la integridad del reporte.',
       protectedDeleteHint: 'No se puede eliminar porque ya tiene respuestas registradas.',
       emptyCompetenciesTitle: 'Este cuestionario aún no tiene competencias',
       emptyCompetenciesBody:
@@ -282,11 +341,14 @@ export const es = {
       emptyQuestions:
         'Esta competencia aún no tiene preguntas. Agrega al menos una para activarla en el portal.',
       confirmDeleteCompetency: (name: string) =>
-        `¿Eliminar la competencia "${name}" y sus preguntas sin respuestas?`,
+        `¿Eliminar la competencia "${name}" y sus comportamientos/preguntas sin respuestas?`,
       confirmDeleteQuestion: '¿Eliminar esta pregunta del cuestionario?',
       feedbackCreatedCompetency: 'Competencia creada correctamente.',
       feedbackUpdatedCompetency: 'Competencia actualizada.',
       feedbackDeletedCompetency: 'Competencia eliminada.',
+      feedbackCreatedBehavior: 'Comportamiento creado correctamente.',
+      feedbackUpdatedBehavior: 'Comportamiento actualizado.',
+      feedbackDeletedBehavior: 'Comportamiento eliminado.',
       feedbackCreatedQuestion: 'Pregunta agregada correctamente.',
       feedbackUpdatedQuestion: 'Pregunta actualizada.',
       feedbackDeletedQuestion: 'Pregunta eliminada.',
@@ -482,6 +544,18 @@ export const es = {
       dotPlotSubtitle:
         'Contrasta cada perspectiva visible (Autoevaluación, Jefe, Pares, Colaboradores) frente al Promedio Ponderado 360°.',
       dotPlotWeightedLegend: 'Ponderado 360°',
+      dotPlotTargetLegend: 'Perfil esperado',
+      behaviorsBreakdownTitle: 'Desglose por Comportamientos (Nivel 2)',
+      behaviorsBreakdownSubtitle:
+        'Resultados agregados por conducta observable agrupados por competencia, contrastados frente al benchmark organizacional y la meta esperada.',
+      behaviorsColBehavior: 'Comportamiento',
+      behaviorsColScore360: '360°',
+      behaviorsColSelf: 'Auto',
+      behaviorsColOrg: 'Org',
+      behaviorsColTarget: 'Meta',
+      behaviorsColStatus: 'Estado meta',
+      behaviorMeetsTarget: 'Cumple',
+      behaviorBelowTarget: 'Bajo meta',
       johariTitle: 'Ventana de Johari: Autopercepción vs. Percepción 360°',
       johariSubtitle:
         'Compara la autoevaluación contra el promedio ponderado de terceros (Δ ≥ 0.75 identifica brechas de autoconciencia).',

@@ -6,6 +6,7 @@ import type {
   IAnswerRepository,
   IAssignmentRepository,
   IAuditLogRepository,
+  IBehaviorRepository,
   ICompetencyRepository,
   IHealthProbe,
   IMagicLinkRepository,
@@ -31,6 +32,7 @@ import {
   D1AnswerRepository,
   D1AssignmentRepository,
   D1AuditLogRepository,
+  D1BehaviorRepository,
   D1CompetencyRepository,
   D1MagicLinkRepository,
   D1ProjectRepository,
@@ -49,6 +51,7 @@ export interface Repositories {
   readonly tenants: ITenantRepository;
   readonly users: IUserRepository;
   readonly competencies: ICompetencyRepository;
+  readonly behaviors: IBehaviorRepository;
   readonly questions: IQuestionRepository;
   readonly projects: IProjectRepository;
   readonly assignments: IAssignmentRepository;
@@ -123,6 +126,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
     tenants: new D1TenantRepository(db),
     users: new D1UserRepository(db),
     competencies: new D1CompetencyRepository(db),
+    behaviors: new D1BehaviorRepository(db),
     questions: new D1QuestionRepository(db),
     projects: new D1ProjectRepository(db),
     assignments: new D1AssignmentRepository(db),
@@ -136,6 +140,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
     tenants: repositories.tenants,
     users: repositories.users,
     competencies: repositories.competencies,
+    behaviors: repositories.behaviors,
     questions: repositories.questions,
     projects: repositories.projects,
     assignments: repositories.assignments,
@@ -161,6 +166,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
   const evaluationService = new EvaluationService({
     projects: repositories.projects,
     competencies: repositories.competencies,
+    behaviors: repositories.behaviors,
     questions: repositories.questions,
     assignments: repositories.assignments,
     answers: repositories.answers,
@@ -198,6 +204,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
   const exportService = new ExportService({
     projects: repositories.projects,
     competencies: repositories.competencies,
+    behaviors: repositories.behaviors,
     questions: repositories.questions,
     assignments: repositories.assignments,
     answers: repositories.answers,
@@ -212,6 +219,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
     tenants: repositories.tenants,
     projects: repositories.projects,
     competencies: repositories.competencies,
+    behaviors: repositories.behaviors,
     questions: repositories.questions,
     assignments: repositories.assignments,
     answers: repositories.answers,
@@ -224,6 +232,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
   const questionnaireService = new QuestionnaireService({
     projects: repositories.projects,
     competencies: repositories.competencies,
+    behaviors: repositories.behaviors,
     questions: repositories.questions,
     answers: repositories.answers,
     auditLogs: repositories.auditLogs,

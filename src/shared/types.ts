@@ -42,6 +42,9 @@ export type EvaluationScope = '360' | '270' | 'PARTIAL';
 
 export type JohariClassification = 'BLIND_SPOT' | 'HIDDEN_STRENGTH' | 'ALIGNED';
 
+/** Optional custom labels for numeric rating scale values (e.g. `{"1":"Nunca",...,"7":"Siempre"}`). */
+export type ScaleLabels = Readonly<Record<string, string>>;
+
 /** Resolved White-Label branding configuration for a Tenant (stored in `tenants.branding_json`). */
 export interface TenantBranding {
   readonly organizationName: string;

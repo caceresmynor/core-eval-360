@@ -36,9 +36,21 @@ export interface User {
 export interface Competency {
   readonly id: string;
   readonly tenantId: string;
+  readonly projectId: string | null;
   readonly name: string;
   readonly description: string | null;
   readonly displayOrder: number;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+}
+
+export interface Behavior {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly competencyId: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly sortOrder: number;
   readonly createdAt: number;
   readonly updatedAt: number;
 }
@@ -47,10 +59,12 @@ export interface Question {
   readonly id: string;
   readonly tenantId: string;
   readonly competencyId: string;
+  readonly behaviorId: string | null;
   readonly prompt: string;
   readonly type: QuestionType;
   readonly scaleMin: number;
   readonly scaleMax: number;
+  readonly targetScore: number | null;
   readonly isRequired: boolean;
   readonly displayOrder: number;
   readonly createdAt: number;
@@ -64,6 +78,7 @@ export interface Project {
   readonly description: string | null;
   readonly status: ProjectStatus;
   readonly weightsJson: string | null;
+  readonly scaleLabelsJson: string | null;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
   readonly createdAt: number;

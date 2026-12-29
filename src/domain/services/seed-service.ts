@@ -1,15 +1,23 @@
-import type { AssignmentRelationship, QuestionType, UserRole } from '../../shared/types';
+import { FREQUENCY_SCALE_LABELS_7, serializeProjectScaleLabels } from '../../shared/scale-labels';
+import type { AssignmentRelationship, UserRole } from '../../shared/types';
 import type { IClock } from '../ports/clock';
 import type { IIdGenerator } from '../ports/id-generator';
 import type {
   IAnswerRepository,
   IAssignmentRepository,
+  IBehaviorRepository,
   ICompetencyRepository,
   IProjectRepository,
   IQuestionRepository,
   ITenantRepository,
   IUserRepository,
 } from '../ports/repositories';
+import {
+  STANDARD_BEHAVIORS,
+  STANDARD_COMPETENCIES,
+  STANDARD_QUESTIONS,
+  type StandardCompetencyKey,
+} from './standard-template';
 
 export interface EntitySeedCount {
   readonly created: number;
@@ -22,6 +30,7 @@ export interface SeedSummary {
   readonly tenants: EntitySeedCount;
   readonly users: EntitySeedCount;
   readonly competencies: EntitySeedCount;
+  readonly behaviors: EntitySeedCount;
   readonly questions: EntitySeedCount;
   readonly projects: EntitySeedCount;
   readonly assignments: EntitySeedCount;
@@ -37,6 +46,7 @@ export interface SeedServiceDeps {
   readonly tenants: ITenantRepository;
   readonly users: IUserRepository;
   readonly competencies: ICompetencyRepository;
+  readonly behaviors: IBehaviorRepository;
   readonly questions: IQuestionRepository;
   readonly projects: IProjectRepository;
   readonly assignments: IAssignmentRepository;
@@ -53,27 +63,10 @@ interface DemoUserSpec {
   readonly role: UserRole;
 }
 
-type DemoCompetencyKey = 'leadership' | 'communication' | 'results' | 'strategy' | 'adaptability';
-
-interface DemoCompetencySpec {
-  readonly key: DemoCompetencyKey;
-  readonly name: string;
-  readonly description: string;
-  readonly displayOrder: number;
-}
-
-interface DemoQuestionSpec {
-  readonly key: string;
-  readonly competencyKey: DemoCompetencyKey;
-  readonly prompt: string;
-  readonly type: QuestionType;
-  readonly displayOrder: number;
-}
-
 interface DemoCompletedSeedPayload {
-  /** Rating values indexed by DemoQuestionSpec.key for all 10 RATING questions. */
+  /** Rating values indexed by StandardQuestionSpec.key for all 10 RATING questions. */
   readonly ratings: Readonly<Record<string, number>>;
-  /** Constructive Spanish comments indexed by DemoQuestionSpec.key for the 2 OPEN questions. */
+  /** Constructive Spanish comments indexed by StandardQuestionSpec.key for the 2 OPEN questions. */
   readonly openAnswers: Readonly<Record<string, string>>;
 }
 
@@ -125,130 +118,6 @@ const DEMO_USERS: readonly DemoUserSpec[] = [
     name: 'Sofía Operaciones',
     phone: null,
     role: 'EMPLOYEE',
-  },
-];
-
-// 5 executive competencies so the 360° Radar Chart renders a true, balanced pentagon.
-const DEMO_COMPETENCIES: readonly DemoCompetencySpec[] = [
-  {
-    key: 'leadership',
-    name: 'Liderazgo Colaborativo',
-    description: 'Fomenta la colaboración, el desarrollo del equipo y el logro de metas compartidas.',
-    displayOrder: 1,
-  },
-  {
-    key: 'communication',
-    name: 'Comunicación Efectiva',
-    description:
-      'Transmite ideas con claridad, practica escucha activa y entrega retroalimentación constructiva.',
-    displayOrder: 2,
-  },
-  {
-    key: 'results',
-    name: 'Orientación a Resultados',
-    description: 'Mantiene foco en objetivos de alto impacto, calidad de entrega y cumplimiento de plazos.',
-    displayOrder: 3,
-  },
-  {
-    key: 'strategy',
-    name: 'Pensamiento Estratégico',
-    description:
-      'Anticipa escenarios, conecta decisiones diarias con la visión de negocio y prioriza con criterio.',
-    displayOrder: 4,
-  },
-  {
-    key: 'adaptability',
-    name: 'Adaptabilidad y Trabajo en Equipo',
-    description: 'Responde con agilidad ante el cambio y construye relaciones de confianza interfuncionales.',
-    displayOrder: 5,
-  },
-];
-
-// 10 quantitative (2 per competency, scale 1-7) + 2 qualitative OPEN questions = 12 questions total.
-const DEMO_QUESTIONS: readonly DemoQuestionSpec[] = [
-  {
-    key: 'q_lead_1',
-    competencyKey: 'leadership',
-    prompt: 'Promueve la colaboración entre áreas y apoya al equipo para superar obstáculos.',
-    type: 'RATING',
-    displayOrder: 1,
-  },
-  {
-    key: 'q_lead_2',
-    competencyKey: 'leadership',
-    prompt: 'Delega responsabilidades con claridad y reconoce los logros de sus colegas.',
-    type: 'RATING',
-    displayOrder: 2,
-  },
-  {
-    key: 'q_comm_1',
-    competencyKey: 'communication',
-    prompt: 'Comunica expectativas, avances y riesgos de forma clara y oportuna.',
-    type: 'RATING',
-    displayOrder: 3,
-  },
-  {
-    key: 'q_comm_2',
-    competencyKey: 'communication',
-    prompt: 'Escucha activamente distintos puntos de vista y facilita acuerdos constructivos.',
-    type: 'RATING',
-    displayOrder: 4,
-  },
-  {
-    key: 'q_res_1',
-    competencyKey: 'results',
-    prompt: 'Cumple consistentemente sus compromisos con altos estándares de calidad.',
-    type: 'RATING',
-    displayOrder: 5,
-  },
-  {
-    key: 'q_res_2',
-    competencyKey: 'results',
-    prompt: 'Toma iniciativa para resolver cuellos de botella y asegurar resultados medibles.',
-    type: 'RATING',
-    displayOrder: 6,
-  },
-  {
-    key: 'q_str_1',
-    competencyKey: 'strategy',
-    prompt: 'Prioriza iniciativas considerando el impacto de mediano y largo plazo.',
-    type: 'RATING',
-    displayOrder: 7,
-  },
-  {
-    key: 'q_str_2',
-    competencyKey: 'strategy',
-    prompt: 'Analiza datos y riesgos antes de proponer decisiones clave para el negocio.',
-    type: 'RATING',
-    displayOrder: 8,
-  },
-  {
-    key: 'q_adap_1',
-    competencyKey: 'adaptability',
-    prompt: 'Se adapta con serenidad y enfoque positivo ante cambios de prioridades.',
-    type: 'RATING',
-    displayOrder: 9,
-  },
-  {
-    key: 'q_adap_2',
-    competencyKey: 'adaptability',
-    prompt: 'Comparte conocimiento abiertamente y fortalece la confianza dentro del equipo.',
-    type: 'RATING',
-    displayOrder: 10,
-  },
-  {
-    key: 'q_open_1',
-    competencyKey: 'communication',
-    prompt: '¿Qué fortalezas destacarías en su desempeño diario y forma de colaborar?',
-    type: 'OPEN',
-    displayOrder: 11,
-  },
-  {
-    key: 'q_open_2',
-    competencyKey: 'adaptability',
-    prompt: '¿Qué acciones concretas recomendarías para potenciar su impacto en el próximo ciclo?',
-    type: 'OPEN',
-    displayOrder: 12,
   },
 ];
 
@@ -559,11 +428,11 @@ export class SeedService {
     }
 
     // 3. Competencies (5)
-    const competencyIds = new Map<DemoCompetencyKey, string>();
+    const competencyIds = new Map<StandardCompetencyKey, string>();
     let competenciesCreated = 0;
     let competenciesExisting = 0;
-    for (const spec of DEMO_COMPETENCIES) {
-      const existing = await this.deps.competencies.findByName(tenantId, spec.name);
+    for (const spec of STANDARD_COMPETENCIES) {
+      const existing = await this.deps.competencies.findByName(tenantId, spec.name, null);
       if (existing) {
         competencyIds.set(spec.key, existing.id);
         competenciesExisting += 1;
@@ -571,6 +440,7 @@ export class SeedService {
         const created = await this.deps.competencies.create({
           id: this.deps.idGenerator.newId(),
           tenantId,
+          projectId: null,
           name: spec.name,
           description: spec.description,
           displayOrder: spec.displayOrder,
@@ -581,13 +451,40 @@ export class SeedService {
       }
     }
 
-    // 4. Questions (12: 10 RATING + 2 OPEN)
+    // 3b. Behaviors (10 observable behaviors — 2 per competency)
+    const behaviorIds = new Map<string, string>();
+    let behaviorsCreated = 0;
+    let behaviorsExisting = 0;
+    for (const spec of STANDARD_BEHAVIORS) {
+      const competencyId = competencyIds.get(spec.competencyKey);
+      if (!competencyId) throw new Error(`Missing competency for behavior ${spec.key}`);
+      const existing = await this.deps.behaviors.findByName(tenantId, competencyId, spec.name);
+      if (existing) {
+        behaviorIds.set(spec.key, existing.id);
+        behaviorsExisting += 1;
+      } else {
+        const created = await this.deps.behaviors.create({
+          id: this.deps.idGenerator.newId(),
+          tenantId,
+          competencyId,
+          name: spec.name,
+          description: spec.description,
+          sortOrder: spec.sortOrder,
+          now,
+        });
+        behaviorIds.set(spec.key, created.id);
+        behaviorsCreated += 1;
+      }
+    }
+
+    // 4. Questions (12: 10 RATING linked to behaviors with targetScore=6 + 2 OPEN)
     const questionIds = new Map<string, string>();
     let questionsCreated = 0;
     let questionsExisting = 0;
-    for (const spec of DEMO_QUESTIONS) {
+    for (const spec of STANDARD_QUESTIONS) {
       const competencyId = competencyIds.get(spec.competencyKey);
       if (!competencyId) throw new Error(`Missing competency for key ${spec.competencyKey}`);
+      const behaviorId = spec.behaviorKey ? (behaviorIds.get(spec.behaviorKey) ?? null) : null;
       const existing = await this.deps.questions.findByPrompt(tenantId, competencyId, spec.prompt);
       if (existing) {
         questionIds.set(spec.key, existing.id);
@@ -597,11 +494,13 @@ export class SeedService {
           id: this.deps.idGenerator.newId(),
           tenantId,
           competencyId,
+          behaviorId,
           prompt: spec.prompt,
           type: spec.type,
-          scaleMin: 1,
-          scaleMax: 7,
-          isRequired: true,
+          scaleMin: spec.scaleMin,
+          scaleMax: spec.scaleMax,
+          targetScore: spec.targetScore,
+          isRequired: spec.isRequired,
           displayOrder: spec.displayOrder,
           now,
         });
@@ -610,7 +509,7 @@ export class SeedService {
       }
     }
 
-    // 5. Project (1)
+    // 5. Project (1) with default 1-7 Frequency scale labels
     let project = await this.deps.projects.findByName(tenantId, DEMO_PROJECT.name);
     let projectsCreated = 0;
     let projectsExisting = 0;
@@ -623,12 +522,13 @@ export class SeedService {
         name: DEMO_PROJECT.name,
         description: DEMO_PROJECT.description,
         status: DEMO_PROJECT.status,
+        scaleLabelsJson: serializeProjectScaleLabels(FREQUENCY_SCALE_LABELS_7),
         now,
       });
       projectsCreated += 1;
     }
 
-    // 6. Assignments (10: 6 COMPLETED with rich demo answers + 4 PENDING)
+    // 6. Assignments (14: 9 COMPLETED with rich demo answers + 5 PENDING)
     let assignmentsCreated = 0;
     let assignmentsExisting = 0;
     for (const spec of DEMO_ASSIGNMENTS) {
@@ -658,7 +558,7 @@ export class SeedService {
         });
 
         if (spec.completedSeed) {
-          for (const qSpec of DEMO_QUESTIONS) {
+          for (const qSpec of STANDARD_QUESTIONS) {
             const questionId = questionIds.get(qSpec.key);
             if (!questionId) continue;
             if (qSpec.type === 'RATING') {
@@ -702,6 +602,7 @@ export class SeedService {
       tenants: { created: tenantsCreated, existing: tenantsExisting },
       users: { created: usersCreated, existing: usersExisting },
       competencies: { created: competenciesCreated, existing: competenciesExisting },
+      behaviors: { created: behaviorsCreated, existing: behaviorsExisting },
       questions: { created: questionsCreated, existing: questionsExisting },
       projects: { created: projectsCreated, existing: projectsExisting },
       assignments: { created: assignmentsCreated, existing: assignmentsExisting },

@@ -5,6 +5,7 @@ import type {
   IAnswerRepository,
   IAssignmentRepository,
   IAuditLogRepository,
+  IBehaviorRepository,
   ICompetencyRepository,
   IProjectRepository,
   IQuestionRepository,
@@ -23,6 +24,7 @@ export interface ReportServiceDeps {
   readonly tenants: ITenantRepository;
   readonly projects: IProjectRepository;
   readonly competencies: ICompetencyRepository;
+  readonly behaviors: IBehaviorRepository;
   readonly questions: IQuestionRepository;
   readonly assignments: IAssignmentRepository;
   readonly answers: IAnswerRepository;
@@ -33,7 +35,7 @@ export interface ReportServiceDeps {
 }
 
 /**
- * Pure domain service for 360° psychometric organizational and individual reports (REP-01).
+ * Pure domain service for 360° psychometric organizational and individual reports (REP-01, SCALE-01).
  * Strictly isolated by `tenantId` and audited without PII.
  */
 export class ReportService {
@@ -55,11 +57,16 @@ export class ReportService {
       throw new NotFoundError('Proyecto no encontrado.');
     }
 
-    const [tenant, competencies, questions, assignments] = await Promise.all([
+    const [tenant, competencies, assignments] = await Promise.all([
       this.deps.tenants.findById(tenantId),
-      this.deps.competencies.listByTenant(tenantId),
-      this.deps.questions.listByTenant(tenantId),
+      this.deps.competencies.listForProject(tenantId, project.id),
       this.deps.assignments.listByProject(tenantId, project.id),
+    ]);
+
+    const competencyIds = competencies.map((c) => c.id);
+    const [behaviors, questions] = await Promise.all([
+      this.deps.behaviors.listByCompetencyIds(tenantId, competencyIds),
+      this.deps.questions.listByCompetencyIds(tenantId, competencyIds),
     ]);
 
     const completedIds = assignments.filter((a) => a.status === 'COMPLETED').map((a) => a.id);
@@ -77,6 +84,7 @@ export class ReportService {
       project,
       tenantName: tenant?.name ?? 'Organización',
       competencies,
+      behaviors,
       questions,
       assignments,
       answers,
@@ -123,11 +131,16 @@ export class ReportService {
       throw new NotFoundError('Persona evaluada no encontrada.');
     }
 
-    const [tenant, competencies, questions, assignments] = await Promise.all([
+    const [tenant, competencies, assignments] = await Promise.all([
       this.deps.tenants.findById(tenantId),
-      this.deps.competencies.listByTenant(tenantId),
-      this.deps.questions.listByTenant(tenantId),
+      this.deps.competencies.listForProject(tenantId, project.id),
       this.deps.assignments.listByProject(tenantId, project.id),
+    ]);
+
+    const competencyIds = competencies.map((c) => c.id);
+    const [behaviors, questions] = await Promise.all([
+      this.deps.behaviors.listByCompetencyIds(tenantId, competencyIds),
+      this.deps.questions.listByCompetencyIds(tenantId, competencyIds),
     ]);
 
     const completedIds = assignments.filter((a) => a.status === 'COMPLETED').map((a) => a.id);
@@ -146,6 +159,7 @@ export class ReportService {
         project,
         tenantName: tenant?.name ?? 'Organización',
         competencies,
+        behaviors,
         questions,
         assignments,
         answers,

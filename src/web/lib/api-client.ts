@@ -5,8 +5,11 @@ import type {
   AdminProjectsResponse,
   AnonymityThresholdDto,
   AuthMeResponse,
+  CloneAdminProjectPayload,
+  CloneAdminProjectResponse,
   CreateAdminProjectPayload,
   CreateAdminProjectResponse,
+  CreateBehaviorPayload,
   CreateCompetencyPayload,
   CreateQuestionPayload,
   DemoUsersResponse,
@@ -18,6 +21,7 @@ import type {
   MagicLinkResponse,
   ProjectAnalyticsReportDto,
   ProjectQuestionnaireResponse,
+  QuestionnaireBehaviorDto,
   QuestionnaireCompetencyDto,
   QuestionnaireQuestionDto,
   ResetDemoResponseDto,
@@ -27,6 +31,7 @@ import type {
   TenantBrandingResponse,
   UpdateAdminProjectPayload,
   UpdateAdminProjectResponse,
+  UpdateBehaviorPayload,
   UpdateCompetencyPayload,
   UpdateQuestionPayload,
   UpdateTenantBrandingPayload,
@@ -357,6 +362,12 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 
+  cloneAdminProject: (projectId: string, payload: CloneAdminProjectPayload) =>
+    requestJson<CloneAdminProjectResponse>(`/api/admin/projects/${encodeURIComponent(projectId)}/clone`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   fetchProjectQuestionnaire: (projectId: string) =>
     requestJson<ProjectQuestionnaireResponse>(
       `/api/admin/projects/${encodeURIComponent(projectId)}/questionnaire`,
@@ -391,6 +402,33 @@ export const apiClient = {
         method: 'DELETE',
       },
     ),
+
+  createBehavior: (projectId: string, competencyId: string, payload: CreateBehaviorPayload) =>
+    requestJson<{ readonly behavior: QuestionnaireBehaviorDto }>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/competencies/${encodeURIComponent(competencyId)}/behaviors`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  updateBehavior: (projectId: string, behaviorId: string, payload: UpdateBehaviorPayload) =>
+    requestJson<{ readonly behavior: QuestionnaireBehaviorDto }>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/behaviors/${encodeURIComponent(behaviorId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  deleteBehavior: (projectId: string, behaviorId: string) =>
+    requestJson<{
+      readonly deleted: true;
+      readonly behaviorId: string;
+      readonly unlinkedQuestions: number;
+    }>(`/api/admin/projects/${encodeURIComponent(projectId)}/behaviors/${encodeURIComponent(behaviorId)}`, {
+      method: 'DELETE',
+    }),
 
   createQuestion: (projectId: string, competencyId: string, payload: CreateQuestionPayload) =>
     requestJson<{ readonly question: QuestionnaireQuestionDto }>(

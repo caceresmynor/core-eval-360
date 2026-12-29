@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Lock, Send } from 'lucide-react';
 
-import type { AssignmentRelationship } from '../../shared/types';
+import { getScaleLabel } from '../../shared/scale-labels';
+import type { AssignmentRelationship, ScaleLabels } from '../../shared/types';
 import { es } from '../i18n/es';
 import type {
   EvaluationCompetencyDto,
@@ -38,6 +39,7 @@ interface IndividualEvaluationViewProps {
   readonly competencies: readonly EvaluationCompetencyDto[];
   readonly questions: readonly EvaluationQuestionDto[];
   readonly assignments: readonly EvaluatorAssignmentDto[];
+  readonly scaleLabels?: ScaleLabels | null;
   readonly selectedAssignmentId: string | null;
   readonly onSelectAssignment: (assignmentId: string) => void;
   readonly onRequestSubmit: (assignment: EvaluatorAssignmentDto) => void;
@@ -48,6 +50,7 @@ export function IndividualEvaluationView({
   competencies,
   questions,
   assignments,
+  scaleLabels = null,
   selectedAssignmentId,
   onSelectAssignment,
   onRequestSubmit,
@@ -226,6 +229,11 @@ export function IndividualEvaluationView({
                     isMissing ? 'bg-brand-danger/5 rounded-brand -mx-2 px-2' : ''
                   }`}
                 >
+                  {q.behaviorName && (
+                    <p className="text-brand-primary mb-1 text-[11px] font-semibold tracking-wide uppercase">
+                      {q.behaviorName}
+                    </p>
+                  )}
                   <p className="text-sm leading-snug font-medium">
                     {q.prompt}
                     {q.isRequired && (
@@ -253,30 +261,56 @@ export function IndividualEvaluationView({
                       >
                         {scale.map((num) => {
                           const selected = entry?.ratingValue === num;
+                          const levelLabel = getScaleLabel(scaleLabels, num);
                           return (
                             <button
                               key={num}
                               type="button"
                               role="radio"
                               aria-checked={selected}
+                              aria-label={levelLabel ? `${String(num)} — ${levelLabel}` : String(num)}
+                              title={levelLabel}
                               disabled={isCompleted}
                               onClick={() => {
                                 setRating(current.id, q.id, num);
                               }}
-                              className={`rounded-brand grid min-h-11 w-full place-items-center border text-sm font-semibold transition-colors ${
+                              className={`rounded-brand flex min-h-11 w-full flex-col items-center justify-center border px-1 py-1.5 text-center transition-colors ${
                                 selected
                                   ? 'border-brand-primary bg-brand-primary text-brand-primary-contrast shadow-xs'
                                   : 'border-brand-border bg-brand-background text-brand-text hover:border-brand-primary hover:bg-brand-accent-soft hover:text-brand-accent-text'
                               } disabled:cursor-not-allowed disabled:opacity-70`}
                             >
-                              {num}
+                              <span className="text-sm font-semibold tabular-nums">{num}</span>
+                              {levelLabel && (
+                                <span
+                                  className={`mt-0.5 hidden text-[10px] leading-tight sm:block ${
+                                    selected ? 'opacity-95' : 'text-brand-muted'
+                                  }`}
+                                >
+                                  {levelLabel}
+                                </span>
+                              )}
                             </button>
                           );
                         })}
                       </div>
                       <div className="text-brand-muted mt-1.5 flex items-center justify-between text-[11px] font-medium">
-                        <span>{t.evaluations.scaleLowLabel(q.scaleMin)}</span>
-                        <span>{t.evaluations.scaleHighLabel(q.scaleMax)}</span>
+                        <span>
+                          {(() => {
+                            const low = getScaleLabel(scaleLabels, q.scaleMin);
+                            return low
+                              ? `${String(q.scaleMin)} · ${low}`
+                              : t.evaluations.scaleLowLabel(q.scaleMin);
+                          })()}
+                        </span>
+                        <span>
+                          {(() => {
+                            const high = getScaleLabel(scaleLabels, q.scaleMax);
+                            return high
+                              ? `${String(q.scaleMax)} · ${high}`
+                              : t.evaluations.scaleHighLabel(q.scaleMax);
+                          })()}
+                        </span>
                       </div>
                     </div>
                   ) : (

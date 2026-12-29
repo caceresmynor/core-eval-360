@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
  * Portable relational schema for SQLite / Cloudflare D1 (portable to PostgreSQL).
@@ -52,8 +52,8 @@ export const users = sqliteTable(
   ],
 );
 
-export const competencies = sqliteTable(
-  'competencies',
+export const projects = sqliteTable(
+  'projects',
   {
     id: text('id').primaryKey(),
     tenantId: text('tenant_id')
@@ -61,14 +61,59 @@ export const competencies = sqliteTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     description: text('description'),
+    status: text('status').notNull().default('ACTIVE'),
+    weightsJson: text('weights_json'),
+    scaleLabelsJson: text('scale_labels_json'),
+    startsAt: integer('starts_at'),
+    endsAt: integer('ends_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('projects_tenant_name_uq').on(t.tenantId, t.name),
+    index('projects_tenant_status_idx').on(t.tenantId, t.status),
+    check('projects_status_chk', sql`${t.status} IN ('DRAFT', 'ACTIVE', 'CLOSED')`),
+  ],
+);
+
+export const competencies = sqliteTable(
+  'competencies',
+  {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
     displayOrder: integer('display_order').notNull().default(0),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
   (t) => [
-    uniqueIndex('competencies_tenant_name_uq').on(t.tenantId, t.name),
+    uniqueIndex('competencies_tenant_project_name_uq').on(t.tenantId, t.projectId, t.name),
     index('competencies_tenant_order_idx').on(t.tenantId, t.displayOrder),
+    index('competencies_tenant_project_idx').on(t.tenantId, t.projectId, t.displayOrder),
   ],
+);
+
+export const behaviors = sqliteTable(
+  'behaviors',
+  {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    competencyId: text('competency_id')
+      .notNull()
+      .references(() => competencies.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [index('behaviors_tenant_competency_idx').on(t.tenantId, t.competencyId, t.sortOrder)],
 );
 
 export const questions = sqliteTable(
@@ -81,10 +126,12 @@ export const questions = sqliteTable(
     competencyId: text('competency_id')
       .notNull()
       .references(() => competencies.id, { onDelete: 'cascade' }),
+    behaviorId: text('behavior_id').references(() => behaviors.id, { onDelete: 'set null' }),
     prompt: text('prompt').notNull(),
     type: text('type').notNull(),
     scaleMin: integer('scale_min').notNull().default(1),
     scaleMax: integer('scale_max').notNull().default(7),
+    targetScore: real('target_score'),
     isRequired: integer('is_required').notNull().default(1),
     displayOrder: integer('display_order').notNull().default(0),
     createdAt: integer('created_at').notNull(),
@@ -96,29 +143,6 @@ export const questions = sqliteTable(
     check('questions_type_chk', sql`${t.type} IN ('RATING', 'OPEN')`),
     check('questions_scale_chk', sql`${t.scaleMin} >= 1 AND ${t.scaleMax} >= ${t.scaleMin}`),
     check('questions_is_required_chk', sql`${t.isRequired} IN (0, 1)`),
-  ],
-);
-
-export const projects = sqliteTable(
-  'projects',
-  {
-    id: text('id').primaryKey(),
-    tenantId: text('tenant_id')
-      .notNull()
-      .references(() => tenants.id, { onDelete: 'cascade' }),
-    name: text('name').notNull(),
-    description: text('description'),
-    status: text('status').notNull().default('ACTIVE'),
-    weightsJson: text('weights_json'),
-    startsAt: integer('starts_at'),
-    endsAt: integer('ends_at'),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('projects_tenant_name_uq').on(t.tenantId, t.name),
-    index('projects_tenant_status_idx').on(t.tenantId, t.status),
-    check('projects_status_chk', sql`${t.status} IN ('DRAFT', 'ACTIVE', 'CLOSED')`),
   ],
 );
 
@@ -260,6 +284,7 @@ export const sqliteSchema = {
   tenants,
   users,
   competencies,
+  behaviors,
   questions,
   projects,
   assignments,

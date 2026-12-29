@@ -392,3 +392,20 @@ describe('HOTFIX-02 print title', () => {
     );
   });
 });
+
+describe('SCALE-01 PerspectiveDotPlot targetScore reference', () => {
+  it('renders vertical targetScore reference marker and legend without inline styles', () => {
+    const withTarget: readonly IndividualCompetencyMetricDto[] = sampleCompetencies.map((c, idx) => ({
+      ...c,
+      targetScore: idx === 0 ? 6 : 5.5,
+      deltaVsTarget: c.mean !== null ? Number((c.mean - (idx === 0 ? 6 : 5.5)).toFixed(2)) : null,
+    }));
+    const html = renderToStaticMarkup(
+      <PerspectiveDotPlot competencies={withTarget} scaleMin={1} scaleMax={7} />,
+    );
+    expect(html).toContain('Perfil esperado');
+    expect(html).toContain('Meta: 6');
+    expect(html).toContain('Meta: 5.5');
+    expect(html).not.toContain('style=');
+  });
+});

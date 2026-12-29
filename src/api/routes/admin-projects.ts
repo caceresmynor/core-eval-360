@@ -5,9 +5,12 @@ import type { z } from 'zod';
 import { ConflictError, ValidationError } from '../../domain/errors';
 import { successEnvelope } from '../../shared/envelope';
 import {
+  adminCloneProjectBodySchema,
+  adminCreateBehaviorBodySchema,
   adminCreateCompetencyBodySchema,
   adminCreateProjectBodySchema,
   adminCreateQuestionBodySchema,
+  adminUpdateBehaviorBodySchema,
   adminUpdateCompetencyBodySchema,
   adminUpdateProjectBodySchema,
   adminUpdateQuestionBodySchema,
@@ -108,6 +111,25 @@ export function adminProjectRoutes() {
       c.var.requestId,
     );
     return c.json(successEnvelope({ project }, c.var.requestId), 200);
+  });
+
+  router.post('/admin/projects/:id/clone', requireAuth(), requireRole('ADMIN'), async (c) => {
+    const { user, tenantId } = getVerifiedAuth(c);
+    const persistence = c.var.container.persistence;
+    if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
+
+    const projectId = c.req.param('id').trim();
+    if (!projectId) throw new ValidationError('Identificador de proyecto inválido.');
+
+    const body = await parseJsonBody(c, adminCloneProjectBodySchema);
+    const result = await persistence.questionnaireService.cloneProject(
+      tenantId,
+      user.id,
+      projectId,
+      body,
+      c.var.requestId,
+    );
+    return c.json(successEnvelope(result, c.var.requestId), 201);
   });
 
   router.post('/admin/projects/:id/magic-links', requireAuth(), requireRole('ADMIN'), async (c) => {
@@ -341,6 +363,90 @@ export function adminProjectRoutes() {
         user.id,
         projectId,
         competencyId,
+        c.var.requestId,
+      );
+      return c.json(successEnvelope(result, c.var.requestId), 200);
+    },
+  );
+
+  // --- Level 2: Observable Behaviors CRUD (SCALE-01) ---
+
+  router.post(
+    '/admin/projects/:id/competencies/:competencyId/behaviors',
+    requireAuth(),
+    requireRole('ADMIN'),
+    async (c) => {
+      const { user, tenantId } = getVerifiedAuth(c);
+      const persistence = c.var.container.persistence;
+      if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
+
+      const projectId = c.req.param('id').trim();
+      const competencyId = c.req.param('competencyId').trim();
+      if (!projectId || !competencyId) {
+        throw new ValidationError('Identificador de proyecto o competencia inválido.');
+      }
+
+      const body = await parseJsonBody(c, adminCreateBehaviorBodySchema);
+      const behavior = await persistence.questionnaireService.createBehavior(
+        tenantId,
+        user.id,
+        projectId,
+        competencyId,
+        body,
+        c.var.requestId,
+      );
+      return c.json(successEnvelope({ behavior }, c.var.requestId), 201);
+    },
+  );
+
+  router.patch(
+    '/admin/projects/:id/behaviors/:behaviorId',
+    requireAuth(),
+    requireRole('ADMIN'),
+    async (c) => {
+      const { user, tenantId } = getVerifiedAuth(c);
+      const persistence = c.var.container.persistence;
+      if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
+
+      const projectId = c.req.param('id').trim();
+      const behaviorId = c.req.param('behaviorId').trim();
+      if (!projectId || !behaviorId) {
+        throw new ValidationError('Identificador de proyecto o comportamiento inválido.');
+      }
+
+      const body = await parseJsonBody(c, adminUpdateBehaviorBodySchema);
+      const behavior = await persistence.questionnaireService.updateBehavior(
+        tenantId,
+        user.id,
+        projectId,
+        behaviorId,
+        body,
+        c.var.requestId,
+      );
+      return c.json(successEnvelope({ behavior }, c.var.requestId), 200);
+    },
+  );
+
+  router.delete(
+    '/admin/projects/:id/behaviors/:behaviorId',
+    requireAuth(),
+    requireRole('ADMIN'),
+    async (c) => {
+      const { user, tenantId } = getVerifiedAuth(c);
+      const persistence = c.var.container.persistence;
+      if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
+
+      const projectId = c.req.param('id').trim();
+      const behaviorId = c.req.param('behaviorId').trim();
+      if (!projectId || !behaviorId) {
+        throw new ValidationError('Identificador de proyecto o comportamiento inválido.');
+      }
+
+      const result = await persistence.questionnaireService.deleteBehavior(
+        tenantId,
+        user.id,
+        projectId,
+        behaviorId,
         c.var.requestId,
       );
       return c.json(successEnvelope(result, c.var.requestId), 200);

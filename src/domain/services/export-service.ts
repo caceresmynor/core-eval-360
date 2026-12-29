@@ -6,6 +6,7 @@ import type {
   IAnswerRepository,
   IAssignmentRepository,
   IAuditLogRepository,
+  IBehaviorRepository,
   ICompetencyRepository,
   IProjectRepository,
   IQuestionRepository,
@@ -17,6 +18,7 @@ import { sanitizeOptionalSpreadsheetCell, sanitizeSpreadsheetCell } from '../uti
 export interface ExportServiceDeps {
   readonly projects: IProjectRepository;
   readonly competencies: ICompetencyRepository;
+  readonly behaviors: IBehaviorRepository;
   readonly questions: IQuestionRepository;
   readonly assignments: IAssignmentRepository;
   readonly answers: IAnswerRepository;
@@ -55,6 +57,7 @@ export const EXPORT_COLUMNS = [
   'EvaluateeName',
   'EvaluateeEmail',
   'CompetencyName',
+  'BehaviorName',
   'QuestionPrompt',
   'QuestionType',
   'RatingValue',
@@ -64,7 +67,7 @@ export const EXPORT_COLUMNS = [
 /** Column widths (characters) so no header or name is cut off when opening the workbook. */
 export const EXPORT_SUMMARY_COLUMN_WIDTHS: readonly number[] = [26, 14, 18, 28, 34, 18, 28, 34, 24, 16, 16];
 export const EXPORT_DETAIL_COLUMN_WIDTHS: readonly number[] = [
-  26, 38, 20, 24, 18, 28, 34, 28, 34, 28, 52, 16, 14, 44,
+  26, 38, 20, 24, 18, 28, 34, 28, 34, 28, 34, 52, 16, 14, 44,
 ];
 
 const SUMMARY_STATUS_LABELS: ReadonlyMap<string, string> = new Map([
@@ -115,6 +118,7 @@ export interface ExportRawRow {
   readonly EvaluateeName: string;
   readonly EvaluateeEmail: string;
   readonly CompetencyName: string;
+  readonly BehaviorName: string;
   readonly QuestionPrompt: string;
   readonly QuestionType: string;
   readonly RatingValue: number | null;
@@ -220,6 +224,7 @@ export class ExportService {
         row.EvaluateeName,
         row.EvaluateeEmail,
         row.CompetencyName,
+        row.BehaviorName,
         row.QuestionPrompt,
         row.QuestionType,
         row.RatingValue,
@@ -263,10 +268,15 @@ export class ExportService {
       throw new NotFoundError('El proyecto solicitado no existe.');
     }
 
-    const [competencies, questions, assignments] = await Promise.all([
-      this.deps.competencies.listByTenant(tenantId),
-      this.deps.questions.listByTenant(tenantId),
+    const [competencies, assignments] = await Promise.all([
+      this.deps.competencies.listForProject(tenantId, project.id),
       this.deps.assignments.listByProject(tenantId, project.id),
+    ]);
+
+    const competencyIds = competencies.map((c) => c.id);
+    const [behaviors, questions] = await Promise.all([
+      this.deps.behaviors.listByCompetencyIds(tenantId, competencyIds),
+      this.deps.questions.listByCompetencyIds(tenantId, competencyIds),
     ]);
 
     const userIds = assignments.flatMap((a) => [a.evaluatorId, a.evaluateeId]);
@@ -279,6 +289,7 @@ export class ExportService {
 
     const userMap = new Map(users.map((u) => [u.id, u]));
     const competencyMap = new Map(competencies.map((c) => [c.id, c]));
+    const behaviorMap = new Map(behaviors.map((b) => [b.id, b]));
     const answerMap = new Map<string, Answer>(answers.map((a) => [`${a.assignmentId}:${a.questionId}`, a]));
 
     const sortedQuestions = [...questions].sort((a, b) => {
@@ -347,6 +358,7 @@ export class ExportService {
           EvaluateeName: sanitizeSpreadsheetCell(evaluatee.name),
           EvaluateeEmail: sanitizeSpreadsheetCell(evaluatee.email),
           CompetencyName: '',
+          BehaviorName: '',
           QuestionPrompt: '',
           QuestionType: '',
           RatingValue: null,
@@ -357,6 +369,7 @@ export class ExportService {
 
       for (const q of sortedQuestions) {
         const comp = competencyMap.get(q.competencyId);
+        const beh = q.behaviorId ? behaviorMap.get(q.behaviorId) : undefined;
         const ans = answerMap.get(`${asgn.id}:${q.id}`);
         rows.push({
           ProjectName: safeProjectName,
@@ -369,6 +382,7 @@ export class ExportService {
           EvaluateeName: sanitizeSpreadsheetCell(evaluatee.name),
           EvaluateeEmail: sanitizeSpreadsheetCell(evaluatee.email),
           CompetencyName: sanitizeOptionalSpreadsheetCell(comp?.name),
+          BehaviorName: sanitizeOptionalSpreadsheetCell(beh?.name),
           QuestionPrompt: sanitizeSpreadsheetCell(q.prompt),
           QuestionType: sanitizeSpreadsheetCell(q.type),
           RatingValue: ans?.ratingValue ?? null,
