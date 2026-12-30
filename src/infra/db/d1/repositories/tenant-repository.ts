@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 
 import type { CreateTenantRecord, ITenantRepository } from '../../../../domain/ports/repositories';
 import type { Tenant } from '../../../../shared/entities';
@@ -44,6 +44,11 @@ export class D1TenantRepository implements ITenantRepository {
     const normalized = slug.trim().toLowerCase();
     const rows = await this.db.select().from(tenants).where(eq(tenants.slug, normalized)).limit(1);
     return rows[0] ? toTenant(rows[0]) : null;
+  }
+
+  async listAll(): Promise<readonly Tenant[]> {
+    const rows = await this.db.select().from(tenants).orderBy(asc(tenants.createdAt), asc(tenants.name));
+    return rows.map(toTenant);
   }
 
   async create(input: CreateTenantRecord): Promise<Tenant> {

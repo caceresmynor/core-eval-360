@@ -434,7 +434,11 @@ describe('REP-01: Secure Report API, RBAC, Multi-Tenant Isolation & Zero-PII Aud
     const managerCookie = await loginAs(app, env, 'manager@demo.example');
     const emp1Cookie = await loginAs(app, env, 'employee1@demo.example');
 
-    const projectRow = db.sqlite.prepare('SELECT id FROM projects LIMIT 1').get() as { id: string };
+    const projectRow = db.sqlite
+      .prepare(
+        "SELECT p.id FROM projects p JOIN tenants t ON t.id = p.tenant_id WHERE t.slug = 'demo-org' LIMIT 1",
+      )
+      .get() as { id: string };
     const managerUser = db.sqlite
       .prepare("SELECT id, name, email FROM users WHERE email = 'manager@demo.example'")
       .get() as { id: string; name: string; email: string };
@@ -506,8 +510,8 @@ describe('REP-01: Secure Report API, RBAC, Multi-Tenant Isolation & Zero-PII Aud
     const orgBody = await orgRes.json<SuccessEnvelope<ProjectAnalyticsReport>>();
     expect(orgBody.data.anonymityThreshold).toBe(3);
     expect(orgBody.data.completedAssignments).toBe(9);
-    expect(orgBody.data.totalAssignments).toBe(14);
-    expect(orgBody.data.participationRate).toBe(64.3);
+    expect(orgBody.data.totalAssignments).toBe(15);
+    expect(orgBody.data.participationRate).toBe(60);
     expect(orgBody.data.competencySummary).toHaveLength(5);
     expect(orgBody.data.heatmap).toHaveLength(4);
     expect(orgBody.data.orgOverallMean).not.toBeNull();

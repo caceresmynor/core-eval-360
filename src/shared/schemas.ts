@@ -127,6 +127,7 @@ export const saveDraftAnswersBodySchema = z.strictObject({
 
 export const issueProjectMagicLinksBodySchema = z.strictObject({
   evaluatorId: z.string().trim().min(1).max(128).optional(),
+  evaluatorIds: z.array(z.string().trim().min(1).max(128)).min(1).max(500).optional(),
   channel: z.enum(['email', 'whatsapp', 'both']).optional(),
   isReminder: z.boolean().optional(),
 });
@@ -143,6 +144,13 @@ export const importRowInputSchema = z.strictObject({
   EvaluatorPhone: z.string().max(64).optional(),
   EvaluateePhone: z.string().max(64).optional(),
   RelationType: z.string().max(64).optional(),
+  Department: z.string().max(120).optional(),
+  Position: z.string().max(120).optional(),
+  EvaluateeDepartment: z.string().max(120).optional(),
+  EvaluateePosition: z.string().max(120).optional(),
+  EmployeeCode: z.string().max(64).optional(),
+  Gender: z.string().max(32).optional(),
+  HireDate: z.string().max(32).optional(),
 });
 
 export const importRowsBodySchema = z.strictObject({
@@ -154,6 +162,12 @@ export const reportQuerySchema = z.object({
     .union([z.literal('1'), z.literal('2'), z.literal('3')])
     .optional()
     .transform((value): 1 | 2 | 3 => (value ? (Number(value) as 1 | 2 | 3) : 3)),
+  department: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : undefined)),
 });
 
 export const perspectiveWeightsSchema = z
@@ -188,6 +202,13 @@ export const scaleLabelsSchema = z
     error: 'Debes definir al menos una etiqueta de escala o enviar null para limpiar.',
   });
 
+export const benchmarkGroupSchema = z
+  .string()
+  .trim()
+  .max(80)
+  .nullable()
+  .transform((v) => (v && v.length > 0 ? v : null));
+
 export const adminCreateProjectBodySchema = z.strictObject({
   name: z.string().trim().min(2).max(160),
   description: z.string().trim().max(1_000).nullable().optional(),
@@ -195,6 +216,7 @@ export const adminCreateProjectBodySchema = z.strictObject({
   loadStandardTemplate: z.boolean().optional(),
   weights: perspectiveWeightsSchema.optional(),
   scaleLabels: scaleLabelsSchema.nullable().optional(),
+  benchmarkGroup: benchmarkGroupSchema.optional(),
 });
 
 export const adminUpdateProjectBodySchema = z
@@ -204,6 +226,7 @@ export const adminUpdateProjectBodySchema = z
     status: projectStatusSchema.optional(),
     weights: perspectiveWeightsSchema.optional(),
     scaleLabels: scaleLabelsSchema.nullable().optional(),
+    benchmarkGroup: benchmarkGroupSchema.optional(),
   })
   .refine(
     (data) =>
@@ -211,13 +234,42 @@ export const adminUpdateProjectBodySchema = z
       data.description !== undefined ||
       data.status !== undefined ||
       data.weights !== undefined ||
-      data.scaleLabels !== undefined,
+      data.scaleLabels !== undefined ||
+      data.benchmarkGroup !== undefined,
     {
       error: 'Debes enviar al menos un campo para actualizar el proyecto.',
     },
   );
 
 export const adminCloneProjectBodySchema = z.strictObject({
+  name: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(1_000).nullable().optional(),
+  status: z.enum(['DRAFT', 'ACTIVE']).optional(),
+});
+
+export const consultancyCreateTenantBodySchema = z.strictObject({
+  name: z.string().trim().min(2).max(80),
+  subtitle: z.string().trim().min(2).max(80).optional(),
+  badgeText: z
+    .string()
+    .trim()
+    .min(1)
+    .max(4)
+    .regex(/^[A-Za-z0-9]+$/, {
+      error: 'La insignia debe contener solo letras o números (1 a 4 caracteres).',
+    })
+    .optional(),
+  themePalette: brandThemePaletteSchema.optional(),
+  cloneFromProjectId: z.string().trim().min(1).max(128).optional(),
+  initialProjectName: z.string().trim().min(2).max(160).optional(),
+});
+
+export const consultancySwitchTenantBodySchema = z.strictObject({
+  tenantId: z.string().trim().min(1).max(128),
+});
+
+export const consultancyCloneToTenantBodySchema = z.strictObject({
+  targetTenantId: z.string().trim().min(1).max(128),
   name: z.string().trim().min(2).max(160),
   description: z.string().trim().max(1_000).nullable().optional(),
   status: z.enum(['DRAFT', 'ACTIVE']).optional(),

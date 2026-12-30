@@ -128,6 +128,7 @@ export const es = {
       reports: 'Reportes',
       import: 'Excel',
       branding: 'Marca',
+      consultancy: 'Clientes',
     },
     demo: {
       seedButton: 'Cargar demo',
@@ -264,6 +265,20 @@ export const es = {
         saveError: 'No fue posible guardar las etiquetas de escala.',
         emptyHint: 'Usa un preset rápido o escribe las etiquetas que verán los evaluadores.',
       },
+      benchmarkGroup: {
+        title: 'Grupo de Benchmark Histórico',
+        subtitle:
+          'Agrupa proyectos con el mismo modelo de competencias para calcular la Zona de Favorabilidad (P25–P75) anónima entre ciclos o empresas cliente. Déjalo vacío para excluir este proyecto del benchmark.',
+        inputLabel: 'Nombre del grupo',
+        placeholder: 'Ej. Liderazgo Estándar',
+        presetStandard: 'Liderazgo Estándar',
+        clearButton: 'Excluir del benchmark',
+        saveButton: 'Guardar grupo',
+        saving: 'Guardando…',
+        saveSuccess: 'Grupo de benchmark histórico actualizado.',
+        saveError: 'No fue posible actualizar el grupo de benchmark.',
+        activeBadge: (group: string) => `Benchmark: ${group}`,
+      },
     },
     questionnaire: {
       title: 'Constructor de Cuestionario 360°',
@@ -385,6 +400,55 @@ export const es = {
       saveSuccess: 'Identidad White-Label guardada y aplicada en toda la plataforma.',
       saveError: 'No fue posible guardar la configuración de marca.',
     },
+    consultancy: {
+      title: 'Modo Consultora · Empresas Cliente',
+      subtitle:
+        'Gestiona múltiples organizaciones cliente desde una misma cuenta SuperAdmin, cambia el espacio activo en vivo y clona cuestionarios base entre empresas.',
+      switcherLabel: 'Empresa cliente activa',
+      switcherManageButton: 'Gestionar clientes',
+      switching: 'Cambiando empresa…',
+      switchSuccess: (name: string) => `Espacio de trabajo cambiado a "${name}".`,
+      switchError: 'No fue posible cambiar de empresa cliente.',
+      loading: 'Cargando empresas cliente…',
+      loadError: 'No fue posible cargar la lista de empresas cliente.',
+      activeBadge: 'Activa ahora',
+      switchButton: 'Trabajar en esta empresa',
+      statsSummary: (projects: number, users: number, completed: number, total: number) =>
+        `${String(projects)} proyectos · ${String(users)} usuarios · ${String(completed)}/${String(total)} evaluaciones`,
+      newClientButton: 'Nueva empresa cliente',
+      newClientTitle: 'Crear nueva empresa cliente',
+      newClientSubtitle:
+        'Configura la identidad White-Label del nuevo cliente y opcionalmente clona de inmediato un cuestionario base desde tu empresa activa.',
+      clientNameLabel: 'Nombre de la empresa cliente',
+      clientNamePlaceholder: 'Ej. Grupo Industrial Andino S.A.',
+      clientSubtitleLabel: 'Subtítulo (opcional)',
+      clientSubtitlePlaceholder: 'Ej. Evaluación 360°',
+      clientBadgeLabel: 'Insignia corta (1–4 chars)',
+      clientPaletteLabel: 'Paleta corporativa',
+      cloneSourceLabel: 'Clonar cuestionario base desde (opcional)',
+      cloneSourceNone: 'Crear empresa sin proyecto inicial',
+      initialProjectNameLabel: 'Nombre del proyecto inicial',
+      initialProjectNamePlaceholder: 'Ej. Evaluación de Liderazgo 360° 2026',
+      createSubmit: 'Crear empresa cliente',
+      creating: 'Creando empresa…',
+      createSuccess: (name: string, cloned: boolean) =>
+        cloned
+          ? `Empresa "${name}" creada con su cuestionario base clonado (0 asignaciones).`
+          : `Empresa "${name}" creada correctamente.`,
+      createError: 'No fue posible crear la empresa cliente.',
+      cloneCrossTitle: 'Clonar cuestionario hacia otra empresa cliente',
+      cloneCrossSubtitle:
+        'Copia competencias, comportamientos, preguntas, pesos y grupo de benchmark desde la empresa activa hacia cualquier otro cliente (sin copiar usuarios ni asignaciones).',
+      cloneCrossProjectLabel: 'Proyecto origen (empresa activa)',
+      cloneCrossTargetLabel: 'Empresa destino',
+      cloneCrossNewNameLabel: 'Nombre en la empresa destino',
+      cloneCrossSubmit: 'Clonar a empresa destino',
+      cloneCrossSuccess: (projectName: string, targetTenant: string) =>
+        `Cuestionario "${projectName}" clonado hacia "${targetTenant}" (0 asignaciones).`,
+      cloneCrossError: 'No fue posible clonar el cuestionario hacia la empresa destino.',
+      noOtherTenants: 'Crea al menos dos empresas cliente para clonar cuestionarios entre organizaciones.',
+      noSourceProjects: 'La empresa activa no tiene proyectos disponibles para clonar.',
+    },
     magicLinks: {
       title: 'Centro de Distribución y Recordatorios',
       subtitle:
@@ -394,6 +458,13 @@ export const es = {
           ? '1 evaluador con evaluaciones pendientes'
           : `${String(count)} evaluadores con evaluaciones pendientes`,
       sendRemindersEmailAll: 'Enviar recordatorio por correo a pendientes',
+      sendRemindersSelected: (count: number) =>
+        count === 1 ? 'Enviar correo a 1 seleccionado' : `Enviar correo a ${String(count)} seleccionados`,
+      selectAllEmail: 'Seleccionar todos con correo',
+      selectedCountLabel: (selected: number, total: number) =>
+        `${String(selected)} de ${String(total)} seleccionados para correo`,
+      whatsappOnlyBadge: 'Solo WhatsApp',
+      whatsappOnlyEmailDisabled: 'Sin correo corporativo (usar WhatsApp o copiar enlace)',
       sendingReminders: 'Enviando recordatorios…',
       whatsappAction: 'WhatsApp',
       openWhatsappReady: 'Abrir WhatsApp',
@@ -408,11 +479,18 @@ export const es = {
       statusSent: 'Enviado',
       statusPreview: 'Vista previa',
       statusFailed: 'Error de entrega',
-      resultSummaryEmail: (sent: number, preview: number, failed: number) => {
+      resultSummaryEmail: (sent: number, preview: number, failed: number, skippedWhatsappOnly = 0) => {
         const parts: string[] = [];
         if (sent > 0) parts.push(`${String(sent)} enviados`);
         if (preview > 0) parts.push(`${String(preview)} en vista previa`);
         if (failed > 0) parts.push(`${String(failed)} con error`);
+        if (skippedWhatsappOnly > 0) {
+          parts.push(
+            skippedWhatsappOnly === 1
+              ? '1 omitido (Solo WhatsApp)'
+              : `${String(skippedWhatsappOnly)} omitidos (Solo WhatsApp)`,
+          );
+        }
         return parts.length > 0 ? `Resultado de envío: ${parts.join(' · ')}.` : 'Proceso completado.';
       },
       resultSummaryWhatsapp: (name: string) =>
@@ -430,9 +508,9 @@ export const es = {
       downloadingTemplate: 'Descargando plantilla…',
       templateError: 'No fue posible descargar la plantilla.',
       headersTitle: 'Encabezados obligatorios en la Fila 1',
-      optionalHeadersLabel: 'Columnas opcionales (WhatsApp 1-Clic y tipo de relación):',
+      optionalHeadersLabel: 'Columnas opcionales (WhatsApp 1-Clic, relación y demografía):',
       headersHint:
-        'Respeta el nombre exacto de las columnas. TenantName debe coincidir con tu organización, Role es opcional (default: EMPLOYEE), los teléfonos son opcionales (+502...) y si EvaluatorEmail = EvaluateeEmail se crea automáticamente como Autoevaluación (SELF).',
+        'Respeta el nombre exacto de las columnas. TenantName debe coincidir con tu organización, EvaluatorEmail o EvaluateeEmail pueden ir vacíos si incluyes teléfono válido (modo Solo WhatsApp), y las columnas de departamento/puesto habilitan cortes organizacionales en reportes y Excel.',
       tenantHint: (tenantName: string) => `Organización actual (TenantName): ${tenantName}`,
       dropzoneTitle: 'Selecciona o arrastra tu archivo .xlsx',
       dropzoneHintPrefix: 'Formato permitido: .xlsx · Tamaño máximo:',
@@ -465,6 +543,9 @@ export const es = {
         'Panorama organizacional por competencia, mapa de calor de personas evaluadas y reportes ejecutivos individuales listos para PDF.',
       orgHeaderBadge: 'Resumen Ejecutivo Organizacional 360°',
       projectSelectorLabel: 'Proyecto de evaluación',
+      departmentFilterLabel: 'Filtrar por área / departamento',
+      departmentFilterAll: 'Todas las áreas',
+      departmentActiveBadge: (dept: string) => `Área: ${dept}`,
       anonymityLabel: 'Umbral de anonimato (k-Anonymity)',
       anonymityOptions: {
         3: 'Estándar: ≥3 evaluadores',
@@ -534,6 +615,16 @@ export const es = {
       scope270Badge: '270° (pesos renormalizados)',
       scopePartialBadge: 'Cobertura parcial (pesos renormalizados)',
       effectiveWeightsNotice: (breakdown: string) => `Pesos efectivos aplicados: ${breakdown}`,
+      historicalBenchmarkTitle: 'Benchmark Histórico (Zona de Favorabilidad P25–P75)',
+      historicalBenchmarkZones: {
+        ABOVE_ZONE: 'Sobre zona de favorabilidad',
+        IN_ZONE: 'En zona de favorabilidad',
+        BELOW_ZONE: 'Bajo zona de favorabilidad',
+      },
+      historicalBenchmarkSample: (evaluatees: number, projects: number) =>
+        `Base anónima: ${String(evaluatees)} evaluados en ${String(projects)} ${projects === 1 ? 'proyecto' : 'proyectos'}`,
+      historicalBenchmarkRange: (min: number, max: number, mean: number) =>
+        `Zona P25–P75: ${min.toFixed(2)}–${max.toFixed(2)} · Media histórica ${mean.toFixed(2)}`,
       kpiIndividualBalanced: 'Promedio Equilibrado',
       kpiIndividualBalancedHint: 'Mismo peso por perspectiva',
       kpiIndividualOrgDelta: 'Brecha vs. Organización',
@@ -542,7 +633,9 @@ export const es = {
       kpiIndividualConsensus: 'Consenso',
       dotPlotTitle: 'Comparativo de Percepciones por Competencia (Gráfica de Puntos)',
       dotPlotSubtitle:
-        'Contrasta cada perspectiva visible (Autoevaluación, Jefe, Pares, Colaboradores) frente al Promedio Ponderado 360°.',
+        'Contrasta cada perspectiva visible (Autoevaluación, Jefe, Pares, Colaboradores) frente al Promedio Ponderado 360° y la Zona de Favorabilidad histórica.',
+      dotPlotFavorabilityLegend: 'Zona de favorabilidad (P25–P75)',
+      dotPlotFavorabilityPill: (min: number, max: number) => `P25–P75: ${min.toFixed(2)}–${max.toFixed(2)}`,
       dotPlotWeightedLegend: 'Ponderado 360°',
       dotPlotTargetLegend: 'Perfil esperado',
       behaviorsBreakdownTitle: 'Desglose por Comportamientos (Nivel 2)',

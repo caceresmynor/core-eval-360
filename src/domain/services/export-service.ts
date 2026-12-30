@@ -56,6 +56,8 @@ export const EXPORT_COLUMNS = [
   'EvaluatorEmail',
   'EvaluateeName',
   'EvaluateeEmail',
+  'EvaluateeDepartment',
+  'EvaluateePosition',
   'CompetencyName',
   'BehaviorName',
   'QuestionPrompt',
@@ -67,7 +69,7 @@ export const EXPORT_COLUMNS = [
 /** Column widths (characters) so no header or name is cut off when opening the workbook. */
 export const EXPORT_SUMMARY_COLUMN_WIDTHS: readonly number[] = [26, 14, 18, 28, 34, 18, 28, 34, 24, 16, 16];
 export const EXPORT_DETAIL_COLUMN_WIDTHS: readonly number[] = [
-  26, 38, 20, 24, 18, 28, 34, 28, 34, 28, 34, 52, 16, 14, 44,
+  26, 38, 20, 24, 18, 28, 34, 28, 34, 24, 26, 28, 34, 52, 16, 14, 44,
 ];
 
 const SUMMARY_STATUS_LABELS: ReadonlyMap<string, string> = new Map([
@@ -117,6 +119,8 @@ export interface ExportRawRow {
   readonly EvaluatorEmail: string;
   readonly EvaluateeName: string;
   readonly EvaluateeEmail: string;
+  readonly EvaluateeDepartment: string;
+  readonly EvaluateePosition: string;
   readonly CompetencyName: string;
   readonly BehaviorName: string;
   readonly QuestionPrompt: string;
@@ -158,7 +162,7 @@ function isAnswerProvided(answer: Answer | undefined): boolean {
 }
 
 /**
- * Pure raw-data export service (BACK-02, HOTFIX-01).
+ * Pure raw-data export service (BACK-02, HOTFIX-01, CONSULT-01).
  * Enforces Zero-Trust Multi-Tenant scoping and OWASP Formula Injection sanitization
  * across every text cell in JSON and both `.xlsx` worksheets (`ResumenSeguimiento` and `Evaluaciones360`).
  */
@@ -223,6 +227,8 @@ export class ExportService {
         row.EvaluatorEmail,
         row.EvaluateeName,
         row.EvaluateeEmail,
+        row.EvaluateeDepartment,
+        row.EvaluateePosition,
         row.CompetencyName,
         row.BehaviorName,
         row.QuestionPrompt,
@@ -332,15 +338,20 @@ export class ExportService {
         }
       }
 
+      const summaryEvalEmail = evaluator.whatsappOnly === true ? 'Solo WhatsApp' : evaluator.email;
+      const summaryTargetEmail = evaluatee.whatsappOnly === true ? 'Solo WhatsApp' : evaluatee.email;
+      const safeEvalDept = sanitizeOptionalSpreadsheetCell(evaluatee.department);
+      const safeEvalPos = sanitizeOptionalSpreadsheetCell(evaluatee.position);
+
       summaryRows.push({
         ProjectName: safeProjectName,
         Status: sanitizeSpreadsheetCell(translateLabel(SUMMARY_STATUS_LABELS, asgn.status)),
         Relationship: sanitizeSpreadsheetCell(translateLabel(SUMMARY_RELATIONSHIP_LABELS, asgn.relationship)),
         EvaluatorName: sanitizeSpreadsheetCell(evaluator.name),
-        EvaluatorEmail: sanitizeSpreadsheetCell(evaluator.email),
+        EvaluatorEmail: sanitizeSpreadsheetCell(summaryEvalEmail),
         EvaluatorPhone: sanitizeOptionalSpreadsheetCell(evaluator.phone),
         EvaluateeName: sanitizeSpreadsheetCell(evaluatee.name),
-        EvaluateeEmail: sanitizeSpreadsheetCell(evaluatee.email),
+        EvaluateeEmail: sanitizeSpreadsheetCell(summaryTargetEmail),
         CompletedAt: sanitizeSpreadsheetCell(completedAtDisplay),
         AnsweredCount: answeredCount,
         TotalQuestions: sortedQuestions.length,
@@ -357,6 +368,8 @@ export class ExportService {
           EvaluatorEmail: sanitizeSpreadsheetCell(evaluator.email),
           EvaluateeName: sanitizeSpreadsheetCell(evaluatee.name),
           EvaluateeEmail: sanitizeSpreadsheetCell(evaluatee.email),
+          EvaluateeDepartment: safeEvalDept,
+          EvaluateePosition: safeEvalPos,
           CompetencyName: '',
           BehaviorName: '',
           QuestionPrompt: '',
@@ -381,6 +394,8 @@ export class ExportService {
           EvaluatorEmail: sanitizeSpreadsheetCell(evaluator.email),
           EvaluateeName: sanitizeSpreadsheetCell(evaluatee.name),
           EvaluateeEmail: sanitizeSpreadsheetCell(evaluatee.email),
+          EvaluateeDepartment: safeEvalDept,
+          EvaluateePosition: safeEvalPos,
           CompetencyName: sanitizeOptionalSpreadsheetCell(comp?.name),
           BehaviorName: sanitizeOptionalSpreadsheetCell(beh?.name),
           QuestionPrompt: sanitizeSpreadsheetCell(q.prompt),

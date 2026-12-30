@@ -19,6 +19,7 @@ export interface AuthUserDto {
   readonly name: string;
   readonly email: string;
   readonly role: UserRole;
+  readonly isSuperadmin?: boolean;
 }
 
 export interface AuthTenantDto {
@@ -32,6 +33,9 @@ export interface AuthTenantDto {
 export interface AuthMeResponse {
   readonly user: AuthUserDto;
   readonly tenant: AuthTenantDto;
+  readonly isSuperadmin?: boolean;
+  readonly activeTenantId?: string;
+  readonly activeTenantName?: string;
 }
 
 export interface MagicLinkResponse {
@@ -137,6 +141,7 @@ export interface AdminProjectSummaryDto {
   readonly status: ProjectStatus;
   readonly weights?: PerspectiveWeights;
   readonly scaleLabels?: ScaleLabels | null;
+  readonly benchmarkGroup?: string | null;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
   readonly createdAt: number;
@@ -149,6 +154,9 @@ export interface AdminProjectsResponse {
 
 export interface AdminAssignmentUserDto extends AuthUserDto {
   readonly phone?: string | null;
+  readonly whatsappOnly?: boolean;
+  readonly department?: string | null;
+  readonly position?: string | null;
 }
 
 export interface AdminAssignmentItemDto {
@@ -165,6 +173,8 @@ export interface AdminPendingEvaluatorDto {
   readonly evaluatorName: string;
   readonly evaluatorEmail: string;
   readonly evaluatorPhone: string | null;
+  readonly whatsappOnly?: boolean;
+  readonly department?: string | null;
   readonly pendingCount: number;
 }
 
@@ -180,6 +190,7 @@ export interface IssuedMagicLinkItemDto {
   readonly evaluatorName: string;
   readonly evaluatorEmail: string;
   readonly evaluatorPhone?: string | null;
+  readonly whatsappOnly?: boolean;
   readonly pendingAssignments: number;
   readonly pendingCount?: number;
   readonly emailStatus?: MailDeliveryStatusDto;
@@ -197,6 +208,7 @@ export interface IssueProjectMagicLinksResponse {
   readonly sentCount?: number;
   readonly previewCount?: number;
   readonly failedCount?: number;
+  readonly skippedWhatsappOnlyCount?: number;
   readonly mode: 'preview' | 'resend';
   readonly links?: readonly IssuedMagicLinkItemDto[];
 }
@@ -261,6 +273,27 @@ export type ConsensusLevelDto = 'HIGH' | 'MODERATE' | 'POLARIZED';
 
 export type PerformanceBandDto = 'OUTSTANDING' | 'SOLID' | 'DEVELOPING' | 'PRIORITY';
 
+export type FavorabilityZoneDto = 'ABOVE_ZONE' | 'IN_ZONE' | 'BELOW_ZONE';
+
+export interface CompetencyHistoricalBenchmarkDto {
+  readonly historicalMean: number;
+  readonly favorabilityMin: number;
+  readonly favorabilityMax: number;
+  readonly sampleEvaluatees: number;
+  readonly sampleProjects: number;
+  readonly zone: FavorabilityZoneDto | null;
+}
+
+export interface HistoricalBenchmarkSummaryDto {
+  readonly benchmarkGroup: string;
+  readonly historicalMean: number;
+  readonly favorabilityMin: number;
+  readonly favorabilityMax: number;
+  readonly sampleEvaluatees: number;
+  readonly sampleProjects: number;
+  readonly zone: FavorabilityZoneDto | null;
+}
+
 export type PerspectiveAlertTypeDto = 'UPWARD_BIAS' | 'HIDDEN_TALENT';
 
 export type DevelopmentInsightCodeDto =
@@ -282,6 +315,7 @@ export interface OrgCompetencySummaryDto {
   readonly consensusLevel: ConsensusLevelDto | null;
   readonly band: PerformanceBandDto | null;
   readonly responseCount: number;
+  readonly historicalBenchmark?: CompetencyHistoricalBenchmarkDto | null;
 }
 
 export interface CompetencyHighlightDto {
@@ -301,6 +335,8 @@ export interface HeatmapRowDto {
   readonly evaluateeId: string;
   readonly name: string;
   readonly email: string;
+  readonly department?: string | null;
+  readonly position?: string | null;
   readonly completedCount: number;
   readonly pendingCount: number;
   readonly overallMean: number | null;
@@ -321,6 +357,10 @@ export interface ProjectAnalyticsReportDto {
   readonly generatedAt: number;
   readonly anonymityThreshold: AnonymityThresholdDto;
   readonly configuredWeights?: PerspectiveWeights;
+  readonly benchmarkGroup?: string | null;
+  readonly historicalBenchmark?: HistoricalBenchmarkSummaryDto | null;
+  readonly activeDepartment?: string | null;
+  readonly availableDepartments?: readonly string[];
   readonly participationRate: number;
   readonly completedAssignments: number;
   readonly totalAssignments: number;
@@ -382,6 +422,7 @@ export interface IndividualCompetencyMetricDto {
   readonly band: PerformanceBandDto | null;
   readonly targetScore?: number | null;
   readonly deltaVsTarget?: number | null;
+  readonly historicalBenchmark?: CompetencyHistoricalBenchmarkDto | null;
   readonly responseCount: number;
   readonly byRelation: readonly CompetencyRelationScoreDto[];
   readonly behaviorMetrics?: readonly BehaviorMetricDto[];
@@ -441,12 +482,16 @@ export interface IndividualAnalyticsReportDto {
     readonly id: string;
     readonly name: string;
     readonly email: string;
+    readonly department?: string | null;
+    readonly position?: string | null;
   };
   readonly completedAssignments: number;
   readonly totalAssignments: number;
   readonly scaleMin: number;
   readonly scaleMax: number;
   readonly scaleLabels?: ScaleLabels | null;
+  readonly benchmarkGroup?: string | null;
+  readonly historicalBenchmark?: HistoricalBenchmarkSummaryDto | null;
   readonly anonymityThreshold: AnonymityThresholdDto;
   readonly anonymityApplied: boolean;
   readonly configuredWeights?: PerspectiveWeights;
@@ -482,6 +527,7 @@ export interface CreateAdminProjectPayload {
   readonly loadStandardTemplate?: boolean;
   readonly weights?: PerspectiveWeights;
   readonly scaleLabels?: ScaleLabels | null;
+  readonly benchmarkGroup?: string | null;
 }
 
 export interface CreateAdminProjectResponse {
@@ -492,6 +538,7 @@ export interface CreateAdminProjectResponse {
     readonly status: ProjectStatus;
     readonly weights?: PerspectiveWeights;
     readonly scaleLabels?: ScaleLabels | null;
+    readonly benchmarkGroup?: string | null;
     readonly createdAt: number;
   };
   readonly templateLoaded: {
@@ -515,6 +562,7 @@ export interface CloneAdminProjectResponse {
     readonly status: ProjectStatus;
     readonly weights?: PerspectiveWeights;
     readonly scaleLabels?: ScaleLabels | null;
+    readonly benchmarkGroup?: string | null;
     readonly createdAt: number;
   };
   readonly cloned: {
@@ -531,6 +579,7 @@ export interface UpdateAdminProjectPayload {
   readonly status?: ProjectStatus;
   readonly weights?: PerspectiveWeights;
   readonly scaleLabels?: ScaleLabels | null;
+  readonly benchmarkGroup?: string | null;
 }
 
 export interface UpdateAdminProjectResponse {
@@ -541,6 +590,7 @@ export interface UpdateAdminProjectResponse {
     readonly status: ProjectStatus;
     readonly weights?: PerspectiveWeights;
     readonly scaleLabels?: ScaleLabels | null;
+    readonly benchmarkGroup?: string | null;
   };
 }
 
@@ -651,4 +701,52 @@ export interface UpdateTenantBrandingPayload {
   readonly subtitle: string;
   readonly badgeText: string;
   readonly themePalette: BrandThemePalette;
+}
+
+export interface ConsultancyTenantSummaryDto {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly branding: TenantBranding;
+  readonly isActiveTenant: boolean;
+  readonly createdAt: number;
+  readonly metrics: {
+    readonly projectCount: number;
+    readonly userCount: number;
+    readonly totalAssignments: number;
+    readonly completedAssignments: number;
+    readonly completionRate: number;
+  };
+}
+
+export interface ConsultancyTenantsResponse {
+  readonly tenants: readonly ConsultancyTenantSummaryDto[];
+  readonly activeTenantId: string;
+}
+
+export interface CreateConsultancyTenantPayload {
+  readonly name: string;
+  readonly subtitle?: string;
+  readonly badgeText?: string;
+  readonly themePalette?: BrandThemePalette;
+  readonly cloneFromProjectId?: string;
+  readonly initialProjectName?: string;
+}
+
+export interface CreateConsultancyTenantResponse {
+  readonly tenant: AuthTenantDto;
+  readonly clonedProject: CloneAdminProjectResponse | null;
+}
+
+export interface SwitchConsultancyTenantResponse {
+  readonly activeTenantId: string;
+  readonly activeTenantName: string;
+  readonly tenant: AuthTenantDto;
+}
+
+export interface CloneProjectToTenantPayload {
+  readonly targetTenantId: string;
+  readonly name: string;
+  readonly description?: string | null;
+  readonly status?: 'DRAFT' | 'ACTIVE';
 }

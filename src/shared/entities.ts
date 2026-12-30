@@ -29,6 +29,13 @@ export interface User {
   readonly role: UserRole;
   readonly passwordHash: string | null;
   readonly isActive: boolean;
+  readonly isSuperadmin?: boolean;
+  readonly whatsappOnly?: boolean;
+  readonly department?: string | null;
+  readonly position?: string | null;
+  readonly employeeCode?: string | null;
+  readonly gender?: string | null;
+  readonly hireDate?: string | null;
   readonly createdAt: number;
   readonly updatedAt: number;
 }
@@ -79,6 +86,7 @@ export interface Project {
   readonly status: ProjectStatus;
   readonly weightsJson: string | null;
   readonly scaleLabelsJson: string | null;
+  readonly benchmarkGroup?: string | null;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
   readonly createdAt: number;
@@ -128,6 +136,7 @@ export interface Session {
   readonly expiresAt: number;
   readonly revokedAt: number | null;
   readonly userAgent: string | null;
+  readonly activeTenantId?: string | null;
   readonly createdAt: number;
 }
 

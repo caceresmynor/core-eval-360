@@ -38,6 +38,8 @@ export interface CreateTenantRecord {
 export interface ITenantRepository {
   findById(id: string): Promise<Tenant | null>;
   findBySlug(slug: string): Promise<Tenant | null>;
+  /** Lists all client organizations (strictly reserved for SuperAdmin consultancy mode). */
+  listAll(): Promise<readonly Tenant[]>;
   create(input: CreateTenantRecord): Promise<Tenant>;
   updateBranding(id: string, brandingJson: string | null, now: number): Promise<Tenant | null>;
   updateNameAndBranding(
@@ -59,6 +61,24 @@ export interface CreateUserRecord {
   readonly role: UserRole;
   readonly passwordHash?: string | null;
   readonly isActive?: boolean;
+  readonly isSuperadmin?: boolean;
+  readonly whatsappOnly?: boolean;
+  readonly department?: string | null;
+  readonly position?: string | null;
+  readonly employeeCode?: string | null;
+  readonly gender?: string | null;
+  readonly hireDate?: string | null;
+  readonly now: number;
+}
+
+export interface UpdateUserProfileRecord {
+  readonly phone?: string | null;
+  readonly whatsappOnly?: boolean;
+  readonly department?: string | null;
+  readonly position?: string | null;
+  readonly employeeCode?: string | null;
+  readonly gender?: string | null;
+  readonly hireDate?: string | null;
   readonly now: number;
 }
 
@@ -72,6 +92,8 @@ export interface IUserRepository {
   create(input: CreateUserRecord): Promise<User>;
   updateRole(tenantId: string, id: string, role: UserRole, now: number): Promise<User | null>;
   updatePhone(tenantId: string, id: string, phone: string | null, now: number): Promise<User | null>;
+  updateProfile(tenantId: string, id: string, input: UpdateUserProfileRecord): Promise<User | null>;
+  setSuperadmin(tenantId: string, id: string, isSuperadmin: boolean, now: number): Promise<User | null>;
   deactivate(tenantId: string, id: string, now: number): Promise<boolean>;
 }
 
@@ -181,6 +203,7 @@ export interface CreateProjectRecord {
   readonly status?: ProjectStatus;
   readonly weightsJson?: string | null;
   readonly scaleLabelsJson?: string | null;
+  readonly benchmarkGroup?: string | null;
   readonly startsAt?: number | null;
   readonly endsAt?: number | null;
   readonly now: number;
@@ -192,6 +215,7 @@ export interface UpdateProjectRecord {
   readonly status?: ProjectStatus;
   readonly weightsJson?: string | null;
   readonly scaleLabelsJson?: string | null;
+  readonly benchmarkGroup?: string | null;
   readonly now: number;
 }
 
@@ -258,6 +282,7 @@ export interface CreateSessionRecord {
   readonly tokenHash: string;
   readonly expiresAt: number;
   readonly userAgent?: string | null;
+  readonly activeTenantId?: string | null;
   readonly now: number;
 }
 
@@ -265,6 +290,11 @@ export interface ISessionRepository {
   findByTokenHash(tokenHash: string): Promise<Session | null>;
   listByUser(tenantId: string, userId: string): Promise<readonly Session[]>;
   create(input: CreateSessionRecord): Promise<Session>;
+  updateActiveTenant(
+    homeTenantId: string,
+    sessionId: string,
+    activeTenantId: string | null,
+  ): Promise<Session | null>;
   revoke(tenantId: string, id: string, revokedAt: number): Promise<boolean>;
   revokeAllForUser(tenantId: string, userId: string, revokedAt: number): Promise<number>;
 }
@@ -302,6 +332,25 @@ export interface CreateAuditLogRecord {
 export interface IAuditLogRepository {
   append(input: CreateAuditLogRecord): Promise<AuditLog>;
   listByTenant(tenantId: string, limit?: number): Promise<readonly AuditLog[]>;
+}
+
+/**
+ * Anonymous numeric sample for cross-project historical benchmarking (CONSULT-01).
+ * Contains ZERO PII, ZERO tenant identifiers/names, and ZERO raw open-text answers.
+ */
+export interface HistoricalCompetencySample {
+  readonly projectKey: string;
+  readonly evaluateeKey: string;
+  readonly normalizedCompetencyName: string;
+  readonly meanScore: number;
+}
+
+/**
+ * Dedicated read-only port for anonymous historical benchmark aggregates.
+ * Strictly excludes `SELF` assignments and returns only aggregated numeric scores.
+ */
+export interface IBenchmarkRepository {
+  listSamplesByBenchmarkGroup(benchmarkGroup: string): Promise<readonly HistoricalCompetencySample[]>;
 }
 
 export interface DbHealthStatus {

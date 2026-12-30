@@ -148,7 +148,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     const tplBytes = new Uint8Array(await tplRes.arrayBuffer());
     const tplRows = await reader.readFirstSheet(tplBytes);
     expect(tplRows[0]).toEqual([...IMPORT_TEMPLATE_HEADERS]);
-    expect(tplRows.length).toBe(4);
+    expect(tplRows.length).toBe(5);
 
     // Static template on disk is also valid and matches headers
     const staticBytes = new Uint8Array(readFileSync(STATIC_TEMPLATE_PATH));
@@ -457,7 +457,9 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     const asgnRow = db.sqlite
       .prepare("SELECT id FROM assignments WHERE project_id = ? AND status = 'PENDING' LIMIT 1")
       .get(projectRow.id) as { id: string };
-    const openQ = db.sqlite.prepare("SELECT id FROM questions WHERE type = 'OPEN' LIMIT 1").get() as {
+    const openQ = db.sqlite
+      .prepare("SELECT id FROM questions WHERE tenant_id = ? AND type = 'OPEN' LIMIT 1")
+      .get(projectRow.tenant_id) as {
       id: string;
     };
 
@@ -501,7 +503,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     );
     expect(jsonRes.status).toBe(200);
     const jsonBody = await jsonRes.json<SuccessEnvelope<ExportJsonResult>>();
-    expect(jsonBody.data.rows.length).toBe(168); // 14 assignments * 12 questions
+    expect(jsonBody.data.rows.length).toBe(180); // 15 assignments * 12 questions
 
     const injectedNameRow = jsonBody.data.rows.find((r) => r.EvaluatorEmail === 'employee2@demo.example');
     expect(injectedNameRow?.EvaluatorName).toBe('\'=CMD|" /C calc"!A0');
@@ -530,7 +532,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     // First sheet: ResumenSeguimiento (1 row per assignment, PENDING before COMPLETED, sanitized)
     const summarySheet = await reader.readFirstSheet(exportedBytes);
     expect(summarySheet[0]).toEqual([...EXPORT_SUMMARY_COLUMNS]);
-    expect(summarySheet.length).toBe(15); // 1 header + 14 assignments
+    expect(summarySheet.length).toBe(16); // 1 header + 15 assignments
     const summaryData = summarySheet.slice(1);
     const statuses = summaryData.map((row) => row[1]);
     const firstCompletedIndex = statuses.indexOf('Completada');
@@ -545,7 +547,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
     const completedSummary = summaryData.find((row) => row[1] === 'Completada');
     expect(completedSummary?.[9]).toBe(12);
     expect(completedSummary?.[10]).toBe(12);
-    const pendingSummary = summaryData.find((row) => row[1] === 'Pendiente');
+    const pendingSummary = summaryData.find((row) => row[1] === 'Pendiente' && row[9] === 0);
     expect(pendingSummary?.[9]).toBe(0);
     expect(pendingSummary?.[10]).toBe(12);
     // HOTFIX-02: Spanish labels, UTC timestamp format and no raw enum values in the summary sheet
@@ -570,7 +572,7 @@ describe('BACK-01 & BACK-02: Bulk Excel Import, Template & Secure Export', () =>
 
     // Second sheet: Evaluaciones360 (detailed raw data, fully intact & sanitized)
     const parsedExport = await reader.readSheetByName(exportedBytes, EXPORT_DETAIL_SHEET_NAME);
-    expect(parsedExport.length).toBe(169); // 1 header + 168 rows
+    expect(parsedExport.length).toBe(181); // 1 header + 180 rows
     expect(parsedExport[0]).toEqual(jsonBody.data.columns);
 
     const flatStrings = parsedExport.flat().filter((v): v is string => typeof v === 'string');

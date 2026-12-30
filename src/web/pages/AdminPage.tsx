@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   BarChart3,
+  Building2,
   CheckCircle2,
   Database,
   FileSpreadsheet,
@@ -18,26 +19,29 @@ import { useState } from 'react';
 
 import type { UserRole } from '../../shared/types';
 import { AdminBrandingSection } from '../components/admin/AdminBrandingSection';
+import { AdminConsultancySection } from '../components/admin/AdminConsultancySection';
 import { AdminImportSection } from '../components/admin/AdminImportSection';
 import { AdminProjectsSection } from '../components/admin/AdminProjectsSection';
 import { AdminQuestionnaireSection } from '../components/admin/AdminQuestionnaireSection';
 import { AdminReportsSection } from '../components/admin/AdminReportsSection';
 import { es } from '../i18n/es';
 import { getAdminPermissions, type AdminTabId } from '../lib/admin-helpers';
-import { ApiClientError, apiClient } from '../lib/api-client';
+import { ApiClientError, apiClient, type AuthMeResponse } from '../lib/api-client';
 import { useRouter } from '../lib/router-context';
 import { useEvaluationStore } from '../stores/evaluation-store';
 
 interface AdminPageProps {
   readonly userRole: UserRole;
+  readonly isSuperadmin?: boolean;
   readonly tenantName: string;
+  readonly activeTenantId?: string;
 }
 
-export function AdminPage({ userRole, tenantName }: AdminPageProps) {
+export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTenantId }: AdminPageProps) {
   const qc = useQueryClient();
   const { navigate } = useRouter();
   const resetEvaluations = useEvaluationStore((s) => s.reset);
-  const permissions = getAdminPermissions(userRole);
+  const permissions = getAdminPermissions(userRole, isSuperadmin);
   const [activeTab, setActiveTab] = useState<AdminTabId>('projects');
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [seedFeedback, setSeedFeedback] = useState<{
@@ -51,6 +55,49 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
     queryFn: () => apiClient.fetchDemoUsers(),
     retry: false,
     staleTime: 300_000,
+  });
+
+  const consultancyQuery = useQuery({
+    queryKey: ['consultancy-tenants'],
+    queryFn: () => apiClient.fetchConsultancyTenants(),
+    enabled: permissions.canManageConsultancy,
+    staleTime: 60_000,
+  });
+
+  const quickSwitchMutation = useMutation({
+    mutationFn: (tenantId: string) => apiClient.switchConsultancyTenant(tenantId),
+    onSuccess: (res) => {
+      if (res.tenant.branding) {
+        document.documentElement.dataset['brandTheme'] = res.tenant.branding.themePalette;
+      }
+      qc.setQueryData<AuthMeResponse | undefined>(['auth-me'], (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          activeTenantId: res.activeTenantId,
+          activeTenantName: res.activeTenantName,
+          tenant: res.tenant,
+        };
+      });
+      void qc.invalidateQueries({ queryKey: ['consultancy-tenants'] });
+      qc.removeQueries({ queryKey: ['admin-projects'] });
+      qc.removeQueries({ queryKey: ['admin-project-detail'] });
+      qc.removeQueries({ queryKey: ['admin-questionnaire'] });
+      qc.removeQueries({ queryKey: ['admin-project-report'] });
+      qc.removeQueries({ queryKey: ['admin-individual-report'] });
+      qc.removeQueries({ queryKey: ['admin-branding'] });
+      void qc.invalidateQueries({ queryKey: ['auth-me'] });
+      setSeedFeedback({
+        type: 'success',
+        message: es.admin.consultancy.switchSuccess(res.activeTenantName),
+      });
+    },
+    onError: (error) => {
+      setSeedFeedback({
+        type: 'error',
+        message: error instanceof ApiClientError ? error.message : es.admin.consultancy.switchError,
+      });
+    },
   });
 
   const seedMutation = useMutation({
@@ -69,6 +116,7 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
       void qc.invalidateQueries({ queryKey: ['admin-questionnaire'] });
       void qc.invalidateQueries({ queryKey: ['admin-project-report'] });
       void qc.invalidateQueries({ queryKey: ['admin-individual-report'] });
+      void qc.invalidateQueries({ queryKey: ['consultancy-tenants'] });
       void qc.invalidateQueries({ queryKey: ['demo-users'] });
     },
     onError: (error) => {
@@ -97,6 +145,8 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
   });
 
   const resolvedTab: AdminTabId = permissions.availableTabs.includes(activeTab) ? activeTab : 'projects';
+  const currentTenantId = consultancyQuery.data?.activeTenantId ?? activeTenantId ?? '';
+  const clientTenants = consultancyQuery.data?.tenants ?? [];
 
   return (
     <div className="space-y-6">
@@ -154,6 +204,48 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
         )}
       </header>
 
+      {/* Compact SuperAdmin Active Client Switcher */}
+      {permissions.canManageConsultancy && clientTenants.length > 0 && (
+        <div className="no-print border-brand-primary/30 bg-brand-surface flex flex-col gap-2.5 rounded-2xl border px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <Building2 className="text-brand-primary size-4 shrink-0" />
+            <label htmlFor="consultancy-tenant-switcher" className="text-brand-ink text-xs font-semibold">
+              {es.admin.consultancy.switcherLabel}
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              id="consultancy-tenant-switcher"
+              value={currentTenantId}
+              disabled={quickSwitchMutation.isPending}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                if (nextId && nextId !== currentTenantId) {
+                  setSeedFeedback(null);
+                  quickSwitchMutation.mutate(nextId);
+                }
+              }}
+              className="border-brand-border bg-brand-background text-brand-ink min-h-10 min-w-48 flex-1 rounded-xl border px-3 text-xs font-medium sm:flex-initial"
+            >
+              {clientTenants.map((tenant) => (
+                <option key={tenant.id} value={tenant.id}>
+                  {tenant.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('consultancy');
+              }}
+              className="border-brand-border bg-brand-background text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-10 items-center justify-center rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors"
+            >
+              {es.admin.consultancy.switcherManageButton}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Demo Seed / Reset Feedback */}
       {seedFeedback && (
         <div
@@ -181,7 +273,7 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
         </div>
       )}
 
-      {/* Tabs (2x2 + full-width Brand pill on mobile, clean inline pill bar on sm+) */}
+      {/* Tabs (2-col grid on mobile, inline pill bar on sm+) */}
       {permissions.availableTabs.length > 1 && (
         <nav
           aria-label="Secciones de administración"
@@ -259,7 +351,7 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
               onClick={() => {
                 setActiveTab('branding');
               }}
-              className={`col-span-2 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:col-span-1 sm:px-4 sm:text-sm ${
+              className={`${permissions.canManageConsultancy ? '' : 'col-span-2 sm:col-span-1 '}inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
                 resolvedTab === 'branding'
                   ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
                   : 'text-brand-muted hover:text-brand-ink'
@@ -269,20 +361,40 @@ export function AdminPage({ userRole, tenantName }: AdminPageProps) {
               <span>{es.admin.tabs.branding}</span>
             </button>
           )}
+
+          {permissions.canManageConsultancy && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('consultancy');
+              }}
+              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
+                resolvedTab === 'consultancy'
+                  ? 'bg-brand-primary text-brand-primary-fg shadow-xs'
+                  : 'text-brand-muted hover:text-brand-ink'
+              }`}
+            >
+              <Building2 className="size-4 shrink-0" />
+              <span>{es.admin.tabs.consultancy}</span>
+            </button>
+          )}
         </nav>
       )}
 
       {/* Active Section */}
-      {resolvedTab === 'questionnaire' && permissions.canManageQuestionnaire ? (
-        <AdminQuestionnaireSection />
+      {resolvedTab === 'consultancy' && permissions.canManageConsultancy ? (
+        <AdminConsultancySection />
+      ) : resolvedTab === 'questionnaire' && permissions.canManageQuestionnaire ? (
+        <AdminQuestionnaireSection key={currentTenantId} />
       ) : resolvedTab === 'branding' && permissions.canManageBranding ? (
-        <AdminBrandingSection />
+        <AdminBrandingSection key={currentTenantId} />
       ) : resolvedTab === 'import' && permissions.canImportExcel ? (
-        <AdminImportSection tenantName={tenantName} />
+        <AdminImportSection key={currentTenantId} tenantName={tenantName} />
       ) : resolvedTab === 'reports' && permissions.canViewReports ? (
-        <AdminReportsSection />
+        <AdminReportsSection key={currentTenantId} />
       ) : (
         <AdminProjectsSection
+          key={currentTenantId}
           canIssueMagicLinks={permissions.canIssueMagicLinks}
           canManageProjects={permissions.canManageProjects}
         />

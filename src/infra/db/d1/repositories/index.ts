@@ -1,3 +1,4 @@
+export { D1BenchmarkRepository } from './benchmark-repository';
 export {
   D1BehaviorRepository,
   D1CompetencyRepository,

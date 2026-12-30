@@ -7,10 +7,14 @@ import type {
   AuthMeResponse,
   CloneAdminProjectPayload,
   CloneAdminProjectResponse,
+  CloneProjectToTenantPayload,
+  ConsultancyTenantsResponse,
   CreateAdminProjectPayload,
   CreateAdminProjectResponse,
   CreateBehaviorPayload,
   CreateCompetencyPayload,
+  CreateConsultancyTenantPayload,
+  CreateConsultancyTenantResponse,
   CreateQuestionPayload,
   DemoUsersResponse,
   DraftAnswerPayload,
@@ -28,6 +32,7 @@ import type {
   SaveDraftResponse,
   SeedSummaryDto,
   SubmitAssignmentResponse,
+  SwitchConsultancyTenantResponse,
   TenantBrandingResponse,
   UpdateAdminProjectPayload,
   UpdateAdminProjectResponse,
@@ -47,12 +52,18 @@ export type {
   AuthTenantDto,
   AuthUserDto,
   BehaviorRankingItemDto,
+  CloneProjectToTenantPayload,
   CompetencyHighlightDto,
+  CompetencyHistoricalBenchmarkDto,
   CompetencyRelationScoreDto,
   ConsensusLevelDto,
+  ConsultancyTenantSummaryDto,
+  ConsultancyTenantsResponse,
   CreateAdminProjectPayload,
   CreateAdminProjectResponse,
   CreateCompetencyPayload,
+  CreateConsultancyTenantPayload,
+  CreateConsultancyTenantResponse,
   CreateQuestionPayload,
   DemoUsersResponse,
   DevelopmentInsightCodeDto,
@@ -65,8 +76,10 @@ export type {
   EvaluatorAssignmentDto,
   EvaluatorPortalDto,
   EvaluatorProjectDto,
+  FavorabilityZoneDto,
   HeatmapCompetencyCellDto,
   HeatmapRowDto,
+  HistoricalBenchmarkSummaryDto,
   ImportRowErrorCode,
   ImportRowErrorDto,
   ImportSummaryDto,
@@ -92,6 +105,7 @@ export type {
   SaveDraftResponse,
   SeedSummaryDto,
   SubmitAssignmentResponse,
+  SwitchConsultancyTenantResponse,
   TenantBrandingResponse,
   UpdateAdminProjectPayload,
   UpdateAdminProjectResponse,
@@ -268,16 +282,21 @@ export const apiClient = {
     projectId: string,
     options?: {
       readonly evaluatorId?: string;
+      readonly evaluatorIds?: readonly string[];
       readonly channel?: 'email' | 'whatsapp' | 'both';
       readonly isReminder?: boolean;
     },
   ) => {
     const payload: {
       evaluatorId?: string;
+      evaluatorIds?: readonly string[];
       channel?: 'email' | 'whatsapp' | 'both';
       isReminder?: boolean;
     } = {};
     if (options?.evaluatorId) payload.evaluatorId = options.evaluatorId;
+    if (options?.evaluatorIds && options.evaluatorIds.length > 0) {
+      payload.evaluatorIds = options.evaluatorIds;
+    }
     if (options?.channel) payload.channel = options.channel;
     if (options?.isReminder !== undefined) payload.isReminder = options.isReminder;
     const hasBody = Object.keys(payload).length > 0;
@@ -297,10 +316,19 @@ export const apiClient = {
       fallbackFilename,
     ),
 
-  fetchProjectReport: (projectId: string, anonymityThreshold: AnonymityThresholdDto = 3) =>
-    requestJson<ProjectAnalyticsReportDto>(
-      `/api/admin/projects/${encodeURIComponent(projectId)}/reports?anonymityThreshold=${String(anonymityThreshold)}`,
-    ),
+  fetchProjectReport: (
+    projectId: string,
+    anonymityThreshold: AnonymityThresholdDto = 3,
+    department?: string,
+  ) => {
+    const params = new URLSearchParams({ anonymityThreshold: String(anonymityThreshold) });
+    if (department && department.trim().length > 0) {
+      params.set('department', department.trim());
+    }
+    return requestJson<ProjectAnalyticsReportDto>(
+      `/api/admin/projects/${encodeURIComponent(projectId)}/reports?${params.toString()}`,
+    );
+  },
 
   fetchIndividualReport: (
     projectId: string,
@@ -463,4 +491,27 @@ export const apiClient = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+
+  fetchConsultancyTenants: () => requestJson<ConsultancyTenantsResponse>('/api/consultancy/tenants'),
+
+  createConsultancyTenant: (payload: CreateConsultancyTenantPayload) =>
+    requestJson<CreateConsultancyTenantResponse>('/api/consultancy/tenants', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  switchConsultancyTenant: (tenantId: string) =>
+    requestJson<SwitchConsultancyTenantResponse>('/api/consultancy/switch-tenant', {
+      method: 'POST',
+      body: JSON.stringify({ tenantId }),
+    }),
+
+  cloneProjectToTenant: (projectId: string, payload: CloneProjectToTenantPayload) =>
+    requestJson<CloneAdminProjectResponse>(
+      `/api/consultancy/projects/${encodeURIComponent(projectId)}/clone-to-tenant`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
 };

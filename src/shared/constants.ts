@@ -61,8 +61,17 @@ export const IMPORT_EXCEL_HEADERS = [
   'Role',
 ] as const;
 
-/** Optional columns supported for WhatsApp 1-click & explicit 360° relationship (columns 8-10). */
-export const IMPORT_OPTIONAL_HEADERS = ['EvaluatorPhone', 'EvaluateePhone', 'RelationType'] as const;
+/** Optional columns supported for WhatsApp 1-click, explicit 360° relationship & demographics (columns 8-15). */
+export const IMPORT_OPTIONAL_HEADERS = [
+  'EvaluatorPhone',
+  'EvaluateePhone',
+  'RelationType',
+  'Department',
+  'Position',
+  'EmployeeCode',
+  'Gender',
+  'HireDate',
+] as const;
 
 /** Full header row included in the downloadable official Excel template. */
 export const IMPORT_TEMPLATE_HEADERS = [...IMPORT_EXCEL_HEADERS, ...IMPORT_OPTIONAL_HEADERS] as const;

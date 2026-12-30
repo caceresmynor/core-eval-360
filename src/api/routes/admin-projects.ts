@@ -132,17 +132,18 @@ export function adminProjectRoutes() {
     return c.json(successEnvelope(result, c.var.requestId), 201);
   });
 
-  router.post('/admin/projects/:id/magic-links', requireAuth(), requireRole('ADMIN'), async (c) => {
+  const handleIssueMagicLinks = async (c: Context<AppEnv>, defaultReminder: boolean) => {
     const { user, tenantId } = getVerifiedAuth(c);
     const persistence = c.var.container.persistence;
     if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
 
-    const projectId = c.req.param('id').trim();
+    const projectId = (c.req.param('id') ?? '').trim();
     if (!projectId) throw new ValidationError('Identificador de proyecto inválido.');
 
     let evaluatorId: string | undefined;
+    let evaluatorIds: readonly string[] | undefined;
     let channel: 'email' | 'whatsapp' | 'both' | undefined;
-    let isReminder: boolean | undefined;
+    let isReminder: boolean | undefined = defaultReminder ? true : undefined;
     const contentLength = c.req.header('content-length');
     const contentType = c.req.header('content-type') ?? '';
     if (contentType.includes('application/json') && contentLength !== '0') {
@@ -159,8 +160,11 @@ export function adminProjectRoutes() {
           });
         }
         evaluatorId = parsed.data.evaluatorId;
+        evaluatorIds = parsed.data.evaluatorIds;
         channel = parsed.data.channel;
-        isReminder = parsed.data.isReminder;
+        if (parsed.data.isReminder !== undefined) {
+          isReminder = parsed.data.isReminder;
+        }
       }
     }
 
@@ -170,6 +174,7 @@ export function adminProjectRoutes() {
       projectId,
       {
         evaluatorId,
+        evaluatorIds,
         channel,
         isReminder,
         baseUrl: resolveBaseUrl(c),
@@ -178,7 +183,15 @@ export function adminProjectRoutes() {
     );
 
     return c.json(successEnvelope(result, c.var.requestId), 200);
-  });
+  };
+
+  router.post('/admin/projects/:id/magic-links', requireAuth(), requireRole('ADMIN'), (c) =>
+    handleIssueMagicLinks(c, false),
+  );
+
+  router.post('/admin/projects/:id/remind-pending', requireAuth(), requireRole('ADMIN'), (c) =>
+    handleIssueMagicLinks(c, true),
+  );
 
   router.get('/admin/projects/:id/export', requireAuth(), requireRole('ADMIN', 'MANAGER'), async (c) => {
     const { user, tenantId } = getVerifiedAuth(c);
@@ -221,19 +234,20 @@ export function adminProjectRoutes() {
     });
   });
 
-  router.get('/admin/projects/:id/reports', requireAuth(), requireRole('ADMIN'), async (c) => {
+  const handleProjectReport = async (c: Context<AppEnv>) => {
     const { user, tenantId } = getVerifiedAuth(c);
     const persistence = c.var.container.persistence;
     if (!persistence) throw new ConflictError('La base de datos no está enlazada.');
 
-    const projectId = c.req.param('id').trim();
+    const projectId = (c.req.param('id') ?? '').trim();
     if (!projectId) throw new ValidationError('Identificador de proyecto inválido.');
 
     const parsedQuery = reportQuerySchema.safeParse({
       anonymityThreshold: c.req.query('anonymityThreshold'),
+      department: c.req.query('department'),
     });
     if (!parsedQuery.success) {
-      throw new ValidationError('Parámetro "anonymityThreshold" inválido. Valores permitidos: 1, 2, 3.');
+      throw new ValidationError('Parámetros de consulta de reporte inválidos.');
     }
 
     const report = await persistence.reportService.getProjectReport(
@@ -242,10 +256,14 @@ export function adminProjectRoutes() {
       projectId,
       parsedQuery.data.anonymityThreshold,
       c.var.requestId,
+      parsedQuery.data.department,
     );
 
     return c.json(successEnvelope(report, c.var.requestId), 200);
-  });
+  };
+
+  router.get('/admin/projects/:id/reports', requireAuth(), requireRole('ADMIN'), handleProjectReport);
+  router.get('/admin/projects/:id/reports/summary', requireAuth(), requireRole('ADMIN'), handleProjectReport);
 
   router.get(
     '/admin/projects/:id/reports/evaluatees/:evaluateeId',
