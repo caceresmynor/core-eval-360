@@ -56,11 +56,16 @@ export interface SeedServiceDeps {
 }
 
 interface DemoUserSpec {
-  readonly key: 'admin' | 'manager' | 'emp1' | 'emp2' | 'emp3';
+  readonly key: 'admin' | 'manager' | 'emp1' | 'emp2' | 'emp3' | 'wa_op';
   readonly email: string;
   readonly name: string;
   readonly phone: string | null;
   readonly role: UserRole;
+  readonly isSuperadmin?: boolean;
+  readonly whatsappOnly?: boolean;
+  readonly department: string;
+  readonly position: string;
+  readonly employeeCode: string;
 }
 
 interface DemoCompletedSeedPayload {
@@ -83,6 +88,19 @@ export const DEMO_TENANT = {
   slug: 'demo-org',
 } as const;
 
+export const DEMO_CLIENT_TENANT = {
+  name: 'Industrias Pacífico S.A.',
+  slug: 'demo-pacifico',
+  brandingJson: JSON.stringify({
+    organizationName: 'Industrias Pacífico S.A.',
+    subtitle: 'Evaluación de Liderazgo 360°',
+    badgeText: 'IP',
+    themePalette: 'emerald',
+  }),
+} as const;
+
+export const DEMO_BENCHMARK_GROUP = 'Liderazgo Estándar' as const;
+
 const DEMO_USERS: readonly DemoUserSpec[] = [
   {
     key: 'admin',
@@ -90,6 +108,10 @@ const DEMO_USERS: readonly DemoUserSpec[] = [
     name: 'Ana Administración',
     phone: '+50255500001',
     role: 'ADMIN',
+    isSuperadmin: true,
+    department: 'Dirección General',
+    position: 'Directora de Talento',
+    employeeCode: 'DEMO-001',
   },
   {
     key: 'manager',
@@ -97,6 +119,9 @@ const DEMO_USERS: readonly DemoUserSpec[] = [
     name: 'Carlos Dirección',
     phone: '+50255500002',
     role: 'MANAGER',
+    department: 'Dirección General',
+    position: 'Gerente General',
+    employeeCode: 'DEMO-002',
   },
   {
     key: 'emp1',
@@ -104,6 +129,9 @@ const DEMO_USERS: readonly DemoUserSpec[] = [
     name: 'Elena Producto',
     phone: '+50255500003',
     role: 'EMPLOYEE',
+    department: 'Producto',
+    position: 'Líder de Producto',
+    employeeCode: 'DEMO-003',
   },
   {
     key: 'emp2',
@@ -111,6 +139,9 @@ const DEMO_USERS: readonly DemoUserSpec[] = [
     name: 'Diego Ingeniería',
     phone: '+50255500004',
     role: 'EMPLOYEE',
+    department: 'Ingeniería',
+    position: 'Ingeniero Principal',
+    employeeCode: 'DEMO-004',
   },
   {
     key: 'emp3',
@@ -118,6 +149,20 @@ const DEMO_USERS: readonly DemoUserSpec[] = [
     name: 'Sofía Operaciones',
     phone: null,
     role: 'EMPLOYEE',
+    department: 'Operaciones',
+    position: 'Coordinadora de Operaciones',
+    employeeCode: 'DEMO-005',
+  },
+  {
+    key: 'wa_op',
+    email: 'wa.50255500009@whatsapp.local',
+    name: 'Mateo Campo',
+    phone: '+50255500009',
+    role: 'EMPLOYEE',
+    whatsappOnly: true,
+    department: 'Operaciones',
+    position: 'Supervisor de Planta',
+    employeeCode: 'DEMO-006',
   },
 ];
 
@@ -125,13 +170,15 @@ const DEMO_PROJECT = {
   name: 'Evaluación Anual 360° 2026',
   description: 'Ciclo anual de evaluación de desempeño 360° para demostración.',
   status: 'ACTIVE',
+  benchmarkGroup: DEMO_BENCHMARK_GROUP,
 } as const;
 
-// 14 assignments (9 COMPLETED + 5 PENDING) covering full 360°/270° + Johari Window demo:
+// 15 assignments (9 COMPLETED + 6 PENDING) covering full 360°/270°, Johari Window & WhatsApp-only demo:
 // - Carlos Dirección: 3 DIRECT_REPORT + 1 SELF completed (high self-rating on Communication -> Blind Spot)
 // - Elena Producto: 1 MANAGER + 1 PEER + 1 SELF completed (modest self-rating -> Hidden Strength + 270°)
 // - Diego Ingeniería: 1 MANAGER + 1 PEER completed (0 DIRECT_REPORT -> automatic 270° renormalized weights)
 //   + 1 SELF pending so logging in as employee2@demo.example immediately showcases the "Autoevaluación" badge.
+// - Mateo Campo (Solo-WhatsApp, sin correo): 1 PENDING evaluation for Sofía Operaciones.
 const DEMO_ASSIGNMENTS: readonly DemoAssignmentSpec[] = [
   // Pending assignments so Evaluator Portal & Reminders stay active
   { evaluator: 'emp1', evaluatee: 'emp2', relationship: 'PEER' },
@@ -139,6 +186,7 @@ const DEMO_ASSIGNMENTS: readonly DemoAssignmentSpec[] = [
   { evaluator: 'emp2', evaluatee: 'emp3', relationship: 'PEER' },
   { evaluator: 'emp3', evaluatee: 'emp1', relationship: 'PEER' },
   { evaluator: 'emp2', evaluatee: 'emp2', relationship: 'SELF' },
+  { evaluator: 'wa_op', evaluatee: 'emp3', relationship: 'DIRECT_REPORT' },
 
   // 3 COMPLETED DIRECT_REPORT evaluations for Carlos Dirección (satisfies strict k=3 anonymity).
   {
@@ -420,6 +468,11 @@ export class SeedService {
           name: spec.name,
           phone: spec.phone,
           role: spec.role,
+          isSuperadmin: spec.isSuperadmin === true,
+          whatsappOnly: spec.whatsappOnly === true,
+          department: spec.department,
+          position: spec.position,
+          employeeCode: spec.employeeCode,
           now,
         });
         userIds.set(spec.key, created.id);
@@ -509,7 +562,7 @@ export class SeedService {
       }
     }
 
-    // 5. Project (1) with default 1-7 Frequency scale labels
+    // 5. Project (1) with default 1-7 Frequency scale labels & benchmarkGroup
     let project = await this.deps.projects.findByName(tenantId, DEMO_PROJECT.name);
     let projectsCreated = 0;
     let projectsExisting = 0;
@@ -523,12 +576,13 @@ export class SeedService {
         description: DEMO_PROJECT.description,
         status: DEMO_PROJECT.status,
         scaleLabelsJson: serializeProjectScaleLabels(FREQUENCY_SCALE_LABELS_7),
+        benchmarkGroup: DEMO_PROJECT.benchmarkGroup,
         now,
       });
       projectsCreated += 1;
     }
 
-    // 6. Assignments (14: 9 COMPLETED with rich demo answers + 5 PENDING)
+    // 6. Assignments (15: 9 COMPLETED with rich demo answers + 6 PENDING including Solo-WhatsApp)
     let assignmentsCreated = 0;
     let assignmentsExisting = 0;
     for (const spec of DEMO_ASSIGNMENTS) {
@@ -596,6 +650,9 @@ export class SeedService {
       }
     }
 
+    // 7. Second demo client tenant ("Industrias Pacífico S.A.") for Consultancy switcher & Historical Benchmark (P25-P75)
+    await this.seedHistoricalClientDemo(now);
+
     return {
       tenantSlug: tenant.slug,
       tenantId,
@@ -610,10 +667,264 @@ export class SeedService {
   }
 
   /**
-   * Purges all data belonging to the demo tenant (`slug = "demo-org"`) so the
-   * initial empty-database onboarding flow can be demonstrated again.
+   * Seeds a secondary demo client ("Industrias Pacífico S.A.", palette "emerald")
+   * with a closed historical project ("Liderazgo 2025") sharing `benchmarkGroup = "Liderazgo Estándar"`
+   * and 4 completed evaluatees so both the Consultancy Switcher and Historical Favorability Zone (P25–P75)
+   * work immediately out-of-the-box.
+   */
+  private async seedHistoricalClientDemo(now: number): Promise<void> {
+    let clientTenant = await this.deps.tenants.findBySlug(DEMO_CLIENT_TENANT.slug);
+    clientTenant ??= await this.deps.tenants.create({
+      id: this.deps.idGenerator.newId(),
+      name: DEMO_CLIENT_TENANT.name,
+      slug: DEMO_CLIENT_TENANT.slug,
+      brandingJson: DEMO_CLIENT_TENANT.brandingJson,
+      now,
+    });
+    const clientTenantId = clientTenant.id;
+
+    let histProject = await this.deps.projects.findByName(clientTenantId, 'Liderazgo 2025');
+    histProject ??= await this.deps.projects.create({
+      id: this.deps.idGenerator.newId(),
+      tenantId: clientTenantId,
+      name: 'Liderazgo 2025',
+      description: 'Ciclo histórico cerrado de competencias de liderazgo (base para benchmark P25–P75).',
+      status: 'CLOSED',
+      scaleLabelsJson: serializeProjectScaleLabels(FREQUENCY_SCALE_LABELS_7),
+      benchmarkGroup: DEMO_BENCHMARK_GROUP,
+      now,
+    });
+
+    const compIds = new Map<StandardCompetencyKey, string>();
+    for (const spec of STANDARD_COMPETENCIES) {
+      const existing = await this.deps.competencies.findByName(clientTenantId, spec.name, histProject.id);
+      if (existing) {
+        compIds.set(spec.key, existing.id);
+      } else {
+        const created = await this.deps.competencies.create({
+          id: this.deps.idGenerator.newId(),
+          tenantId: clientTenantId,
+          projectId: histProject.id,
+          name: spec.name,
+          description: spec.description,
+          displayOrder: spec.displayOrder,
+          now,
+        });
+        compIds.set(spec.key, created.id);
+      }
+    }
+
+    const behIds = new Map<string, string>();
+    for (const spec of STANDARD_BEHAVIORS) {
+      const competencyId = compIds.get(spec.competencyKey);
+      if (!competencyId) continue;
+      const existing = await this.deps.behaviors.findByName(clientTenantId, competencyId, spec.name);
+      if (existing) {
+        behIds.set(spec.key, existing.id);
+      } else {
+        const created = await this.deps.behaviors.create({
+          id: this.deps.idGenerator.newId(),
+          tenantId: clientTenantId,
+          competencyId,
+          name: spec.name,
+          description: spec.description,
+          sortOrder: spec.sortOrder,
+          now,
+        });
+        behIds.set(spec.key, created.id);
+      }
+    }
+
+    const qIds = new Map<string, string>();
+    for (const spec of STANDARD_QUESTIONS) {
+      const competencyId = compIds.get(spec.competencyKey);
+      if (!competencyId) continue;
+      const behaviorId = spec.behaviorKey ? (behIds.get(spec.behaviorKey) ?? null) : null;
+      const existing = await this.deps.questions.findByPrompt(clientTenantId, competencyId, spec.prompt);
+      if (existing) {
+        qIds.set(spec.key, existing.id);
+      } else {
+        const created = await this.deps.questions.create({
+          id: this.deps.idGenerator.newId(),
+          tenantId: clientTenantId,
+          competencyId,
+          behaviorId,
+          prompt: spec.prompt,
+          type: spec.type,
+          scaleMin: spec.scaleMin,
+          scaleMax: spec.scaleMax,
+          targetScore: spec.targetScore,
+          isRequired: spec.isRequired,
+          displayOrder: spec.displayOrder,
+          now,
+        });
+        qIds.set(spec.key, created.id);
+      }
+    }
+
+    const ensureClientUser = async (spec: {
+      email: string;
+      name: string;
+      role: UserRole;
+      department: string;
+      position: string;
+    }) => {
+      const existing = await this.deps.users.findByEmail(clientTenantId, spec.email);
+      if (existing) return existing;
+      return this.deps.users.create({
+        id: this.deps.idGenerator.newId(),
+        tenantId: clientTenantId,
+        email: spec.email,
+        name: spec.name,
+        role: spec.role,
+        department: spec.department,
+        position: spec.position,
+        now,
+      });
+    };
+
+    const director = await ensureClientUser({
+      email: 'direccion@pacifico.example',
+      name: 'Roberto Pacífico',
+      role: 'MANAGER',
+      department: 'Dirección General',
+      position: 'Director Ejecutivo',
+    });
+
+    const historicalEvaluatees: readonly {
+      email: string;
+      name: string;
+      department: string;
+      position: string;
+      ratings: Readonly<Record<string, number>>;
+    }[] = [
+      {
+        email: 'lider1@pacifico.example',
+        name: 'Laura Logística',
+        department: 'Operaciones',
+        position: 'Gerente de Logística',
+        ratings: {
+          q_lead_1: 5,
+          q_lead_2: 5,
+          q_comm_1: 5,
+          q_comm_2: 5,
+          q_res_1: 6,
+          q_res_2: 5,
+          q_str_1: 5,
+          q_str_2: 5,
+          q_adap_1: 5,
+          q_adap_2: 5,
+        },
+      },
+      {
+        email: 'lider2@pacifico.example',
+        name: 'Andrés Comercial',
+        department: 'Comercial',
+        position: 'Jefe Comercial',
+        ratings: {
+          q_lead_1: 6,
+          q_lead_2: 6,
+          q_comm_1: 6,
+          q_comm_2: 5,
+          q_res_1: 6,
+          q_res_2: 6,
+          q_str_1: 6,
+          q_str_2: 5,
+          q_adap_1: 6,
+          q_adap_2: 5,
+        },
+      },
+      {
+        email: 'lider3@pacifico.example',
+        name: 'Valeria Finanzas',
+        department: 'Finanzas',
+        position: 'Contralora',
+        ratings: {
+          q_lead_1: 5,
+          q_lead_2: 4,
+          q_comm_1: 4,
+          q_comm_2: 5,
+          q_res_1: 5,
+          q_res_2: 5,
+          q_str_1: 5,
+          q_str_2: 4,
+          q_adap_1: 4,
+          q_adap_2: 5,
+        },
+      },
+      {
+        email: 'lider4@pacifico.example',
+        name: 'Javier Planta',
+        department: 'Operaciones',
+        position: 'Superintendente de Planta',
+        ratings: {
+          q_lead_1: 6,
+          q_lead_2: 5,
+          q_comm_1: 5,
+          q_comm_2: 6,
+          q_res_1: 6,
+          q_res_2: 5,
+          q_str_1: 6,
+          q_str_2: 6,
+          q_adap_1: 6,
+          q_adap_2: 6,
+        },
+      },
+    ];
+
+    for (const ev of historicalEvaluatees) {
+      const user = await ensureClientUser({
+        email: ev.email,
+        name: ev.name,
+        role: 'EMPLOYEE',
+        department: ev.department,
+        position: ev.position,
+      });
+
+      const existingAsgn = await this.deps.assignments.findByNaturalKey(
+        clientTenantId,
+        histProject.id,
+        director.id,
+        user.id,
+      );
+      if (existingAsgn) continue;
+
+      const createdAsgn = await this.deps.assignments.create({
+        id: this.deps.idGenerator.newId(),
+        tenantId: clientTenantId,
+        projectId: histProject.id,
+        evaluatorId: director.id,
+        evaluateeId: user.id,
+        relationship: 'MANAGER',
+        status: 'PENDING',
+        now,
+      });
+
+      for (const qSpec of STANDARD_QUESTIONS) {
+        if (qSpec.type !== 'RATING') continue;
+        const questionId = qIds.get(qSpec.key);
+        const ratingValue = Reflect.get(ev.ratings, qSpec.key) as number | undefined;
+        if (!questionId || ratingValue === undefined) continue;
+        await this.deps.answers.upsert({
+          id: this.deps.idGenerator.newId(),
+          tenantId: clientTenantId,
+          assignmentId: createdAsgn.id,
+          questionId,
+          ratingValue,
+          textValue: null,
+          now,
+        });
+      }
+      await this.deps.assignments.markCompleted(clientTenantId, createdAsgn.id, now);
+    }
+  }
+
+  /**
+   * Purges all data belonging to the demo tenants (`demo-org` and `demo-pacifico`) so the
+   * initial empty-database onboarding flow can be demonstrated again cleanly.
    */
   async resetDemoData(): Promise<ResetDemoSummary> {
+    await this.deps.tenants.deleteBySlugCascade(DEMO_CLIENT_TENANT.slug);
     await this.deps.tenants.deleteBySlugCascade(DEMO_TENANT.slug);
     return {
       success: true,

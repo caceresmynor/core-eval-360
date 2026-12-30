@@ -1,3 +1,4 @@
+import type { HistoricalCompetencySample } from '../ports/repositories';
 import { RATING_SCALE } from '../../shared/constants';
 import type {
   Answer,
@@ -30,6 +31,8 @@ export type ConsensusLevel = 'HIGH' | 'MODERATE' | 'POLARIZED';
 
 export type PerformanceBand = 'OUTSTANDING' | 'SOLID' | 'DEVELOPING' | 'PRIORITY';
 
+export type FavorabilityZone = 'ABOVE_ZONE' | 'IN_ZONE' | 'BELOW_ZONE';
+
 export type PerspectiveAlertType = 'UPWARD_BIAS' | 'HIDDEN_TALENT';
 
 export type DevelopmentInsightCode =
@@ -41,6 +44,25 @@ export type DevelopmentInsightCode =
   | 'JOHARI_HIDDEN_STRENGTH'
   | 'CONSOLIDATE_STRENGTH';
 
+export interface CompetencyHistoricalBenchmark {
+  readonly historicalMean: number;
+  readonly favorabilityMin: number;
+  readonly favorabilityMax: number;
+  readonly sampleEvaluatees: number;
+  readonly sampleProjects: number;
+  readonly zone: FavorabilityZone | null;
+}
+
+export interface HistoricalBenchmarkSummary {
+  readonly benchmarkGroup: string;
+  readonly historicalMean: number;
+  readonly favorabilityMin: number;
+  readonly favorabilityMax: number;
+  readonly sampleEvaluatees: number;
+  readonly sampleProjects: number;
+  readonly zone: FavorabilityZone | null;
+}
+
 export interface OrgCompetencySummary {
   readonly competencyId: string;
   readonly name: string;
@@ -51,6 +73,7 @@ export interface OrgCompetencySummary {
   readonly consensusLevel: ConsensusLevel | null;
   readonly band: PerformanceBand | null;
   readonly responseCount: number;
+  readonly historicalBenchmark?: CompetencyHistoricalBenchmark | null;
 }
 
 export interface CompetencyHighlight {
@@ -70,6 +93,8 @@ export interface HeatmapRow {
   readonly evaluateeId: string;
   readonly name: string;
   readonly email: string;
+  readonly department?: string | null;
+  readonly position?: string | null;
   readonly completedCount: number;
   readonly pendingCount: number;
   readonly overallMean: number | null;
@@ -91,6 +116,10 @@ export interface ProjectAnalyticsReport {
   readonly anonymityThreshold: AnonymityThreshold;
   readonly configuredWeights: PerspectiveWeights;
   readonly scaleLabels: ScaleLabels | null;
+  readonly benchmarkGroup: string | null;
+  readonly historicalBenchmark: HistoricalBenchmarkSummary | null;
+  readonly activeDepartment: string | null;
+  readonly availableDepartments: readonly string[];
   readonly participationRate: number;
   readonly completedAssignments: number;
   readonly totalAssignments: number;
@@ -152,6 +181,7 @@ export interface IndividualCompetencyMetric {
   readonly band: PerformanceBand | null;
   readonly targetScore: number | null;
   readonly deltaVsTarget: number | null;
+  readonly historicalBenchmark?: CompetencyHistoricalBenchmark | null;
   readonly responseCount: number;
   readonly byRelation: readonly CompetencyRelationScore[];
   readonly behaviorMetrics: readonly BehaviorMetric[];
@@ -211,12 +241,16 @@ export interface IndividualAnalyticsReport {
     readonly id: string;
     readonly name: string;
     readonly email: string;
+    readonly department?: string | null;
+    readonly position?: string | null;
   };
   readonly completedAssignments: number;
   readonly totalAssignments: number;
   readonly scaleMin: number;
   readonly scaleMax: number;
   readonly scaleLabels: ScaleLabels | null;
+  readonly benchmarkGroup: string | null;
+  readonly historicalBenchmark: HistoricalBenchmarkSummary | null;
   readonly anonymityThreshold: AnonymityThreshold;
   readonly anonymityApplied: boolean;
   readonly configuredWeights: PerspectiveWeights;
@@ -249,6 +283,7 @@ export interface AnalyticsEngineInput {
   readonly project: Pick<Project, 'id' | 'name' | 'status'> & {
     readonly weightsJson?: string | null | undefined;
     readonly scaleLabelsJson?: string | null | undefined;
+    readonly benchmarkGroup?: string | null | undefined;
   };
   readonly tenantName: string;
   readonly competencies: readonly Competency[];
@@ -259,11 +294,14 @@ export interface AnalyticsEngineInput {
   readonly users: readonly User[];
   readonly anonymityThreshold?: AnonymityThreshold;
   readonly weights?: PerspectiveWeights;
+  readonly departmentFilter?: string | null | undefined;
+  readonly historicalSamples?: readonly HistoricalCompetencySample[] | undefined;
   readonly generatedAt: number;
 }
 
 const PERSPECTIVE_DIVERGENCE_THRESHOLD = 1.0;
 const JOHARI_DIVERGENCE_THRESHOLD = 1.0;
+export const HISTORICAL_BENCHMARK_MIN_EVALUATEES = 3;
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
@@ -271,6 +309,116 @@ function round2(value: number): number {
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+/** Linear-interpolated percentile (R-7 / PERCENTILE.INC) on an unsorted numeric slice. */
+export function computePercentile(values: readonly number[], p: number): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  if (sorted.length === 1) return sorted[0] ?? null;
+  const clampedP = Math.max(0, Math.min(1, p));
+  const pos = (sorted.length - 1) * clampedP;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  const loVal = sorted.at(lo) ?? 0;
+  const hiVal = sorted.at(hi) ?? loVal;
+  return loVal + (pos - lo) * (hiVal - loVal);
+}
+
+export function classifyFavorabilityZone(
+  score: number | null,
+  min: number,
+  max: number,
+): FavorabilityZone | null {
+  if (score === null) return null;
+  if (score > max) return 'ABOVE_ZONE';
+  if (score < min) return 'BELOW_ZONE';
+  return 'IN_ZONE';
+}
+
+interface HistoricalBenchmarkIndex {
+  readonly benchmarkGroup: string;
+  readonly global: Omit<HistoricalBenchmarkSummary, 'zone'> | null;
+  readonly byCompetencyName: ReadonlyMap<string, Omit<CompetencyHistoricalBenchmark, 'zone'>>;
+}
+
+function buildHistoricalBenchmarkIndex(
+  benchmarkGroup: string | null | undefined,
+  samples: readonly HistoricalCompetencySample[] | undefined,
+): HistoricalBenchmarkIndex | null {
+  const cleanGroup = benchmarkGroup?.trim() ?? '';
+  if (!cleanGroup || !samples || samples.length === 0) return null;
+
+  const byComp = new Map<string, { scores: number[]; projects: Set<string>; evaluatees: Set<string> }>();
+  const evaluateeScores = new Map<string, number[]>();
+  const allProjects = new Set<string>();
+
+  for (const s of samples) {
+    if (!Number.isFinite(s.meanScore)) continue;
+    const compKey = s.normalizedCompetencyName.trim().toLowerCase();
+    const evalKey = `${s.projectKey}:${s.evaluateeKey}`;
+    allProjects.add(s.projectKey);
+
+    const evalList = evaluateeScores.get(evalKey);
+    if (evalList) evalList.push(s.meanScore);
+    else evaluateeScores.set(evalKey, [s.meanScore]);
+
+    const compBucket = byComp.get(compKey);
+    if (compBucket) {
+      compBucket.scores.push(s.meanScore);
+      compBucket.projects.add(s.projectKey);
+      compBucket.evaluatees.add(evalKey);
+    } else {
+      byComp.set(compKey, {
+        scores: [s.meanScore],
+        projects: new Set([s.projectKey]),
+        evaluatees: new Set([evalKey]),
+      });
+    }
+  }
+
+  const globalMeans: number[] = [];
+  for (const vals of evaluateeScores.values()) {
+    const m = computeMean(vals);
+    if (m !== null) globalMeans.push(m);
+  }
+
+  let globalSummary: Omit<HistoricalBenchmarkSummary, 'zone'> | null = null;
+  if (globalMeans.length >= HISTORICAL_BENCHMARK_MIN_EVALUATEES) {
+    const gMean = computeMean(globalMeans);
+    const p25 = computePercentile(globalMeans, 0.25);
+    const p75 = computePercentile(globalMeans, 0.75);
+    if (gMean !== null && p25 !== null && p75 !== null) {
+      globalSummary = {
+        benchmarkGroup: cleanGroup,
+        historicalMean: round2(gMean),
+        favorabilityMin: round2(p25),
+        favorabilityMax: round2(p75),
+        sampleEvaluatees: globalMeans.length,
+        sampleProjects: allProjects.size,
+      };
+    }
+  }
+
+  const byCompetencyName = new Map<string, Omit<CompetencyHistoricalBenchmark, 'zone'>>();
+  for (const [compKey, bucket] of byComp.entries()) {
+    if (bucket.evaluatees.size < HISTORICAL_BENCHMARK_MIN_EVALUATEES) continue;
+    const cMean = computeMean(bucket.scores);
+    const p25 = computePercentile(bucket.scores, 0.25);
+    const p75 = computePercentile(bucket.scores, 0.75);
+    if (cMean !== null && p25 !== null && p75 !== null) {
+      byCompetencyName.set(compKey, {
+        historicalMean: round2(cMean),
+        favorabilityMin: round2(p25),
+        favorabilityMax: round2(p75),
+        sampleEvaluatees: bucket.evaluatees.size,
+        sampleProjects: bucket.projects.size,
+      });
+    }
+  }
+
+  if (!globalSummary && byCompetencyName.size === 0) return null;
+  return { benchmarkGroup: cleanGroup, global: globalSummary, byCompetencyName };
 }
 
 export function computeMean(values: readonly number[]): number | null {
@@ -656,12 +804,40 @@ function collectEvaluateeRatingStats(
 /**
  * Pure organizational psychometric report computation (project-wide KPIs, competencies & heatmap).
  * Strictly excludes `SELF` from organizational benchmarks and third-party competency scores.
+ * Supports optional department slicing and anonymous historical benchmark (P25-P75).
  */
 export function computeOrganizationalReport(input: AnalyticsEngineInput): ProjectAnalyticsReport {
   const anonymityThreshold: AnonymityThreshold = input.anonymityThreshold ?? 3;
-  const ctx = buildContext(input);
+  const userMapAll = new Map(input.users.map((u) => [u.id, u]));
 
-  const totalAssignments = input.assignments.length;
+  const deptSet = new Set<string>();
+  for (const a of input.assignments) {
+    const dept = userMapAll.get(a.evaluateeId)?.department?.trim();
+    if (dept) deptSet.add(dept);
+  }
+  const availableDepartments = [...deptSet].sort((a, b) => a.localeCompare(b, 'es'));
+
+  const rawDeptFilter = input.departmentFilter?.trim() ?? '';
+  const activeDepartment = rawDeptFilter.length > 0 ? rawDeptFilter : null;
+  const normalizedDeptFilter = activeDepartment ? activeDepartment.toLowerCase() : null;
+
+  const filteredAssignments = normalizedDeptFilter
+    ? input.assignments.filter(
+        (a) =>
+          (userMapAll.get(a.evaluateeId)?.department?.trim().toLowerCase() ?? '') === normalizedDeptFilter,
+      )
+    : input.assignments;
+
+  const effectiveInput: AnalyticsEngineInput = normalizedDeptFilter
+    ? { ...input, assignments: filteredAssignments }
+    : input;
+
+  const ctx = buildContext(effectiveInput);
+  const rawBenchmarkGroup = input.project.benchmarkGroup?.trim() ?? '';
+  const benchmarkGroup = rawBenchmarkGroup.length > 0 ? rawBenchmarkGroup : null;
+  const histIndex = buildHistoricalBenchmarkIndex(benchmarkGroup, input.historicalSamples);
+
+  const totalAssignments = filteredAssignments.length;
   const completedAssignments = ctx.completedAssignments.length;
   const participationRate =
     totalAssignments > 0 ? round1((completedAssignments / totalAssignments) * 100) : 0;
@@ -676,16 +852,24 @@ export function computeOrganizationalReport(input: AnalyticsEngineInput): Projec
     const rawMean = computeMean(values);
     const rawStdDev = computePopulationStdDev(values, rawMean ?? undefined);
     if (rawStdDev !== null) orgCompetencyStdDevs.push(rawStdDev);
+    const roundedMean = rawMean !== null ? round2(rawMean) : null;
+    const compHist = histIndex?.byCompetencyName.get(comp.name.trim().toLowerCase()) ?? null;
     return {
       competencyId: comp.id,
       name: comp.name,
       description: comp.description,
       displayOrder: comp.displayOrder,
-      mean: rawMean !== null ? round2(rawMean) : null,
+      mean: roundedMean,
       stdDev: rawStdDev !== null ? round2(rawStdDev) : null,
       consensusLevel: classifyConsensus(rawStdDev),
       band: classifyBand(rawMean, ctx.scaleMin, ctx.scaleMax),
       responseCount: values.length,
+      historicalBenchmark: compHist
+        ? {
+            ...compHist,
+            zone: classifyFavorabilityZone(roundedMean, compHist.favorabilityMin, compHist.favorabilityMax),
+          }
+        : null,
     };
   });
 
@@ -728,7 +912,7 @@ export function computeOrganizationalReport(input: AnalyticsEngineInput): Projec
     }
   }
 
-  const allEvaluateeIds = new Set<string>(input.assignments.map((a) => a.evaluateeId));
+  const allEvaluateeIds = new Set<string>(filteredAssignments.map((a) => a.evaluateeId));
 
   const heatmapRows: HeatmapRow[] = [];
   let evaluatedCount = 0;
@@ -771,6 +955,8 @@ export function computeOrganizationalReport(input: AnalyticsEngineInput): Projec
       evaluateeId,
       name: user?.name ?? 'Colaborador',
       email: user?.email ?? '',
+      department: user?.department ?? null,
+      position: user?.position ?? null,
       completedCount: completedList.length,
       pendingCount,
       overallMean,
@@ -795,6 +981,17 @@ export function computeOrganizationalReport(input: AnalyticsEngineInput): Projec
     return a.name.localeCompare(b.name);
   });
 
+  const historicalBenchmark: HistoricalBenchmarkSummary | null = histIndex?.global
+    ? {
+        ...histIndex.global,
+        zone: classifyFavorabilityZone(
+          orgOverallMean,
+          histIndex.global.favorabilityMin,
+          histIndex.global.favorabilityMax,
+        ),
+      }
+    : null;
+
   return {
     projectId: input.project.id,
     projectName: input.project.name,
@@ -804,6 +1001,10 @@ export function computeOrganizationalReport(input: AnalyticsEngineInput): Projec
     anonymityThreshold,
     configuredWeights: ctx.configuredWeights,
     scaleLabels: ctx.scaleLabels,
+    benchmarkGroup,
+    historicalBenchmark,
+    activeDepartment,
+    availableDepartments,
     participationRate,
     completedAssignments,
     totalAssignments,
@@ -901,10 +1102,16 @@ function applyKAnonymity(
  */
 export function computeIndividualReport(
   input: AnalyticsEngineInput,
-  evaluatee: Pick<User, 'id' | 'name' | 'email'>,
+  evaluatee: Pick<User, 'id' | 'name' | 'email'> & {
+    readonly department?: string | null | undefined;
+    readonly position?: string | null | undefined;
+  },
 ): IndividualAnalyticsReport {
   const anonymityThreshold: AnonymityThreshold = input.anonymityThreshold ?? 3;
   const ctx = buildContext(input);
+  const rawBenchmarkGroup = input.project.benchmarkGroup?.trim() ?? '';
+  const benchmarkGroup = rawBenchmarkGroup.length > 0 ? rawBenchmarkGroup : null;
+  const histIndex = buildHistoricalBenchmarkIndex(benchmarkGroup, input.historicalSamples);
 
   const orgRawMean = computeMean(ctx.orgRatingValues);
   const evaluateeAllAssignments = input.assignments.filter((a) => a.evaluateeId === evaluatee.id);
@@ -1152,6 +1359,9 @@ export function computeIndividualReport(
       });
     }
 
+    const compHist = histIndex?.byCompetencyName.get(comp.name.trim().toLowerCase()) ?? null;
+    const roundedPrimaryComp = primaryCompScore !== null ? round2(primaryCompScore) : null;
+
     return {
       competencyId: comp.id,
       name: comp.name,
@@ -1170,6 +1380,16 @@ export function computeIndividualReport(
       band: classifyBand(primaryCompScore, ctx.scaleMin, ctx.scaleMax),
       targetScore: compTargetScore,
       deltaVsTarget: compDeltaVsTarget,
+      historicalBenchmark: compHist
+        ? {
+            ...compHist,
+            zone: classifyFavorabilityZone(
+              roundedPrimaryComp,
+              compHist.favorabilityMin,
+              compHist.favorabilityMax,
+            ),
+          }
+        : null,
       responseCount: compOthersValues.length,
       byRelation,
       behaviorMetrics: compBehaviorMetrics,
@@ -1363,6 +1583,18 @@ export function computeIndividualReport(
   const roundedSelf = selfRawMean !== null ? round2(selfRawMean) : null;
   const selfVsOthersDelta =
     selfRawMean !== null && primaryScore !== null ? round2(selfRawMean - primaryScore) : null;
+  const roundedPrimary = primaryScore !== null ? round2(primaryScore) : null;
+
+  const historicalBenchmark: HistoricalBenchmarkSummary | null = histIndex?.global
+    ? {
+        ...histIndex.global,
+        zone: classifyFavorabilityZone(
+          roundedPrimary,
+          histIndex.global.favorabilityMin,
+          histIndex.global.favorabilityMax,
+        ),
+      }
+    : null;
 
   return {
     projectId: input.project.id,
@@ -1373,12 +1605,16 @@ export function computeIndividualReport(
       id: evaluatee.id,
       name: evaluatee.name,
       email: evaluatee.email,
+      department: evaluatee.department ?? null,
+      position: evaluatee.position ?? null,
     },
     completedAssignments: completedForEvaluatee.length,
     totalAssignments: evaluateeAllAssignments.length,
     scaleMin: ctx.scaleMin,
     scaleMax: ctx.scaleMax,
     scaleLabels: ctx.scaleLabels,
+    benchmarkGroup,
+    historicalBenchmark,
     anonymityThreshold,
     anonymityApplied,
     configuredWeights: weightResolution.configuredWeights,

@@ -21,6 +21,7 @@ function toSession(row: typeof sessions.$inferSelect): Session {
     expiresAt: row.expiresAt,
     revokedAt: row.revokedAt,
     userAgent: row.userAgent,
+    activeTenantId: row.activeTenantId,
     createdAt: row.createdAt,
   };
 }
@@ -82,12 +83,26 @@ export class D1SessionRepository implements ISessionRepository {
       expiresAt: input.expiresAt,
       revokedAt: null,
       userAgent: input.userAgent ?? null,
+      activeTenantId: input.activeTenantId ?? null,
       createdAt: input.now,
     };
     const rows = await this.db.insert(sessions).values(record).returning();
     const created = rows[0];
     if (!created) throw new Error('Failed to create session');
     return toSession(created);
+  }
+
+  async updateActiveTenant(
+    homeTenantId: string,
+    sessionId: string,
+    activeTenantId: string | null,
+  ): Promise<Session | null> {
+    const rows = await this.db
+      .update(sessions)
+      .set({ activeTenantId })
+      .where(and(eq(sessions.tenantId, homeTenantId), eq(sessions.id, sessionId), isNull(sessions.revokedAt)))
+      .returning();
+    return rows[0] ? toSession(rows[0]) : null;
   }
 
   async revoke(tenantId: string, id: string, revokedAt: number): Promise<boolean> {

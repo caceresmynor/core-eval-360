@@ -1,6 +1,10 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
-import type { CreateUserRecord, IUserRepository } from '../../../../domain/ports/repositories';
+import type {
+  CreateUserRecord,
+  IUserRepository,
+  UpdateUserProfileRecord,
+} from '../../../../domain/ports/repositories';
 import type { User } from '../../../../shared/entities';
 import type { UserRole } from '../../../../shared/types';
 import type { D1Drizzle } from '../client';
@@ -16,6 +20,13 @@ function toUser(row: typeof users.$inferSelect): User {
     role: row.role as UserRole,
     passwordHash: row.passwordHash,
     isActive: row.isActive === 1,
+    isSuperadmin: row.isSuperadmin === 1,
+    whatsappOnly: row.whatsappOnly === 1,
+    department: row.department,
+    position: row.position,
+    employeeCode: row.employeeCode,
+    gender: row.gender,
+    hireDate: row.hireDate,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -82,6 +93,13 @@ export class D1UserRepository implements IUserRepository {
       role: input.role,
       passwordHash: input.passwordHash ?? null,
       isActive: input.isActive === false ? 0 : 1,
+      isSuperadmin: input.isSuperadmin === true ? 1 : 0,
+      whatsappOnly: input.whatsappOnly === true ? 1 : 0,
+      department: input.department ?? null,
+      position: input.position ?? null,
+      employeeCode: input.employeeCode ?? null,
+      gender: input.gender ?? null,
+      hireDate: input.hireDate ?? null,
       createdAt: input.now,
       updatedAt: input.now,
     };
@@ -104,6 +122,40 @@ export class D1UserRepository implements IUserRepository {
     const rows = await this.db
       .update(users)
       .set({ phone, updatedAt: now })
+      .where(and(eq(users.tenantId, tenantId), eq(users.id, id)))
+      .returning();
+    return rows[0] ? toUser(rows[0]) : null;
+  }
+
+  async updateProfile(tenantId: string, id: string, input: UpdateUserProfileRecord): Promise<User | null> {
+    const patch: Partial<typeof users.$inferInsert> = {
+      updatedAt: input.now,
+    };
+    if (input.phone !== undefined) patch.phone = input.phone;
+    if (input.whatsappOnly !== undefined) patch.whatsappOnly = input.whatsappOnly ? 1 : 0;
+    if (input.department !== undefined) patch.department = input.department;
+    if (input.position !== undefined) patch.position = input.position;
+    if (input.employeeCode !== undefined) patch.employeeCode = input.employeeCode;
+    if (input.gender !== undefined) patch.gender = input.gender;
+    if (input.hireDate !== undefined) patch.hireDate = input.hireDate;
+
+    const rows = await this.db
+      .update(users)
+      .set(patch)
+      .where(and(eq(users.tenantId, tenantId), eq(users.id, id)))
+      .returning();
+    return rows[0] ? toUser(rows[0]) : null;
+  }
+
+  async setSuperadmin(
+    tenantId: string,
+    id: string,
+    isSuperadmin: boolean,
+    now: number,
+  ): Promise<User | null> {
+    const rows = await this.db
+      .update(users)
+      .set({ isSuperadmin: isSuperadmin ? 1 : 0, updatedAt: now })
       .where(and(eq(users.tenantId, tenantId), eq(users.id, id)))
       .returning();
     return rows[0] ? toUser(rows[0]) : null;

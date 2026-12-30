@@ -7,6 +7,7 @@ import type {
   IAssignmentRepository,
   IAuditLogRepository,
   IBehaviorRepository,
+  IBenchmarkRepository,
   ICompetencyRepository,
   IHealthProbe,
   IMagicLinkRepository,
@@ -20,6 +21,7 @@ import type { ISpreadsheetReader, ISpreadsheetWriter } from '../domain/ports/spr
 import { AdminProjectService } from '../domain/services/admin-project-service';
 import { AuthService } from '../domain/services/auth-service';
 import { BrandingService } from '../domain/services/branding-service';
+import { ConsultancyService } from '../domain/services/consultancy-service';
 import { EvaluationService } from '../domain/services/evaluation-service';
 import { ExportService } from '../domain/services/export-service';
 import { ImportService } from '../domain/services/import-service';
@@ -33,6 +35,7 @@ import {
   D1AssignmentRepository,
   D1AuditLogRepository,
   D1BehaviorRepository,
+  D1BenchmarkRepository,
   D1CompetencyRepository,
   D1MagicLinkRepository,
   D1ProjectRepository,
@@ -59,6 +62,7 @@ export interface Repositories {
   readonly sessions: ISessionRepository;
   readonly magicLinks: IMagicLinkRepository;
   readonly auditLogs: IAuditLogRepository;
+  readonly benchmarks: IBenchmarkRepository;
 }
 
 export interface PersistenceContainer {
@@ -69,6 +73,7 @@ export interface PersistenceContainer {
   readonly adminProjectService: AdminProjectService;
   readonly questionnaireService: QuestionnaireService;
   readonly brandingService: BrandingService;
+  readonly consultancyService: ConsultancyService;
   readonly importService: ImportService;
   readonly exportService: ExportService;
   readonly reportService: ReportService;
@@ -134,6 +139,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
     sessions: new D1SessionRepository(db),
     magicLinks: new D1MagicLinkRepository(db),
     auditLogs: new D1AuditLogRepository(db),
+    benchmarks: new D1BenchmarkRepository(db),
   };
 
   const seedService = new SeedService({
@@ -224,6 +230,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
     assignments: repositories.assignments,
     answers: repositories.answers,
     users: repositories.users,
+    benchmarks: repositories.benchmarks,
     auditLogs: repositories.auditLogs,
     clock,
     idGenerator,
@@ -247,6 +254,20 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
     idGenerator,
   });
 
+  const consultancyService = new ConsultancyService({
+    tenants: repositories.tenants,
+    users: repositories.users,
+    projects: repositories.projects,
+    competencies: repositories.competencies,
+    behaviors: repositories.behaviors,
+    questions: repositories.questions,
+    assignments: repositories.assignments,
+    sessions: repositories.sessions,
+    auditLogs: repositories.auditLogs,
+    clock,
+    idGenerator,
+  });
+
   return {
     healthProbe,
     crypto,
@@ -261,6 +282,7 @@ export function createContainer(config: AppConfig, options: ContainerOptions = {
       adminProjectService,
       questionnaireService,
       brandingService,
+      consultancyService,
       importService,
       exportService,
       reportService,

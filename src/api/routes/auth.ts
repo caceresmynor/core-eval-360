@@ -93,6 +93,7 @@ export function authRoutes() {
             name: result.user.name,
             email: result.user.email,
             role: result.user.role,
+            isSuperadmin: result.user.isSuperadmin === true,
           },
           tenant: {
             id: result.tenant.id,
@@ -101,6 +102,9 @@ export function authRoutes() {
             brandingJson: result.tenant.brandingJson,
             branding: resolveTenantBranding(result.tenant.name, result.tenant.brandingJson),
           },
+          isSuperadmin: result.user.isSuperadmin === true,
+          activeTenantId: result.tenant.id,
+          activeTenantName: result.tenant.name,
         },
         c.var.requestId,
       ),
@@ -127,6 +131,7 @@ export function authRoutes() {
             name: result.user.name,
             email: result.user.email,
             role: result.user.role,
+            isSuperadmin: result.user.isSuperadmin === true,
           },
           tenant: {
             id: result.tenant.id,
@@ -135,6 +140,9 @@ export function authRoutes() {
             brandingJson: result.tenant.brandingJson,
             branding: resolveTenantBranding(result.tenant.name, result.tenant.brandingJson),
           },
+          isSuperadmin: result.user.isSuperadmin === true,
+          activeTenantId: result.tenant.id,
+          activeTenantName: result.tenant.name,
         },
         c.var.requestId,
       ),
@@ -143,10 +151,10 @@ export function authRoutes() {
   });
 
   router.post('/auth/logout', requireAuth(), async (c) => {
-    const { user, session, tenantId } = getVerifiedAuth(c);
+    const { user, session } = getVerifiedAuth(c);
     const { authService } = requirePersistence(c);
 
-    await authService.logout(tenantId, session.id, user.id, c.var.requestId);
+    await authService.logout(session.tenantId, session.id, user.id, c.var.requestId);
     clearSessionCookie(c);
 
     return c.json(successEnvelope({ loggedOut: true }, c.var.requestId), 200);
@@ -162,6 +170,7 @@ export function authRoutes() {
             name: user.name,
             email: user.email,
             role: user.role,
+            isSuperadmin: user.isSuperadmin === true,
           },
           tenant: {
             id: tenant.id,
@@ -170,6 +179,9 @@ export function authRoutes() {
             brandingJson: tenant.brandingJson,
             branding: resolveTenantBranding(tenant.name, tenant.brandingJson),
           },
+          isSuperadmin: user.isSuperadmin === true,
+          activeTenantId: tenant.id,
+          activeTenantName: tenant.name,
         },
         c.var.requestId,
       ),

@@ -105,6 +105,7 @@ export interface CreateProjectCommand {
   readonly loadStandardTemplate?: boolean | undefined;
   readonly weights?: PerspectiveWeights | undefined;
   readonly scaleLabels?: ScaleLabels | null | undefined;
+  readonly benchmarkGroup?: string | null | undefined;
 }
 
 export interface CreateProjectResult {
@@ -138,6 +139,7 @@ export interface UpdateProjectCommand {
   readonly status?: ProjectStatus | undefined;
   readonly weights?: PerspectiveWeights | undefined;
   readonly scaleLabels?: ScaleLabels | null | undefined;
+  readonly benchmarkGroup?: string | null | undefined;
 }
 
 export interface CreateCompetencyCommand {
@@ -314,6 +316,9 @@ export class QuestionnaireService {
     const description =
       input.description === undefined || input.description === null ? null : input.description.trim() || null;
 
+    const rawBenchmarkGroup = input.benchmarkGroup?.trim() ?? '';
+    const benchmarkGroup = rawBenchmarkGroup.length > 0 ? rawBenchmarkGroup : null;
+
     const project = await this.deps.projects.create({
       id: this.deps.idGenerator.newId(),
       tenantId,
@@ -322,6 +327,7 @@ export class QuestionnaireService {
       status,
       weightsJson,
       scaleLabelsJson,
+      benchmarkGroup,
       now,
     });
 
@@ -411,6 +417,7 @@ export class QuestionnaireService {
       status,
       weightsJson: source.weightsJson,
       scaleLabelsJson: source.scaleLabelsJson,
+      benchmarkGroup: source.benchmarkGroup ?? null,
       now,
     });
 
@@ -550,6 +557,13 @@ export class QuestionnaireService {
     const nextScaleLabelsJson =
       input.scaleLabels !== undefined ? serializeProjectScaleLabels(input.scaleLabels) : undefined;
 
+    const nextBenchmarkGroup =
+      input.benchmarkGroup === undefined
+        ? undefined
+        : input.benchmarkGroup === null
+          ? null
+          : input.benchmarkGroup.trim() || null;
+
     const now = this.deps.clock.now();
     const updated = await this.deps.projects.update(tenantId, existing.id, {
       ...(nextName !== undefined ? { name: nextName } : {}),
@@ -557,6 +571,7 @@ export class QuestionnaireService {
       ...(input.status !== undefined ? { status: input.status } : {}),
       ...(nextWeightsJson !== undefined ? { weightsJson: nextWeightsJson } : {}),
       ...(nextScaleLabelsJson !== undefined ? { scaleLabelsJson: nextScaleLabelsJson } : {}),
+      ...(nextBenchmarkGroup !== undefined ? { benchmarkGroup: nextBenchmarkGroup } : {}),
       now,
     });
 
@@ -580,6 +595,7 @@ export class QuestionnaireService {
         descriptionUpdated: nextDescription !== undefined,
         weightsUpdated: nextWeightsJson !== undefined,
         scaleLabelsUpdated: nextScaleLabelsJson !== undefined,
+        benchmarkGroupUpdated: nextBenchmarkGroup !== undefined,
         ...(nextWeightsJson !== undefined ? { weights: resolvedProject.weights } : {}),
       }),
       requestId: requestId ?? null,

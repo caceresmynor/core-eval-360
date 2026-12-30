@@ -54,6 +54,7 @@ export interface AdminProjectSummary {
   readonly status: ProjectStatus;
   readonly weights: PerspectiveWeights;
   readonly scaleLabels: ScaleLabels | null;
+  readonly benchmarkGroup: string | null;
   readonly startsAt: number | null;
   readonly endsAt: number | null;
   readonly createdAt: number;
@@ -67,6 +68,9 @@ export interface AdminAssignmentItem {
     readonly name: string;
     readonly email: string;
     readonly phone: string | null;
+    readonly whatsappOnly: boolean;
+    readonly department: string | null;
+    readonly position: string | null;
     readonly role: UserRole;
   };
   readonly evaluatee: {
@@ -74,6 +78,9 @@ export interface AdminAssignmentItem {
     readonly name: string;
     readonly email: string;
     readonly phone: string | null;
+    readonly whatsappOnly: boolean;
+    readonly department: string | null;
+    readonly position: string | null;
     readonly role: UserRole;
   };
   readonly relationship: AssignmentRelationship;
@@ -86,6 +93,8 @@ export interface AdminPendingEvaluatorSummary {
   readonly evaluatorName: string;
   readonly evaluatorEmail: string;
   readonly evaluatorPhone: string | null;
+  readonly whatsappOnly: boolean;
+  readonly department: string | null;
   readonly pendingCount: number;
 }
 
@@ -99,6 +108,7 @@ export interface IssuedMagicLinkItem {
   readonly evaluatorName: string;
   readonly evaluatorEmail: string;
   readonly evaluatorPhone: string | null;
+  readonly whatsappOnly: boolean;
   readonly pendingAssignments: number;
   readonly pendingCount: number;
   readonly emailStatus?: MailDeliveryStatus;
@@ -116,6 +126,7 @@ export interface IssueProjectMagicLinksResult {
   readonly sentCount: number;
   readonly previewCount: number;
   readonly failedCount: number;
+  readonly skippedWhatsappOnlyCount: number;
   readonly mode: 'preview' | 'resend';
   readonly links?: readonly IssuedMagicLinkItem[];
 }
@@ -132,7 +143,7 @@ function computeMetrics(total: number, completed: number): ProjectMetrics {
 }
 
 /**
- * Pure domain service for the Admin Project & Multi-Channel Distribution Panel (BACK-03, DIST-01).
+ * Pure domain service for the Admin Project & Multi-Channel Distribution Panel (BACK-03, DIST-01, CONSULT-01).
  * Every operation is strictly scoped to `tenantId`.
  */
 export class AdminProjectService {
@@ -165,6 +176,7 @@ export class AdminProjectService {
         status: p.status,
         weights: resolveProjectWeights(p.weightsJson),
         scaleLabels: resolveProjectScaleLabels(p.scaleLabelsJson),
+        benchmarkGroup: p.benchmarkGroup ?? null,
         startsAt: p.startsAt,
         endsAt: p.endsAt,
         createdAt: p.createdAt,
@@ -193,6 +205,8 @@ export class AdminProjectService {
         evaluatorName: string;
         evaluatorEmail: string;
         evaluatorPhone: string | null;
+        whatsappOnly: boolean;
+        department: string | null;
         pendingCount: number;
       }
     >();
@@ -210,6 +224,9 @@ export class AdminProjectService {
           name: evaluator.name,
           email: evaluator.email,
           phone: evaluator.phone,
+          whatsappOnly: evaluator.whatsappOnly === true,
+          department: evaluator.department ?? null,
+          position: evaluator.position ?? null,
           role: evaluator.role,
         },
         evaluatee: {
@@ -217,6 +234,9 @@ export class AdminProjectService {
           name: evaluatee.name,
           email: evaluatee.email,
           phone: evaluatee.phone,
+          whatsappOnly: evaluatee.whatsappOnly === true,
+          department: evaluatee.department ?? null,
+          position: evaluatee.position ?? null,
           role: evaluatee.role,
         },
         relationship: asgn.relationship,
@@ -234,6 +254,8 @@ export class AdminProjectService {
             evaluatorName: evaluator.name,
             evaluatorEmail: evaluator.email,
             evaluatorPhone: evaluator.phone,
+            whatsappOnly: evaluator.whatsappOnly === true,
+            department: evaluator.department ?? null,
             pendingCount: 1,
           });
         }
@@ -251,6 +273,7 @@ export class AdminProjectService {
       status: project.status,
       weights: resolveProjectWeights(project.weightsJson),
       scaleLabels: resolveProjectScaleLabels(project.scaleLabelsJson),
+      benchmarkGroup: project.benchmarkGroup ?? null,
       startsAt: project.startsAt,
       endsAt: project.endsAt,
       createdAt: project.createdAt,
@@ -266,6 +289,7 @@ export class AdminProjectService {
     projectId: string,
     options: {
       readonly evaluatorId?: string | undefined;
+      readonly evaluatorIds?: readonly string[] | undefined;
       readonly channel?: DistributionChannel | undefined;
       readonly isReminder?: boolean | undefined;
       readonly baseUrl: string;
@@ -283,12 +307,16 @@ export class AdminProjectService {
       throw new NotFoundError('El proyecto solicitado no existe.');
     }
 
+    const selectedIdSet =
+      options.evaluatorIds && options.evaluatorIds.length > 0 ? new Set(options.evaluatorIds) : null;
+
     const projectAssignments = await this.deps.assignments.listByProject(tenantId, project.id);
     const pendingByEvaluator = new Map<string, number>();
 
     for (const asgn of projectAssignments) {
       if (asgn.status !== 'PENDING') continue;
       if (options.evaluatorId && asgn.evaluatorId !== options.evaluatorId) continue;
+      if (selectedIdSet && !selectedIdSet.has(asgn.evaluatorId)) continue;
       pendingByEvaluator.set(asgn.evaluatorId, (pendingByEvaluator.get(asgn.evaluatorId) ?? 0) + 1);
     }
 
@@ -311,12 +339,30 @@ export class AdminProjectService {
     const sendEmail = channel === 'email' || channel === 'both';
     const buildWhatsapp = channel === 'whatsapp' || channel === 'both';
 
+    if (options.evaluatorId && channel === 'email') {
+      const singleTarget = activeEvaluators.find((e) => e.id === options.evaluatorId);
+      if (singleTarget?.whatsappOnly === true) {
+        throw new ValidationError(
+          'Este evaluador es Solo-WhatsApp y no tiene correo corporativo. Usa WhatsApp o Copiar enlace.',
+        );
+      }
+    }
+
     const issuedLinks: IssuedMagicLinkItem[] = [];
     let sentCount = 0;
     let previewCount = 0;
     let failedCount = 0;
+    let skippedWhatsappOnlyCount = 0;
 
     for (const evaluator of activeEvaluators) {
+      const isWhatsappOnly = evaluator.whatsappOnly === true;
+
+      // Bulk/selective email-only reminders automatically skip WhatsApp-only evaluators.
+      if (isWhatsappOnly && sendEmail && !buildWhatsapp) {
+        skippedWhatsappOnlyCount += 1;
+        continue;
+      }
+
       const rawToken = this.deps.crypto.generateToken();
       const tokenHash = await this.deps.crypto.sha256Hex(rawToken);
       const tokenId = this.deps.idGenerator.newId();
@@ -341,7 +387,9 @@ export class AdminProjectService {
       const branding = resolveTenantBranding(tenant.name, tenant.brandingJson);
       const paletteHex = getBrandPaletteHex(branding.themePalette);
 
-      if (sendEmail) {
+      if (sendEmail && isWhatsappOnly) {
+        skippedWhatsappOnlyCount += 1;
+      } else if (sendEmail) {
         const dispatch = await this.deps.mailer.sendMagicLink({
           toEmail: evaluator.email,
           toName: evaluator.name,
@@ -385,6 +433,7 @@ export class AdminProjectService {
         evaluatorName: evaluator.name,
         evaluatorEmail: evaluator.email,
         evaluatorPhone: evaluator.phone,
+        whatsappOnly: isWhatsappOnly,
         pendingAssignments: pendingCount,
         pendingCount,
         ...(emailStatus !== undefined ? { emailStatus } : {}),
@@ -409,7 +458,9 @@ export class AdminProjectService {
         sentCount,
         previewCount,
         failedCount,
+        skippedWhatsappOnlyCount,
         scopedEvaluator: Boolean(options.evaluatorId),
+        selectiveCount: selectedIdSet ? selectedIdSet.size : null,
         mode: this.deps.emailMode,
       }),
       requestId: options.requestId ?? null,
@@ -426,6 +477,7 @@ export class AdminProjectService {
       sentCount,
       previewCount,
       failedCount,
+      skippedWhatsappOnlyCount,
       mode: this.deps.emailMode,
       ...(includeLinks ? { links: issuedLinks } : {}),
     };

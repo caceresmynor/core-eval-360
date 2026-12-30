@@ -258,10 +258,18 @@ export class AuthService {
     const user = await this.deps.users.findById(session.tenantId, session.userId);
     if (!user?.isActive) return null;
 
-    const tenant = await this.deps.tenants.findById(user.tenantId);
-    if (!tenant) return null;
+    const homeTenant = await this.deps.tenants.findById(user.tenantId);
+    if (!homeTenant) return null;
 
-    return { session, user, tenant };
+    let effectiveTenant = homeTenant;
+    if (user.isSuperadmin === true && session.activeTenantId && session.activeTenantId !== user.tenantId) {
+      const switched = await this.deps.tenants.findById(session.activeTenantId);
+      if (switched) {
+        effectiveTenant = switched;
+      }
+    }
+
+    return { session, user, tenant: effectiveTenant };
   }
 
   async logout(tenantId: string, sessionId: string, actorUserId: string, requestId?: string): Promise<void> {
@@ -285,7 +293,7 @@ export class AuthService {
     if (!tenant) return [];
     const users = await this.deps.users.listByTenant(tenant.id);
     return users
-      .filter((u) => u.isActive)
+      .filter((u) => u.isActive && u.whatsappOnly !== true)
       .map((u) => ({
         id: u.id,
         name: u.name,

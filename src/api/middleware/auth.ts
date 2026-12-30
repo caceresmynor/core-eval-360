@@ -105,7 +105,7 @@ export const requireAuth = () =>
     c.set('authUser', auth.user);
     c.set('authSession', auth.session);
     c.set('authTenant', auth.tenant);
-    c.set('tenantId', auth.user.tenantId);
+    c.set('tenantId', auth.tenant.id);
 
     await next();
   });
@@ -124,3 +124,16 @@ export const requireRole = (...allowedRoles: readonly UserRole[]) => {
     await next();
   });
 };
+
+/**
+ * Strict SuperAdmin guard for Multi-Company Consultancy endpoints (`/api/consultancy/*`).
+ * Regular tenant `ADMIN` accounts always receive 403 Forbidden.
+ */
+export const requireSuperadmin = () =>
+  defineMiddleware<AppEnv>(async (c, next) => {
+    const { user } = getVerifiedAuth(c);
+    if (user.isSuperadmin !== true) {
+      throw new ForbiddenError('Este recurso requiere permisos de SuperAdmin de Consultora.');
+    }
+    await next();
+  });

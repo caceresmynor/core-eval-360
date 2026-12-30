@@ -15,6 +15,7 @@ import { requestLogger } from './middleware/request-logger';
 import { securityHeaders } from './middleware/security-headers';
 import { adminProjectRoutes } from './routes/admin-projects';
 import { authRoutes } from './routes/auth';
+import { consultancyRoutes } from './routes/consultancy';
 import { devSeedRoutes } from './routes/dev-seed';
 import { evaluationRoutes } from './routes/evaluations';
 import { healthRoutes } from './routes/health';
@@ -64,6 +65,7 @@ export function createApp(deps: AppDependencies = {}) {
   app.route(API_PREFIX, authRoutes());
   app.route(API_PREFIX, evaluationRoutes());
   app.route(API_PREFIX, adminProjectRoutes());
+  app.route(API_PREFIX, consultancyRoutes());
   app.route(API_PREFIX, importRoutes());
 
   app.onError(createErrorHandler(fallbackLogger));

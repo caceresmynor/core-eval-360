@@ -6,6 +6,7 @@ import type {
   IAssignmentRepository,
   IAuditLogRepository,
   IBehaviorRepository,
+  IBenchmarkRepository,
   ICompetencyRepository,
   IProjectRepository,
   IQuestionRepository,
@@ -29,13 +30,14 @@ export interface ReportServiceDeps {
   readonly assignments: IAssignmentRepository;
   readonly answers: IAnswerRepository;
   readonly users: IUserRepository;
+  readonly benchmarks?: IBenchmarkRepository;
   readonly auditLogs: IAuditLogRepository;
   readonly clock: IClock;
   readonly idGenerator: IIdGenerator;
 }
 
 /**
- * Pure domain service for 360° psychometric organizational and individual reports (REP-01, SCALE-01).
+ * Pure domain service for 360° psychometric organizational and individual reports (REP-01, SCALE-01, CONSULT-01).
  * Strictly isolated by `tenantId` and audited without PII.
  */
 export class ReportService {
@@ -51,16 +53,21 @@ export class ReportService {
     projectId: string,
     anonymityThreshold: AnonymityThreshold,
     requestId?: string,
+    departmentFilter?: string,
   ): Promise<ProjectAnalyticsReport> {
     const project = await this.deps.projects.findById(tenantId, projectId);
     if (!project) {
       throw new NotFoundError('Proyecto no encontrado.');
     }
 
-    const [tenant, competencies, assignments] = await Promise.all([
+    const benchmarkGroup = project.benchmarkGroup?.trim() ?? '';
+    const [tenant, competencies, assignments, historicalSamples] = await Promise.all([
       this.deps.tenants.findById(tenantId),
       this.deps.competencies.listForProject(tenantId, project.id),
       this.deps.assignments.listByProject(tenantId, project.id),
+      benchmarkGroup && this.deps.benchmarks
+        ? this.deps.benchmarks.listSamplesByBenchmarkGroup(benchmarkGroup)
+        : Promise.resolve([]),
     ]);
 
     const competencyIds = competencies.map((c) => c.id);
@@ -90,6 +97,8 @@ export class ReportService {
       answers,
       users,
       anonymityThreshold,
+      departmentFilter: departmentFilter ?? null,
+      historicalSamples,
       generatedAt: now,
     });
 
@@ -103,6 +112,7 @@ export class ReportService {
       metadataJson: JSON.stringify({
         projectId: project.id,
         anonymityThreshold,
+        hasDepartmentFilter: Boolean(departmentFilter?.trim()),
       }),
       requestId: requestId ?? null,
       now,
@@ -131,10 +141,14 @@ export class ReportService {
       throw new NotFoundError('Persona evaluada no encontrada.');
     }
 
-    const [tenant, competencies, assignments] = await Promise.all([
+    const benchmarkGroup = project.benchmarkGroup?.trim() ?? '';
+    const [tenant, competencies, assignments, historicalSamples] = await Promise.all([
       this.deps.tenants.findById(tenantId),
       this.deps.competencies.listForProject(tenantId, project.id),
       this.deps.assignments.listByProject(tenantId, project.id),
+      benchmarkGroup && this.deps.benchmarks
+        ? this.deps.benchmarks.listSamplesByBenchmarkGroup(benchmarkGroup)
+        : Promise.resolve([]),
     ]);
 
     const competencyIds = competencies.map((c) => c.id);
@@ -165,6 +179,7 @@ export class ReportService {
         answers,
         users,
         anonymityThreshold,
+        historicalSamples,
         generatedAt: now,
       },
       evaluatee,

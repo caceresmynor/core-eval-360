@@ -36,6 +36,13 @@ export interface ImportRowInput {
   readonly EvaluatorPhone?: string | undefined;
   readonly EvaluateePhone?: string | undefined;
   readonly RelationType?: string | undefined;
+  readonly Department?: string | undefined;
+  readonly Position?: string | undefined;
+  readonly EvaluateeDepartment?: string | undefined;
+  readonly EvaluateePosition?: string | undefined;
+  readonly EmployeeCode?: string | undefined;
+  readonly Gender?: string | undefined;
+  readonly HireDate?: string | undefined;
 }
 
 export type ImportRowErrorCode =
@@ -71,11 +78,25 @@ export interface ImportExecutionOptions {
   readonly requestId?: string | undefined;
 }
 
+interface UserDemographicsInput {
+  readonly department?: string | null;
+  readonly position?: string | null;
+  readonly employeeCode?: string | null;
+  readonly gender?: string | null;
+  readonly hireDate?: string | null;
+}
+
 // Linear-time patterns (no nested quantifiers -> ReDoS-safe).
 const SIMPLE_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_FORMAT_PATTERN = /^\+?[0-9]{8,15}$/;
 const VALID_ROLES = new Set<string>(USER_ROLES);
 const VALID_IMPORT_RELATIONSHIPS = new Set<string>(['SELF', 'MANAGER', 'PEER', 'DIRECT_REPORT']);
+
+/** Deterministic non-routable internal email for WhatsApp-only users without corporate email. */
+export function buildWhatsappOnlyEmail(normalizedPhone: string): string {
+  const digits = normalizedPhone.replace(/\D+/g, '');
+  return `wa.${digits}@whatsapp.local`;
+}
 
 export function normalizeOptionalPhone(
   raw: string | undefined,
@@ -89,6 +110,12 @@ export function normalizeOptionalPhone(
     return { valid: false, value: null };
   }
   return { valid: true, value: normalized };
+}
+
+function cleanOptionalText(raw: string | undefined, maxLen = 120): string | null {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, maxLen);
 }
 
 function cellToString(cell: SpreadsheetCellValue | undefined): string {
@@ -108,11 +135,11 @@ function slugify(name: string): string {
 }
 
 /**
- * Pure bulk import domain service (BACK-01).
+ * Pure bulk import domain service (BACK-01, DIST-01, METH-01, CONSULT-01).
  * - Validates exact headers on row 1 (throws ValidationError -> HTTP 400).
- * - Uses in-memory Map caches per batch to avoid N+1 queries.
- * - Idempotent across repeated runs (existing assignments increment `assignmentsSkipped`).
- * - Enforces Zero-Trust Multi-Tenant isolation per row without aborting valid rows.
+ * - Supports WhatsApp-only rows (empty email + valid international phone -> `wa.<digits>@whatsapp.local`).
+ * - Supports optional demographic columns (Department, Position, EmployeeCode, Gender, HireDate).
+ * - Uses in-memory Map caches per batch to avoid N+1 queries and remains 100% idempotent.
  */
 export class ImportService {
   private readonly deps: ImportServiceDeps;
@@ -150,24 +177,45 @@ export class ImportService {
       );
     }
 
-    const evaluatorPhoneIdx = normalizedHeaders.indexOf('EvaluatorPhone');
-    const evaluateePhoneIdx = normalizedHeaders.indexOf('EvaluateePhone');
-    const relationTypeIdx = normalizedHeaders.indexOf('RelationType');
+    const optIdx = {
+      evaluatorPhone: normalizedHeaders.indexOf('EvaluatorPhone'),
+      evaluateePhone: normalizedHeaders.indexOf('EvaluateePhone'),
+      relationType: normalizedHeaders.indexOf('RelationType'),
+      department: normalizedHeaders.indexOf('Department'),
+      position: normalizedHeaders.indexOf('Position'),
+      evaluateeDepartment: normalizedHeaders.indexOf('EvaluateeDepartment'),
+      evaluateePosition: normalizedHeaders.indexOf('EvaluateePosition'),
+      employeeCode: normalizedHeaders.indexOf('EmployeeCode'),
+      gender: normalizedHeaders.indexOf('Gender'),
+      hireDate: normalizedHeaders.indexOf('HireDate'),
+    };
+
+    const readOpt = (cells: readonly SpreadsheetCellValue[], index: number): string =>
+      index >= 0 ? cellToString(cells.at(index)) : '';
 
     const dataRows: ImportRowInput[] = [];
     for (let i = 1; i < rawRows.length; i += 1) {
       const cells = rawRows.at(i) ?? [];
       const values = expectedHeaders.map((_, colIndex) => cellToString(cells.at(colIndex)));
-      const evaluatorPhone = evaluatorPhoneIdx >= 0 ? cellToString(cells.at(evaluatorPhoneIdx)) : '';
-      const evaluateePhone = evaluateePhoneIdx >= 0 ? cellToString(cells.at(evaluateePhoneIdx)) : '';
-      const relationType = relationTypeIdx >= 0 ? cellToString(cells.at(relationTypeIdx)) : '';
+      const evaluatorPhone = readOpt(cells, optIdx.evaluatorPhone);
+      const evaluateePhone = readOpt(cells, optIdx.evaluateePhone);
+      const relationType = readOpt(cells, optIdx.relationType);
+      const department = readOpt(cells, optIdx.department);
+      const position = readOpt(cells, optIdx.position);
+      const evaluateeDepartment = readOpt(cells, optIdx.evaluateeDepartment);
+      const evaluateePosition = readOpt(cells, optIdx.evaluateePosition);
+      const employeeCode = readOpt(cells, optIdx.employeeCode);
+      const gender = readOpt(cells, optIdx.gender);
+      const hireDate = readOpt(cells, optIdx.hireDate);
 
       // Ignore completely blank trailing rows
       if (
         values.every((v) => v === '') &&
         evaluatorPhone === '' &&
         evaluateePhone === '' &&
-        relationType === ''
+        relationType === '' &&
+        department === '' &&
+        position === ''
       ) {
         continue;
       }
@@ -184,6 +232,13 @@ export class ImportService {
         ...(evaluatorPhone !== '' ? { EvaluatorPhone: evaluatorPhone } : {}),
         ...(evaluateePhone !== '' ? { EvaluateePhone: evaluateePhone } : {}),
         ...(relationType !== '' ? { RelationType: relationType } : {}),
+        ...(department !== '' ? { Department: department } : {}),
+        ...(position !== '' ? { Position: position } : {}),
+        ...(evaluateeDepartment !== '' ? { EvaluateeDepartment: evaluateeDepartment } : {}),
+        ...(evaluateePosition !== '' ? { EvaluateePosition: evaluateePosition } : {}),
+        ...(employeeCode !== '' ? { EmployeeCode: employeeCode } : {}),
+        ...(gender !== '' ? { Gender: gender } : {}),
+        ...(hireDate !== '' ? { HireDate: hireDate } : {}),
       });
     }
 
@@ -239,9 +294,9 @@ export class ImportService {
       if (!input) continue;
       const rowNum = input.row ?? idx + 2;
 
-      const evaluatorEmail = (input.EvaluatorEmail ?? '').trim().toLowerCase();
+      const rawEvaluatorEmail = (input.EvaluatorEmail ?? '').trim().toLowerCase();
       const evaluatorName = (input.EvaluatorName ?? '').trim();
-      const evaluateeEmail = (input.EvaluateeEmail ?? '').trim().toLowerCase();
+      const rawEvaluateeEmail = (input.EvaluateeEmail ?? '').trim().toLowerCase();
       const evaluateeName = (input.EvaluateeName ?? '').trim();
       const projectName = (input.ProjectName ?? '').trim();
       const tenantName = (input.TenantName ?? '').trim();
@@ -251,7 +306,43 @@ export class ImportService {
       // Granular row validations (never abort the batch)
       const rowErrors: ImportRowError[] = [];
 
-      if (!evaluatorEmail || !SIMPLE_EMAIL_PATTERN.test(evaluatorEmail)) {
+      const evalPhoneCheck = normalizeOptionalPhone(input.EvaluatorPhone);
+      if (!evalPhoneCheck.valid) {
+        rowErrors.push({
+          row: rowNum,
+          field: 'EvaluatorPhone',
+          code: 'INVALID_PHONE',
+          message: 'El teléfono del evaluador debe tener entre 8 y 15 dígitos (con prefijo + opcional).',
+        });
+      }
+
+      const targetPhoneCheck = normalizeOptionalPhone(input.EvaluateePhone);
+      if (!targetPhoneCheck.valid) {
+        rowErrors.push({
+          row: rowNum,
+          field: 'EvaluateePhone',
+          code: 'INVALID_PHONE',
+          message: 'El teléfono del evaluado debe tener entre 8 y 15 dígitos (con prefijo + opcional).',
+        });
+      }
+
+      // WhatsApp-only support: empty email is valid if a valid international phone was supplied.
+      let evaluatorEmail = rawEvaluatorEmail;
+      let evaluatorWhatsappOnly = false;
+      if (!rawEvaluatorEmail) {
+        if (evalPhoneCheck.valid && evalPhoneCheck.value !== null) {
+          evaluatorEmail = buildWhatsappOnlyEmail(evalPhoneCheck.value);
+          evaluatorWhatsappOnly = true;
+        } else {
+          rowErrors.push({
+            row: rowNum,
+            field: 'EvaluatorEmail',
+            code: 'INVALID_EMAIL',
+            message:
+              'El correo del evaluador es obligatorio (o ingresa un EvaluatorPhone válido para acceso Solo-WhatsApp).',
+          });
+        }
+      } else if (!SIMPLE_EMAIL_PATTERN.test(rawEvaluatorEmail)) {
         rowErrors.push({
           row: rowNum,
           field: 'EvaluatorEmail',
@@ -259,6 +350,7 @@ export class ImportService {
           message: 'El correo del evaluador es obligatorio y debe tener formato válido.',
         });
       }
+
       if (!evaluatorName) {
         rowErrors.push({
           row: rowNum,
@@ -267,7 +359,23 @@ export class ImportService {
           message: 'El nombre del evaluador es obligatorio.',
         });
       }
-      if (!evaluateeEmail || !SIMPLE_EMAIL_PATTERN.test(evaluateeEmail)) {
+
+      let evaluateeEmail = rawEvaluateeEmail;
+      let evaluateeWhatsappOnly = false;
+      if (!rawEvaluateeEmail) {
+        if (targetPhoneCheck.valid && targetPhoneCheck.value !== null) {
+          evaluateeEmail = buildWhatsappOnlyEmail(targetPhoneCheck.value);
+          evaluateeWhatsappOnly = true;
+        } else {
+          rowErrors.push({
+            row: rowNum,
+            field: 'EvaluateeEmail',
+            code: 'INVALID_EMAIL',
+            message:
+              'El correo del evaluado es obligatorio (o ingresa un EvaluateePhone válido para registro Solo-WhatsApp).',
+          });
+        }
+      } else if (!SIMPLE_EMAIL_PATTERN.test(rawEvaluateeEmail)) {
         rowErrors.push({
           row: rowNum,
           field: 'EvaluateeEmail',
@@ -275,6 +383,7 @@ export class ImportService {
           message: 'El correo del evaluado es obligatorio y debe tener formato válido.',
         });
       }
+
       if (!evaluateeName) {
         rowErrors.push({
           row: rowNum,
@@ -366,40 +475,35 @@ export class ImportService {
         }
       }
 
-      const evalPhoneCheck = normalizeOptionalPhone(input.EvaluatorPhone);
-      if (!evalPhoneCheck.valid) {
-        rowErrors.push({
-          row: rowNum,
-          field: 'EvaluatorPhone',
-          code: 'INVALID_PHONE',
-          message: 'El teléfono del evaluador debe tener entre 8 y 15 dígitos (con prefijo + opcional).',
-        });
-      }
-
-      const targetPhoneCheck = normalizeOptionalPhone(input.EvaluateePhone);
-      if (!targetPhoneCheck.valid) {
-        rowErrors.push({
-          row: rowNum,
-          field: 'EvaluateePhone',
-          code: 'INVALID_PHONE',
-          message: 'El teléfono del evaluado debe tener entre 8 y 15 dígitos (con prefijo + opcional).',
-        });
-      }
-
       if (rowErrors.length > 0 || !targetTenant) {
         errors.push(...rowErrors);
         continue;
       }
 
       const targetTenantId = targetTenant.id;
+      const evaluateeDemographics: UserDemographicsInput = {
+        department: cleanOptionalText(input.EvaluateeDepartment ?? input.Department, 120),
+        position: cleanOptionalText(input.EvaluateePosition ?? input.Position, 120),
+        employeeCode: cleanOptionalText(input.EmployeeCode, 64),
+        gender: cleanOptionalText(input.Gender, 32),
+        hireDate: cleanOptionalText(input.HireDate, 32),
+      };
+      const evaluatorDemographics: UserDemographicsInput = emailsEqual
+        ? evaluateeDemographics
+        : {
+            department: input.EvaluateeDepartment ? cleanOptionalText(input.Department, 120) : null,
+            position: input.EvaluateePosition ? cleanOptionalText(input.Position, 120) : null,
+          };
 
-      // Resolve evaluator (cache -> global email check -> create / update phone)
+      // Resolve evaluator (cache -> global email check -> create / update phone & profile)
       const evaluatorResult = await this.resolveOrCreateUser(
         targetTenantId,
         evaluatorEmail,
         evaluatorName,
         resolvedRole,
         evalPhoneCheck.value ?? (emailsEqual ? targetPhoneCheck.value : null),
+        evaluatorWhatsappOnly,
+        evaluatorDemographics,
         userCache,
         now,
       );
@@ -423,6 +527,8 @@ export class ImportService {
             evaluateeName,
             'EMPLOYEE',
             targetPhoneCheck.value,
+            evaluateeWhatsappOnly,
+            evaluateeDemographics,
             userCache,
             now,
           );
@@ -529,34 +635,66 @@ export class ImportService {
     name: string,
     role: UserRole,
     phone: string | null,
+    whatsappOnly: boolean,
+    demographics: UserDemographicsInput,
     cache: Map<string, User>,
     now: number,
   ): Promise<{ readonly ok: true; readonly user: User; readonly created: boolean } | { readonly ok: false }> {
+    const applyProfilePatchIfNeeded = async (existing: User): Promise<User> => {
+      const needsPhone = phone !== null && existing.phone !== phone;
+      const needsDept =
+        demographics.department !== undefined &&
+        demographics.department !== null &&
+        existing.department !== demographics.department;
+      const needsPos =
+        demographics.position !== undefined &&
+        demographics.position !== null &&
+        existing.position !== demographics.position;
+      const needsCode =
+        demographics.employeeCode !== undefined &&
+        demographics.employeeCode !== null &&
+        existing.employeeCode !== demographics.employeeCode;
+      const needsGender =
+        demographics.gender !== undefined &&
+        demographics.gender !== null &&
+        existing.gender !== demographics.gender;
+      const needsHire =
+        demographics.hireDate !== undefined &&
+        demographics.hireDate !== null &&
+        existing.hireDate !== demographics.hireDate;
+
+      if (!needsPhone && !needsDept && !needsPos && !needsCode && !needsGender && !needsHire) {
+        return existing;
+      }
+      const updated = await this.deps.users.updateProfile(tenantId, existing.id, {
+        ...(needsPhone ? { phone } : {}),
+        ...(needsDept ? { department: demographics.department } : {}),
+        ...(needsPos ? { position: demographics.position } : {}),
+        ...(needsCode ? { employeeCode: demographics.employeeCode } : {}),
+        ...(needsGender ? { gender: demographics.gender } : {}),
+        ...(needsHire ? { hireDate: demographics.hireDate } : {}),
+        now,
+      });
+      if (updated) {
+        cache.set(email, updated);
+        return updated;
+      }
+      return existing;
+    };
+
     const cached = cache.get(email);
     if (cached) {
       if (cached.tenantId !== tenantId) return { ok: false };
-      if (phone !== null && cached.phone !== phone) {
-        const updated = await this.deps.users.updatePhone(tenantId, cached.id, phone, now);
-        if (updated) {
-          cache.set(email, updated);
-          return { ok: true, user: updated, created: false };
-        }
-      }
-      return { ok: true, user: cached, created: false };
+      const synced = await applyProfilePatchIfNeeded(cached);
+      return { ok: true, user: synced, created: false };
     }
 
     const globalUser = await this.deps.users.findByEmailForAuth(email);
     if (globalUser) {
       cache.set(email, globalUser);
       if (globalUser.tenantId !== tenantId) return { ok: false };
-      if (phone !== null && globalUser.phone !== phone) {
-        const updated = await this.deps.users.updatePhone(tenantId, globalUser.id, phone, now);
-        if (updated) {
-          cache.set(email, updated);
-          return { ok: true, user: updated, created: false };
-        }
-      }
-      return { ok: true, user: globalUser, created: false };
+      const synced = await applyProfilePatchIfNeeded(globalUser);
+      return { ok: true, user: synced, created: false };
     }
 
     const created = await this.deps.users.create({
@@ -566,6 +704,12 @@ export class ImportService {
       name,
       phone,
       role,
+      whatsappOnly,
+      department: demographics.department ?? null,
+      position: demographics.position ?? null,
+      employeeCode: demographics.employeeCode ?? null,
+      gender: demographics.gender ?? null,
+      hireDate: demographics.hireDate ?? null,
       now,
     });
     cache.set(email, created);
