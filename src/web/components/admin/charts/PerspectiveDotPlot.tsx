@@ -68,9 +68,13 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
 
   const presentRelations = new Set<AssignmentRelationship>();
   let hasAnyTarget = false;
+  let hasAnyFavorability = false;
   for (const comp of competencies) {
     if (comp.targetScore !== undefined && comp.targetScore !== null) {
       hasAnyTarget = true;
+    }
+    if (comp.historicalBenchmark !== undefined && comp.historicalBenchmark !== null) {
+      hasAnyFavorability = true;
     }
     for (const rel of comp.byRelation) {
       presentRelations.add(rel.relation);
@@ -83,12 +87,15 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
         {competencies.map((comp) => {
           const weightedScore = comp.weightedMean ?? comp.mean;
           const targetScore = comp.targetScore ?? null;
+          const histBench = comp.historicalBenchmark ?? null;
           const allPoints: number[] = [
             ...comp.byRelation.map((r) => r.mean),
             ...(weightedScore !== null ? [weightedScore] : []),
           ];
           const minScore = allPoints.length > 0 ? Math.min(...allPoints) : null;
           const maxScore = allPoints.length > 0 ? Math.max(...allPoints) : null;
+          const bandX1 = histBench ? scoreToX(histBench.favorabilityMin, scaleMin, scaleMax) : 0;
+          const bandX2 = histBench ? scoreToX(histBench.favorabilityMax, scaleMin, scaleMax) : 0;
 
           return (
             <div key={comp.competencyId} className="print-avoid-break space-y-1.5 print:space-y-0.5">
@@ -117,18 +124,47 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
                       {`Meta: ${Number.isInteger(targetScore) ? String(targetScore) : targetScore.toFixed(1)}`}
                     </span>
                   )}
+                  {histBench !== null && (
+                    <span
+                      data-dotplot-pill="FAVORABILITY"
+                      className="inline-flex items-center rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 font-semibold text-violet-900 dark:border-violet-700 dark:bg-violet-950/60 dark:text-violet-100"
+                    >
+                      {es.admin.reports.dotPlotFavorabilityPill(
+                        histBench.favorabilityMin,
+                        histBench.favorabilityMax,
+                      )}
+                    </span>
+                  )}
                 </div>
               </div>
 
-              {/* Pure SVG horizontal track with range connector + shape/color markers */}
+              {/* Pure SVG horizontal track with P25-P75 band + range connector + shape/color markers */}
               <svg
                 viewBox={`0 0 ${String(SVG_WIDTH)} ${String(SVG_HEIGHT)}`}
                 aria-hidden="true"
                 className="block h-auto w-full print:max-h-5"
               >
                 <title>
-                  {`${comp.name} — ${comp.byRelation.map((r) => `${relationLabel(r.relation)} ${r.mean.toFixed(2)}`).join(' · ')}${weightedScore !== null ? ` · 360° ${weightedScore.toFixed(2)}` : ''}${targetScore !== null ? ` · ${es.admin.reports.dotPlotTargetLegend} ${targetScore.toFixed(2)}` : ''}`}
+                  {`${comp.name} — ${comp.byRelation.map((r) => `${relationLabel(r.relation)} ${r.mean.toFixed(2)}`).join(' · ')}${weightedScore !== null ? ` · 360° ${weightedScore.toFixed(2)}` : ''}${targetScore !== null ? ` · ${es.admin.reports.dotPlotTargetLegend} ${targetScore.toFixed(2)}` : ''}${histBench !== null ? ` · ${es.admin.reports.dotPlotFavorabilityPill(histBench.favorabilityMin, histBench.favorabilityMax)}` : ''}`}
                 </title>
+
+                {/* Historical Favorability Zone (P25–P75) shaded horizontal band */}
+                {histBench !== null && (
+                  <rect
+                    data-dot-favorability="true"
+                    x={Math.min(bandX1, bandX2)}
+                    y={4}
+                    width={Math.max(4, Math.abs(bandX2 - bandX1))}
+                    height={SVG_HEIGHT - 8}
+                    rx={4}
+                    className="fill-violet-500/20 stroke-violet-500/50 dark:fill-violet-400/25 dark:stroke-violet-400/50"
+                    strokeWidth={1}
+                  >
+                    <title>
+                      {`${es.admin.reports.dotPlotFavorabilityLegend}: ${histBench.favorabilityMin.toFixed(2)}–${histBench.favorabilityMax.toFixed(2)}`}
+                    </title>
+                  </rect>
+                )}
 
                 {/* Base track */}
                 <line
@@ -321,6 +357,23 @@ export function PerspectiveDotPlot({ competencies, scaleMin, scaleMax }: Perspec
           </svg>
           {es.admin.reports.dotPlotWeightedLegend}
         </span>
+
+        {hasAnyFavorability && (
+          <span className="inline-flex items-center gap-1.5 font-medium text-violet-800 dark:text-violet-300">
+            <svg viewBox="0 0 18 14" aria-hidden="true" className="h-3 w-4 shrink-0">
+              <rect
+                x={1}
+                y={2}
+                width={16}
+                height={10}
+                rx={3}
+                className="fill-violet-500/20 stroke-violet-500/60 dark:fill-violet-400/25 dark:stroke-violet-400/60"
+                strokeWidth={1.2}
+              />
+            </svg>
+            {es.admin.reports.dotPlotFavorabilityLegend}
+          </span>
+        )}
 
         {hasAnyTarget && (
           <span className="inline-flex items-center gap-1.5 font-medium text-rose-700 dark:text-rose-300">

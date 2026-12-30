@@ -113,7 +113,12 @@ function AppShell() {
       {pathname === '/status' ? (
         <StatusPage />
       ) : pathname === '/admin' && canAccessAdmin ? (
-        <AdminPage userRole={auth.user.role} tenantName={auth.tenant.name} />
+        <AdminPage
+          userRole={auth.user.role}
+          tenantName={auth.tenant.name}
+          isSuperadmin={auth.isSuperadmin === true || auth.user.isSuperadmin === true}
+          activeTenantId={auth.activeTenantId ?? auth.tenant.id}
+        />
       ) : (
         <EvaluationsPage userId={auth.user.id} />
       )}

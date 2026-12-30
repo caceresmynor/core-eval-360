@@ -126,6 +126,19 @@ function formatDateEs(timestampMs: number): string {
   }).format(new Date(timestampMs));
 }
 
+function favorabilityZoneBadgeClass(zone: 'ABOVE_ZONE' | 'IN_ZONE' | 'BELOW_ZONE' | null): string {
+  switch (zone) {
+    case 'ABOVE_ZONE':
+      return 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-100';
+    case 'IN_ZONE':
+      return 'border-violet-300 bg-violet-50 text-violet-900 dark:border-violet-700 dark:bg-violet-950/60 dark:text-violet-100';
+    case 'BELOW_ZONE':
+      return 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100';
+    case null:
+      return 'border-brand-border bg-brand-background text-brand-muted';
+  }
+}
+
 interface OrganizationalDashboardProps {
   readonly report: ProjectAnalyticsReportDto;
   readonly onSelectEvaluatee: (evaluateeId: string) => void;
@@ -146,8 +159,20 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
 
   return (
     <div className="space-y-6">
-      {/* Top Action Bar for Organizational PDF Export */}
-      <div className="no-print flex flex-wrap items-center justify-end gap-3">
+      {/* Top Action Bar for Organizational PDF Export + Active Context Badges */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {report.activeDepartment && (
+            <span className="border-brand-primary/30 bg-brand-accent-soft text-brand-accent-text inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold">
+              {r.departmentActiveBadge(report.activeDepartment)}
+            </span>
+          )}
+          {report.benchmarkGroup && (
+            <span className="inline-flex items-center rounded-full border border-violet-300 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-900 dark:border-violet-700 dark:bg-violet-950/60 dark:text-violet-100">
+              {es.admin.projects.benchmarkGroup.activeBadge(report.benchmarkGroup)}
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => {
@@ -175,6 +200,11 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
                 {`${report.tenantName} · ${r.orgHeaderBadge}`}
               </p>
               <h2 className="text-brand-ink mt-0.5 text-xl font-bold">{report.projectName}</h2>
+              {report.activeDepartment && (
+                <p className="text-brand-muted text-xs font-medium">
+                  {r.departmentActiveBadge(report.activeDepartment)}
+                </p>
+              )}
             </div>
           </div>
           <div className="text-brand-muted space-y-0.5 text-right text-xs">
@@ -325,7 +355,16 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
                           <p className="text-brand-ink group-hover/link:text-brand-primary text-xs font-semibold transition-colors sm:text-sm">
                             {row.name}
                           </p>
-                          <p className="text-brand-muted truncate text-[11px]">{row.email}</p>
+                          {(row.department ?? row.position) && (
+                            <p className="text-brand-muted truncate text-[11px] font-medium">
+                              {[row.department, row.position].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                          <p className="text-brand-muted truncate text-[11px]">
+                            {row.email.endsWith('@whatsapp.local')
+                              ? es.admin.magicLinks.whatsappOnlyBadge
+                              : row.email}
+                          </p>
                           <p className="no-print text-brand-primary mt-0.5 text-[11px] font-medium">
                             {r.viewReportLink}
                           </p>
@@ -333,7 +372,16 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
                       ) : (
                         <div aria-disabled="true" className="opacity-70">
                           <p className="text-brand-ink text-xs font-semibold sm:text-sm">{row.name}</p>
-                          <p className="text-brand-muted truncate text-[11px]">{row.email}</p>
+                          {(row.department ?? row.position) && (
+                            <p className="text-brand-muted truncate text-[11px] font-medium">
+                              {[row.department, row.position].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                          <p className="text-brand-muted truncate text-[11px]">
+                            {row.email.endsWith('@whatsapp.local')
+                              ? es.admin.magicLinks.whatsappOnlyBadge
+                              : row.email}
+                          </p>
                           <p className="text-brand-muted mt-0.5 text-[11px]">{r.pendingEvaluationsOnly}</p>
                         </div>
                       )}
@@ -511,7 +559,16 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
                   </span>
                 )}
               </div>
-              <p className="text-brand-muted text-sm print:text-xs">{report.evaluatee.email}</p>
+              <p className="text-brand-muted text-sm print:text-xs">
+                {report.evaluatee.email.endsWith('@whatsapp.local')
+                  ? es.admin.magicLinks.whatsappOnlyBadge
+                  : report.evaluatee.email}
+              </p>
+              {(report.evaluatee.department ?? report.evaluatee.position) && (
+                <p className="text-brand-muted text-xs font-medium print:text-[10px]">
+                  {[report.evaluatee.department, report.evaluatee.position].filter(Boolean).join(' · ')}
+                </p>
+              )}
             </div>
           </div>
 
@@ -526,6 +583,41 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
           <div className="border-brand-border bg-brand-background/60 text-brand-muted mt-4 flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2 text-xs print:mt-2 print:px-2.5 print:py-1 print:text-[10px]">
             <Scale className="text-brand-primary size-3.5 shrink-0" />
             <span>{r.effectiveWeightsNotice(effectiveWeightBreakdown)}</span>
+          </div>
+        )}
+
+        {report.historicalBenchmark && (
+          <div
+            data-historical-benchmark-banner="true"
+            className="mt-3 flex flex-col gap-2 rounded-xl border border-violet-300 bg-violet-50/70 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between dark:border-violet-700 dark:bg-violet-950/40 print:mt-2 print:px-2.5 print:py-1.5 print:text-[10px]"
+          >
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-violet-950 dark:text-violet-100">
+                  {r.historicalBenchmarkTitle}
+                </span>
+                {report.historicalBenchmark.zone && (
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold print:text-[9px] ${favorabilityZoneBadgeClass(report.historicalBenchmark.zone)}`}
+                  >
+                    {r.historicalBenchmarkZones[report.historicalBenchmark.zone]}
+                  </span>
+                )}
+              </div>
+              <p className="text-violet-900/90 tabular-nums dark:text-violet-200">
+                {r.historicalBenchmarkRange(
+                  report.historicalBenchmark.favorabilityMin,
+                  report.historicalBenchmark.favorabilityMax,
+                  report.historicalBenchmark.historicalMean,
+                )}
+              </p>
+            </div>
+            <p className="font-medium text-violet-900/80 sm:text-right dark:text-violet-200/90">
+              {r.historicalBenchmarkSample(
+                report.historicalBenchmark.sampleEvaluatees,
+                report.historicalBenchmark.sampleProjects,
+              )}
+            </p>
           </div>
         )}
 
@@ -1113,6 +1205,7 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
 export function AdminReportsSection() {
   const r = es.admin.reports;
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('');
   const [anonymityThreshold, setAnonymityThreshold] = useState<AnonymityThresholdDto>(3);
   const [selectedEvaluateeId, setSelectedEvaluateeId] = useState<string | null>(null);
 
@@ -1131,8 +1224,9 @@ export function AdminReportsSection() {
   }, [projects, selectedProjectId]);
 
   const projectReportQuery = useQuery({
-    queryKey: ['admin-project-report', effectiveProjectId, anonymityThreshold],
-    queryFn: () => apiClient.fetchProjectReport(effectiveProjectId, anonymityThreshold),
+    queryKey: ['admin-project-report', effectiveProjectId, anonymityThreshold, selectedDepartment],
+    queryFn: () =>
+      apiClient.fetchProjectReport(effectiveProjectId, anonymityThreshold, selectedDepartment || undefined),
     enabled: effectiveProjectId.length > 0 && selectedEvaluateeId === null,
   });
 
@@ -1142,6 +1236,10 @@ export function AdminReportsSection() {
       apiClient.fetchIndividualReport(effectiveProjectId, selectedEvaluateeId ?? '', anonymityThreshold),
     enabled: effectiveProjectId.length > 0 && selectedEvaluateeId !== null,
   });
+
+  const availableDepartments = projectReportQuery.data?.availableDepartments ?? [];
+  const showDepartmentFilter =
+    selectedEvaluateeId === null && (availableDepartments.length > 0 || selectedDepartment.length > 0);
 
   if (projectsQuery.isLoading) {
     return (
@@ -1165,7 +1263,9 @@ export function AdminReportsSection() {
     <div className="space-y-6">
       {/* Controls Bar (hidden on PDF print) */}
       <section className="no-print border-brand-border bg-brand-surface space-y-3 rounded-2xl border p-4 shadow-xs">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div
+          className={`grid grid-cols-1 gap-3 ${showDepartmentFilter ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
+        >
           <div>
             <label
               htmlFor="reports-project-select"
@@ -1178,6 +1278,7 @@ export function AdminReportsSection() {
               value={effectiveProjectId}
               onChange={(e) => {
                 setSelectedProjectId(e.target.value);
+                setSelectedDepartment('');
                 setSelectedEvaluateeId(null);
               }}
               className="border-brand-border bg-brand-background text-brand-ink min-h-11 w-full rounded-xl border px-3 text-sm font-medium"
@@ -1189,6 +1290,32 @@ export function AdminReportsSection() {
               ))}
             </select>
           </div>
+
+          {showDepartmentFilter && (
+            <div>
+              <label
+                htmlFor="reports-department-select"
+                className="text-brand-muted mb-1 block text-xs font-medium"
+              >
+                {r.departmentFilterLabel}
+              </label>
+              <select
+                id="reports-department-select"
+                value={selectedDepartment}
+                onChange={(e) => {
+                  setSelectedDepartment(e.target.value);
+                }}
+                className="border-brand-border bg-brand-background text-brand-ink min-h-11 w-full rounded-xl border px-3 text-sm font-medium"
+              >
+                <option value="">{r.departmentFilterAll}</option>
+                {availableDepartments.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label

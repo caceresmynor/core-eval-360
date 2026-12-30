@@ -152,7 +152,7 @@ export function interpretImportResponse(status: number, body: unknown): Interpre
   };
 }
 
-export type AdminTabId = 'projects' | 'questionnaire' | 'reports' | 'import' | 'branding';
+export type AdminTabId = 'projects' | 'questionnaire' | 'reports' | 'import' | 'branding' | 'consultancy';
 
 export interface AdminPermissions {
   readonly canAccessAdmin: boolean;
@@ -160,6 +160,7 @@ export interface AdminPermissions {
   readonly canManageProjects: boolean;
   readonly canManageQuestionnaire: boolean;
   readonly canManageBranding: boolean;
+  readonly canManageConsultancy: boolean;
   readonly canExportProjects: boolean;
   readonly canViewReports: boolean;
   readonly canImportExcel: boolean;
@@ -168,24 +169,31 @@ export interface AdminPermissions {
 }
 
 /**
- * Resolves UI capabilities aligned with backend RBAC (`requireRole`).
+ * Resolves UI capabilities aligned with backend RBAC (`requireRole` + `requireSuperadmin`).
  * - `ADMIN`: full access (projects, questionnaire, 360° reports, export, bulk import, magic links, branding).
+ *   When `isSuperadmin === true`, also exposes the Consultancy (`clientes`) tab.
  * - `MANAGER`: projects, metrics, assignment details, and Excel export only.
  * - `EMPLOYEE`: no admin access.
  */
-export function getAdminPermissions(role: UserRole): AdminPermissions {
+export function getAdminPermissions(role: UserRole, isSuperadmin = false): AdminPermissions {
   if (role === 'ADMIN') {
+    const canManageConsultancy = isSuperadmin;
+    const availableTabs: AdminTabId[] = ['projects', 'questionnaire', 'reports', 'import', 'branding'];
+    if (canManageConsultancy) {
+      availableTabs.push('consultancy');
+    }
     return {
       canAccessAdmin: true,
       canViewProjects: true,
       canManageProjects: true,
       canManageQuestionnaire: true,
       canManageBranding: true,
+      canManageConsultancy,
       canExportProjects: true,
       canViewReports: true,
       canImportExcel: true,
       canIssueMagicLinks: true,
-      availableTabs: ['projects', 'questionnaire', 'reports', 'import', 'branding'],
+      availableTabs,
     };
   }
 
@@ -196,6 +204,7 @@ export function getAdminPermissions(role: UserRole): AdminPermissions {
       canManageProjects: false,
       canManageQuestionnaire: false,
       canManageBranding: false,
+      canManageConsultancy: false,
       canExportProjects: true,
       canViewReports: false,
       canImportExcel: false,
@@ -210,6 +219,7 @@ export function getAdminPermissions(role: UserRole): AdminPermissions {
     canManageProjects: false,
     canManageQuestionnaire: false,
     canManageBranding: false,
+    canManageConsultancy: false,
     canExportProjects: false,
     canViewReports: false,
     canImportExcel: false,

@@ -166,6 +166,18 @@ export function AdminProjectsSection({
     readonly type: 'success' | 'error';
     readonly message: string;
   } | null>(null);
+  const [benchmarkGroupDraft, setBenchmarkGroupDraft] = useState<{
+    readonly projectId: string;
+    readonly value: string;
+  } | null>(null);
+  const [benchmarkGroupFeedback, setBenchmarkGroupFeedback] = useState<{
+    readonly type: 'success' | 'error';
+    readonly message: string;
+  } | null>(null);
+  const [selectedEmailEvaluatorIds, setSelectedEmailEvaluatorIds] = useState<{
+    readonly projectId: string;
+    readonly ids: readonly string[];
+  } | null>(null);
   const [issuedResult, setIssuedResult] = useState<IssueProjectMagicLinksResponse | null>(null);
   const [distributionNotice, setDistributionNotice] = useState<string | null>(null);
   const [copiedEvaluatorId, setCopiedEvaluatorId] = useState<string | null>(null);
@@ -317,6 +329,28 @@ export function AdminProjectsSection({
     },
   });
 
+  const updateBenchmarkGroupMutation = useMutation({
+    mutationFn: (vars: { readonly projectId: string; readonly benchmarkGroup: string | null }) =>
+      apiClient.updateAdminProject(vars.projectId, { benchmarkGroup: vars.benchmarkGroup }),
+    onSuccess: (result) => {
+      setBenchmarkGroupDraft(null);
+      setBenchmarkGroupFeedback({
+        type: 'success',
+        message: es.admin.projects.benchmarkGroup.saveSuccess,
+      });
+      void qc.invalidateQueries({ queryKey: ['admin-projects'] });
+      void qc.invalidateQueries({ queryKey: ['admin-project-detail', result.project.id] });
+      void qc.invalidateQueries({ queryKey: ['admin-project-report'] });
+      void qc.invalidateQueries({ queryKey: ['admin-individual-report'] });
+    },
+    onError: (error) => {
+      setBenchmarkGroupFeedback({
+        type: 'error',
+        message: error instanceof ApiClientError ? error.message : es.admin.projects.benchmarkGroup.saveError,
+      });
+    },
+  });
+
   const projects: readonly AdminProjectSummaryDto[] = useMemo(
     () => projectsQuery.data?.projects ?? [],
     [projectsQuery.data],
@@ -364,6 +398,7 @@ export function AdminProjectsSection({
           readonly name: string;
           readonly email: string;
           readonly phone: string | null;
+          readonly whatsappOnly: boolean;
           readonly pendingCount: number;
         }
       >();
@@ -375,6 +410,7 @@ export function AdminProjectsSection({
             name: item.evaluatorName,
             email: item.evaluatorEmail,
             phone: item.evaluatorPhone,
+            whatsappOnly: item.whatsappOnly ?? false,
             pendingCount: item.pendingCount,
           });
         }
@@ -384,8 +420,22 @@ export function AdminProjectsSection({
     return extractPendingEvaluators(projectDetailQuery.data?.assignments ?? []).map((item) => ({
       ...item,
       phone: null as string | null,
+      whatsappOnly: false,
     }));
   }, [projectDetailQuery.data]);
+
+  const emailEligiblePendingIds = useMemo(
+    () => pendingEvaluators.filter((ev) => !ev.whatsappOnly).map((ev) => ev.id),
+    [pendingEvaluators],
+  );
+
+  const effectiveSelectedEmailIds = useMemo(() => {
+    const eligibleSet = new Set(emailEligiblePendingIds);
+    if (selectedEmailEvaluatorIds?.projectId === effectiveProjectId) {
+      return selectedEmailEvaluatorIds.ids.filter((id) => eligibleSet.has(id));
+    }
+    return emailEligiblePendingIds;
+  }, [effectiveProjectId, emailEligiblePendingIds, selectedEmailEvaluatorIds]);
 
   const handleCopyLink = async (evaluatorId: string, url: string) => {
     try {
@@ -403,12 +453,14 @@ export function AdminProjectsSection({
     mutationFn: (vars: {
       readonly projectId: string;
       readonly evaluatorId?: string;
+      readonly evaluatorIds?: readonly string[];
       readonly channel: 'email' | 'whatsapp' | 'both';
       readonly isReminder: boolean;
       readonly actionKind: 'email' | 'whatsapp' | 'copy';
     }) =>
       apiClient.issueProjectMagicLinks(vars.projectId, {
         ...(vars.evaluatorId ? { evaluatorId: vars.evaluatorId } : {}),
+        ...(vars.evaluatorIds && vars.evaluatorIds.length > 0 ? { evaluatorIds: vars.evaluatorIds } : {}),
         channel: vars.channel,
         isReminder: vars.isReminder,
       }),
@@ -432,6 +484,7 @@ export function AdminProjectsSection({
             data.sentCount ?? 0,
             data.previewCount ?? 0,
             data.failedCount ?? 0,
+            data.skippedWhatsappOnlyCount ?? 0,
           ),
         );
       }
@@ -449,6 +502,9 @@ export function AdminProjectsSection({
     setExportFeedback(null);
     setWeightsDraft(null);
     setWeightsFeedback(null);
+    setBenchmarkGroupDraft(null);
+    setBenchmarkGroupFeedback(null);
+    setSelectedEmailEvaluatorIds(null);
   };
 
   const handleExportProject = async (project: AdminProjectSummaryDto) => {
@@ -1377,6 +1433,116 @@ export function AdminProjectsSection({
                   );
                 })()}
 
+              {/* Historical Benchmark Group Editor (ADMIN only) */}
+              {canManageProjects &&
+                (() => {
+                  const bCopy = es.admin.projects.benchmarkGroup;
+                  const serverGroup = detail.benchmarkGroup ?? '';
+                  const activeValue =
+                    benchmarkGroupDraft?.projectId === detail.id ? benchmarkGroupDraft.value : serverGroup;
+                  const normalizedServer = serverGroup.trim();
+                  const normalizedActive = activeValue.trim();
+                  const isDirty = normalizedServer !== normalizedActive;
+
+                  return (
+                    <div className="border-brand-border bg-brand-bg/60 space-y-3 rounded-2xl border p-4 sm:p-5">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                          <h4 className="text-brand-ink flex items-center gap-2 text-sm font-semibold">
+                            <Scale className="text-brand-primary size-4" />
+                            {bCopy.title}
+                          </h4>
+                          <p className="text-brand-muted mt-1 text-xs">{bCopy.subtitle}</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBenchmarkGroupFeedback(null);
+                              setBenchmarkGroupDraft({
+                                projectId: detail.id,
+                                value: bCopy.presetStandard,
+                              });
+                            }}
+                            className="border-brand-border bg-brand-surface text-brand-muted hover:border-brand-primary/50 hover:text-brand-ink min-h-9 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors"
+                          >
+                            {bCopy.presetStandard}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBenchmarkGroupFeedback(null);
+                              setBenchmarkGroupDraft({
+                                projectId: detail.id,
+                                value: '',
+                              });
+                            }}
+                            className="border-brand-border bg-brand-surface text-brand-muted hover:border-brand-danger/50 hover:text-brand-danger min-h-9 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors"
+                          >
+                            {bCopy.clearButton}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <label htmlFor="project-benchmark-group" className="sr-only">
+                          {bCopy.inputLabel}
+                        </label>
+                        <input
+                          id="project-benchmark-group"
+                          type="text"
+                          maxLength={80}
+                          value={activeValue}
+                          onChange={(e) => {
+                            setBenchmarkGroupFeedback(null);
+                            setBenchmarkGroupDraft({
+                              projectId: detail.id,
+                              value: e.target.value,
+                            });
+                          }}
+                          placeholder={bCopy.placeholder}
+                          className="border-brand-border bg-brand-surface text-brand-ink focus:border-brand-primary min-h-10 flex-1 rounded-xl border px-3 text-sm outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={!isDirty || updateBenchmarkGroupMutation.isPending}
+                          onClick={() => {
+                            setBenchmarkGroupFeedback(null);
+                            updateBenchmarkGroupMutation.mutate({
+                              projectId: detail.id,
+                              benchmarkGroup: normalizedActive.length > 0 ? normalizedActive : null,
+                            });
+                          }}
+                          className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {updateBenchmarkGroupMutation.isPending && (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          )}
+                          {updateBenchmarkGroupMutation.isPending ? bCopy.saving : bCopy.saveButton}
+                        </button>
+                      </div>
+
+                      {benchmarkGroupFeedback && (
+                        <div
+                          role="status"
+                          className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                            benchmarkGroupFeedback.type === 'success'
+                              ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
+                              : 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger'
+                          }`}
+                        >
+                          {benchmarkGroupFeedback.type === 'success' ? (
+                            <CheckCircle2 className="size-4 shrink-0" />
+                          ) : (
+                            <AlertCircle className="size-4 shrink-0" />
+                          )}
+                          <span>{benchmarkGroupFeedback.message}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
               {/* Distribution & Reminders Center (ADMIN only — placed BEFORE assignments for quick action) */}
               {canIssueMagicLinks && (
                 <div className="border-brand-border bg-brand-bg/60 rounded-2xl border p-4 sm:p-5">
@@ -1394,20 +1560,22 @@ export function AdminProjectsSection({
                       )}
                     </div>
 
-                    {pendingEvaluators.length > 0 && (
+                    {emailEligiblePendingIds.length > 0 && (
                       <button
                         type="button"
                         onClick={() => {
+                          if (effectiveSelectedEmailIds.length === 0) return;
                           setDistributionNotice(null);
                           setPendingAction({ evaluatorId: null, kind: 'email' });
                           issueLinksMutation.mutate({
                             projectId: detail.id,
+                            evaluatorIds: effectiveSelectedEmailIds,
                             channel: 'email',
                             isReminder: true,
                             actionKind: 'email',
                           });
                         }}
-                        disabled={issueLinksMutation.isPending}
+                        disabled={issueLinksMutation.isPending || effectiveSelectedEmailIds.length === 0}
                         className="bg-brand-primary text-brand-primary-fg hover:bg-brand-primary-hover inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors disabled:opacity-60"
                       >
                         {issueLinksMutation.isPending && pendingAction?.evaluatorId === null ? (
@@ -1417,7 +1585,9 @@ export function AdminProjectsSection({
                         )}
                         {issueLinksMutation.isPending && pendingAction?.evaluatorId === null
                           ? es.admin.magicLinks.sendingReminders
-                          : es.admin.magicLinks.sendRemindersEmailAll}
+                          : effectiveSelectedEmailIds.length < emailEligiblePendingIds.length
+                            ? es.admin.magicLinks.sendRemindersSelected(effectiveSelectedEmailIds.length)
+                            : es.admin.magicLinks.sendRemindersEmailAll}
                       </button>
                     )}
                   </div>
@@ -1434,6 +1604,34 @@ export function AdminProjectsSection({
                     </p>
                   ) : (
                     <div className="mt-4 space-y-2.5">
+                      {emailEligiblePendingIds.length > 0 && (
+                        <div className="border-brand-border bg-brand-surface flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs">
+                          <label className="text-brand-ink flex cursor-pointer items-center gap-2 font-medium">
+                            <input
+                              type="checkbox"
+                              checked={
+                                emailEligiblePendingIds.length > 0 &&
+                                effectiveSelectedEmailIds.length === emailEligiblePendingIds.length
+                              }
+                              onChange={(e) => {
+                                setSelectedEmailEvaluatorIds({
+                                  projectId: detail.id,
+                                  ids: e.target.checked ? emailEligiblePendingIds : [],
+                                });
+                              }}
+                              className="size-4 shrink-0 accent-blue-600"
+                            />
+                            <span>{es.admin.magicLinks.selectAllEmail}</span>
+                          </label>
+                          <span className="text-brand-muted text-[11px]">
+                            {es.admin.magicLinks.selectedCountLabel(
+                              effectiveSelectedEmailIds.length,
+                              emailEligiblePendingIds.length,
+                            )}
+                          </span>
+                        </div>
+                      )}
+
                       {pendingEvaluators.map((evaluator) => {
                         const isBusyWhatsapp =
                           issueLinksMutation.isPending &&
@@ -1448,28 +1646,59 @@ export function AdminProjectsSection({
                           pendingAction?.evaluatorId === evaluator.id &&
                           pendingAction.kind === 'copy';
                         const isCopied = copiedEvaluatorId === evaluator.id;
+                        const isSelectedForEmail =
+                          !evaluator.whatsappOnly && effectiveSelectedEmailIds.includes(evaluator.id);
 
                         return (
                           <div
                             key={evaluator.id}
                             className="border-brand-border bg-brand-surface flex flex-col gap-3 rounded-xl border p-3.5 lg:flex-row lg:items-center lg:justify-between"
                           >
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-brand-ink flex items-center gap-1.5 truncate text-xs font-semibold">
-                                  <Users className="text-brand-muted size-3.5 shrink-0" />
-                                  <span className="truncate">{evaluator.name}</span>
-                                </p>
-                                <span className="bg-brand-warning-bg text-brand-warning rounded-full px-2 py-0.5 text-[11px] font-medium">
-                                  {es.admin.magicLinks.pendingCount(evaluator.pendingCount)}
-                                </span>
-                              </div>
-                              <div className="text-brand-muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-                                <span className="truncate">{evaluator.email}</span>
-                                <span className="inline-flex items-center gap-1">
-                                  <Phone className="size-3 shrink-0" />
-                                  {evaluator.phone ?? es.admin.magicLinks.noPhoneBadge}
-                                </span>
+                            <div className="flex min-w-0 items-start gap-2.5">
+                              {!evaluator.whatsappOnly && (
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Seleccionar a ${evaluator.name} para recordatorio por correo`}
+                                  checked={isSelectedForEmail}
+                                  onChange={(e) => {
+                                    const nextIds = e.target.checked
+                                      ? [...new Set([...effectiveSelectedEmailIds, evaluator.id])]
+                                      : effectiveSelectedEmailIds.filter((id) => id !== evaluator.id);
+                                    setSelectedEmailEvaluatorIds({
+                                      projectId: detail.id,
+                                      ids: nextIds,
+                                    });
+                                  }}
+                                  className="mt-0.5 size-4 shrink-0 accent-blue-600"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="text-brand-ink flex items-center gap-1.5 truncate text-xs font-semibold">
+                                    <Users className="text-brand-muted size-3.5 shrink-0" />
+                                    <span className="truncate">{evaluator.name}</span>
+                                  </p>
+                                  <span className="bg-brand-warning-bg text-brand-warning rounded-full px-2 py-0.5 text-[11px] font-medium">
+                                    {es.admin.magicLinks.pendingCount(evaluator.pendingCount)}
+                                  </span>
+                                  {evaluator.whatsappOnly && (
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-100">
+                                      <MessageCircle className="size-3 shrink-0" />
+                                      {es.admin.magicLinks.whatsappOnlyBadge}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-brand-muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                                  <span className="truncate">
+                                    {evaluator.whatsappOnly
+                                      ? es.admin.magicLinks.whatsappOnlyBadge
+                                      : evaluator.email}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <Phone className="size-3 shrink-0" />
+                                    {evaluator.phone ?? es.admin.magicLinks.noPhoneBadge}
+                                  </span>
+                                </div>
                               </div>
                             </div>
 
@@ -1500,7 +1729,13 @@ export function AdminProjectsSection({
 
                               <button
                                 type="button"
+                                title={
+                                  evaluator.whatsappOnly
+                                    ? es.admin.magicLinks.whatsappOnlyEmailDisabled
+                                    : undefined
+                                }
                                 onClick={() => {
+                                  if (evaluator.whatsappOnly) return;
                                   setDistributionNotice(null);
                                   setPendingAction({ evaluatorId: evaluator.id, kind: 'email' });
                                   issueLinksMutation.mutate({
@@ -1511,8 +1746,8 @@ export function AdminProjectsSection({
                                     actionKind: 'email',
                                   });
                                 }}
-                                disabled={issueLinksMutation.isPending}
-                                className="border-brand-border bg-brand-bg text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors disabled:opacity-60"
+                                disabled={issueLinksMutation.isPending || evaluator.whatsappOnly}
+                                className="border-brand-border bg-brand-bg text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45"
                               >
                                 {isBusyEmail ? (
                                   <Loader2 className="size-3.5 animate-spin" />
@@ -1574,6 +1809,7 @@ export function AdminProjectsSection({
                               issuedResult.sentCount ?? 0,
                               issuedResult.previewCount ?? 0,
                               issuedResult.failedCount ?? 0,
+                              issuedResult.skippedWhatsappOnlyCount ?? 0,
                             )}
                         </p>
                         {issuedResult.mode === 'preview' && issuedResult.channel !== 'whatsapp' && (
@@ -1766,7 +2002,11 @@ export function AdminProjectsSection({
                                   <p className="text-brand-ink truncate font-semibold">
                                     {item.evaluator.name}
                                   </p>
-                                  <p className="text-brand-muted truncate">{item.evaluator.email}</p>
+                                  <p className="text-brand-muted truncate">
+                                    {item.evaluator.whatsappOnly
+                                      ? es.admin.magicLinks.whatsappOnlyBadge
+                                      : item.evaluator.email}
+                                  </p>
                                 </div>
                                 <span
                                   className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
@@ -1829,11 +2069,19 @@ export function AdminProjectsSection({
                                 <tr key={item.id} className="hover:bg-brand-bg/50">
                                   <td className="py-3 pr-4">
                                     <p className="text-brand-ink font-medium">{item.evaluator.name}</p>
-                                    <p className="text-brand-muted">{item.evaluator.email}</p>
+                                    <p className="text-brand-muted">
+                                      {item.evaluator.whatsappOnly
+                                        ? es.admin.magicLinks.whatsappOnlyBadge
+                                        : item.evaluator.email}
+                                    </p>
                                   </td>
                                   <td className="py-3 pr-4">
                                     <p className="text-brand-ink font-medium">{item.evaluatee.name}</p>
-                                    <p className="text-brand-muted">{item.evaluatee.email}</p>
+                                    <p className="text-brand-muted">
+                                      {item.evaluatee.whatsappOnly
+                                        ? es.admin.magicLinks.whatsappOnlyBadge
+                                        : item.evaluatee.email}
+                                    </p>
                                   </td>
                                   <td className="text-brand-ink py-3 pr-4">
                                     {getRelationshipLabel(item.relationship)}
