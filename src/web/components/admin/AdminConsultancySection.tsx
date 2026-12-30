@@ -493,7 +493,7 @@ export function AdminConsultancySection({ onSwitchedTenant }: AdminConsultancySe
                 }}
                 className="border-brand-border bg-brand-background text-brand-ink min-h-11 w-full rounded-xl border px-3 text-sm"
               >
-                <option value="">—</option>
+                <option value="">{es.admin.consultancy.cloneCrossProjectPlaceholder}</option>
                 {sourceProjects.map((proj) => (
                   <option key={proj.id} value={proj.id}>
                     {proj.name}
@@ -514,7 +514,7 @@ export function AdminConsultancySection({ onSwitchedTenant }: AdminConsultancySe
                 }}
                 className="border-brand-border bg-brand-background text-brand-ink min-h-11 w-full rounded-xl border px-3 text-sm"
               >
-                <option value="">—</option>
+                <option value="">{es.admin.consultancy.cloneCrossTargetPlaceholder}</option>
                 {otherTenants.map((tenant) => (
                   <option key={tenant.id} value={tenant.id}>
                     {tenant.name}

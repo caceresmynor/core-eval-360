@@ -14,8 +14,9 @@ import {
   Palette,
   RotateCcw,
   ShieldCheck,
+  X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { UserRole } from '../../shared/types';
 import { AdminBrandingSection } from '../components/admin/AdminBrandingSection';
@@ -34,10 +35,17 @@ interface AdminPageProps {
   readonly userRole: UserRole;
   readonly isSuperadmin?: boolean;
   readonly tenantName: string;
+  readonly brandBadgeText?: string | undefined;
   readonly activeTenantId?: string;
 }
 
-export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTenantId }: AdminPageProps) {
+export function AdminPage({
+  userRole,
+  isSuperadmin = false,
+  tenantName,
+  brandBadgeText = '360',
+  activeTenantId,
+}: AdminPageProps) {
   const qc = useQueryClient();
   const { navigate } = useRouter();
   const resetEvaluations = useEvaluationStore((s) => s.reset);
@@ -48,6 +56,21 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
     readonly type: 'success' | 'error';
     readonly message: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (seedFeedback?.type !== 'success') return undefined;
+    const timerId = window.setTimeout(() => {
+      setSeedFeedback(null);
+    }, 4_000);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [seedFeedback]);
+
+  const handleSelectTab = (tab: AdminTabId) => {
+    setActiveTab(tab);
+    setSeedFeedback(null);
+  };
 
   // Same demo-mode detection pattern as LoginPage: succeeds only when DEMO_MODE === "true".
   const demoCheckQuery = useQuery({
@@ -149,7 +172,7 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
   const clientTenants = consultancyQuery.data?.tenants ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:space-y-0">
       {/* Page Header */}
       <header className="no-print flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
@@ -236,7 +259,7 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
             <button
               type="button"
               onClick={() => {
-                setActiveTab('consultancy');
+                handleSelectTab('consultancy');
               }}
               className="border-brand-border bg-brand-background text-brand-ink hover:border-brand-primary hover:text-brand-primary inline-flex min-h-10 items-center justify-center rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors"
             >
@@ -246,22 +269,34 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
         </div>
       )}
 
-      {/* Demo Seed / Reset Feedback */}
+      {/* Demo Seed / Reset / Tenant Switch Feedback */}
       {seedFeedback && (
         <div
           role="status"
-          className={`no-print flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
+          className={`no-print flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm ${
             seedFeedback.type === 'success'
               ? 'border-brand-success/30 bg-brand-success-bg text-brand-success'
               : 'border-brand-danger/30 bg-brand-danger-bg text-brand-danger'
           }`}
         >
-          {seedFeedback.type === 'success' ? (
-            <CheckCircle2 className="size-4 shrink-0" />
-          ) : (
-            <AlertCircle className="size-4 shrink-0" />
-          )}
-          <span>{seedFeedback.message}</span>
+          <div className="flex min-w-0 items-center gap-2">
+            {seedFeedback.type === 'success' ? (
+              <CheckCircle2 className="size-4 shrink-0" />
+            ) : (
+              <AlertCircle className="size-4 shrink-0" />
+            )}
+            <span>{seedFeedback.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSeedFeedback(null);
+            }}
+            aria-label="Cerrar notificación"
+            className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg opacity-75 transition-opacity hover:opacity-100 focus:outline-none"
+          >
+            <X className="size-4" />
+          </button>
         </div>
       )}
 
@@ -282,7 +317,7 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
           <button
             type="button"
             onClick={() => {
-              setActiveTab('projects');
+              handleSelectTab('projects');
             }}
             className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
               resolvedTab === 'projects'
@@ -298,7 +333,7 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
             <button
               type="button"
               onClick={() => {
-                setActiveTab('questionnaire');
+                handleSelectTab('questionnaire');
               }}
               className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
                 resolvedTab === 'questionnaire'
@@ -315,7 +350,7 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
             <button
               type="button"
               onClick={() => {
-                setActiveTab('reports');
+                handleSelectTab('reports');
               }}
               className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
                 resolvedTab === 'reports'
@@ -332,7 +367,7 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
             <button
               type="button"
               onClick={() => {
-                setActiveTab('import');
+                handleSelectTab('import');
               }}
               className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
                 resolvedTab === 'import'
@@ -349,7 +384,7 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
             <button
               type="button"
               onClick={() => {
-                setActiveTab('branding');
+                handleSelectTab('branding');
               }}
               className={`${permissions.canManageConsultancy ? '' : 'col-span-2 sm:col-span-1 '}inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
                 resolvedTab === 'branding'
@@ -366,7 +401,7 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
             <button
               type="button"
               onClick={() => {
-                setActiveTab('consultancy');
+                handleSelectTab('consultancy');
               }}
               className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
                 resolvedTab === 'consultancy'
@@ -391,7 +426,7 @@ export function AdminPage({ userRole, isSuperadmin = false, tenantName, activeTe
       ) : resolvedTab === 'import' && permissions.canImportExcel ? (
         <AdminImportSection key={currentTenantId} tenantName={tenantName} />
       ) : resolvedTab === 'reports' && permissions.canViewReports ? (
-        <AdminReportsSection key={currentTenantId} />
+        <AdminReportsSection key={currentTenantId} brandBadgeText={brandBadgeText} />
       ) : (
         <AdminProjectsSection
           key={currentTenantId}

@@ -1689,11 +1689,9 @@ export function AdminProjectsSection({
                                   )}
                                 </div>
                                 <div className="text-brand-muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-                                  <span className="truncate">
-                                    {evaluator.whatsappOnly
-                                      ? es.admin.magicLinks.whatsappOnlyBadge
-                                      : evaluator.email}
-                                  </span>
+                                  {!evaluator.whatsappOnly && (
+                                    <span className="truncate">{evaluator.email}</span>
+                                  )}
                                   <span className="inline-flex items-center gap-1">
                                     <Phone className="size-3 shrink-0" />
                                     {evaluator.phone ?? es.admin.magicLinks.noPhoneBadge}

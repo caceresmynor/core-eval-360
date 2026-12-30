@@ -141,10 +141,15 @@ function favorabilityZoneBadgeClass(zone: 'ABOVE_ZONE' | 'IN_ZONE' | 'BELOW_ZONE
 
 interface OrganizationalDashboardProps {
   readonly report: ProjectAnalyticsReportDto;
+  readonly brandBadgeText?: string | undefined;
   readonly onSelectEvaluatee: (evaluateeId: string) => void;
 }
 
-export function OrganizationalDashboard({ report, onSelectEvaluatee }: OrganizationalDashboardProps) {
+export function OrganizationalDashboard({
+  report,
+  brandBadgeText = '360',
+  onSelectEvaluatee,
+}: OrganizationalDashboardProps) {
   const r = es.admin.reports;
 
   if (report.completedAssignments === 0) {
@@ -158,7 +163,7 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
   }
 
   return (
-    <div className="space-y-6">
+    <div className="print-report-stack space-y-6">
       {/* Top Action Bar for Organizational PDF Export + Active Context Badges */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -186,14 +191,15 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
       </div>
 
       {/* Print-only White-Label Executive Summary Header */}
-      <section className="print-avoid-break border-brand-border bg-brand-surface hidden rounded-2xl border p-5 print:block">
+      <section className="print-avoid-break print-card-compact border-brand-border bg-brand-surface hidden rounded-2xl border p-5 print:block">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <div
               aria-hidden="true"
+              data-print-brand-badge="org"
               className="bg-brand-primary text-brand-primary-contrast rounded-brand grid size-11 shrink-0 place-items-center text-sm font-bold"
             >
-              360
+              {brandBadgeText}
             </div>
             <div>
               <p className="text-brand-primary text-xs font-semibold tracking-wide uppercase">
@@ -215,19 +221,19 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
       </section>
 
       {/* Executive KPI Cards: Row 1 (numeric summary), Row 2 (paired Strongest & Priority) */}
-      <section className="print-avoid-break space-y-3">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
+      <section className="print-avoid-break space-y-3 print:space-y-2">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 print:grid-cols-3 print:gap-2">
+          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs print:rounded-xl print:p-2.5 print:shadow-none">
             <p className="text-brand-muted text-xs font-medium">{r.kpiParticipation}</p>
-            <p className="text-brand-ink mt-1 text-2xl font-bold">{`${report.participationRate.toFixed(0)}%`}</p>
+            <p className="text-brand-ink mt-1 text-2xl font-bold print:text-xl">{`${report.participationRate.toFixed(0)}%`}</p>
             <p className="text-brand-muted mt-0.5 text-xs">
               {r.kpiParticipationSub(report.completedAssignments, report.totalAssignments)}
             </p>
           </div>
 
-          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
+          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs print:rounded-xl print:p-2.5 print:shadow-none">
             <p className="text-brand-muted text-xs font-medium">{r.kpiOrgMean}</p>
-            <p className="text-brand-primary mt-1 text-2xl font-bold">
+            <p className="text-brand-primary mt-1 text-2xl font-bold print:text-xl">
               {report.orgOverallMean !== null ? report.orgOverallMean.toFixed(2) : r.noDataDash}
             </p>
             <p className="text-brand-muted mt-0.5 text-xs">
@@ -235,7 +241,7 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
             </p>
           </div>
 
-          <div className="border-brand-border bg-brand-surface col-span-2 rounded-2xl border p-4 shadow-xs sm:col-span-1">
+          <div className="border-brand-border bg-brand-surface col-span-2 rounded-2xl border p-4 shadow-xs sm:col-span-1 print:col-span-1 print:rounded-xl print:p-2.5 print:shadow-none">
             <p className="text-brand-muted text-xs font-medium">{r.kpiConsensus}</p>
             <p className={`mt-1 text-lg font-bold ${consensusBadgeClass(report.orgConsensusLevel)}`}>
               {consensusLabel(report.orgConsensusLevel)}
@@ -246,8 +252,8 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
+        <div className="grid grid-cols-2 gap-3 print:gap-2">
+          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs print:rounded-xl print:p-2.5 print:shadow-none">
             <p className="text-brand-muted flex items-center gap-1 text-xs font-medium">
               <Award className="text-brand-success size-3.5 shrink-0" />
               <span>{r.kpiStrongest}</span>
@@ -260,7 +266,7 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
             </p>
           </div>
 
-          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs">
+          <div className="border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs print:rounded-xl print:p-2.5 print:shadow-none">
             <p className="text-brand-muted flex items-center gap-1 text-xs font-medium">
               <Target className="text-brand-warning size-3.5 shrink-0" />
               <span>{r.kpiPriority}</span>
@@ -276,8 +282,8 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
       </section>
 
       {/* Organizational Competency Bar Chart (100% fluid SVG rows) */}
-      <section className="print-avoid-break border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs sm:p-5">
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+      <section className="print-avoid-break print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-4 shadow-xs sm:p-5">
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between print:mb-2">
           <div>
             <h2 className="text-brand-ink text-base font-semibold">{r.orgChartTitle}</h2>
             <p className="text-brand-muted text-xs">{r.orgChartSubtitle}</p>
@@ -461,10 +467,11 @@ export function OrganizationalDashboard({ report, onSelectEvaluatee }: Organizat
 
 interface IndividualReportViewProps {
   readonly report: IndividualAnalyticsReportDto;
+  readonly brandBadgeText?: string | undefined;
   readonly onBack: () => void;
 }
 
-function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
+function IndividualReportView({ report, brandBadgeText = '360', onBack }: IndividualReportViewProps) {
   const r = es.admin.reports;
   const [overlayRelation, setOverlayRelation] = useState<AssignmentRelationship | null>(null);
   const [chartMode, setChartMode] = useState<CompetencyProfileMode>('radar');
@@ -534,9 +541,10 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
           <div className="flex items-start gap-3.5 print:gap-2.5">
             <div
               aria-hidden="true"
+              data-print-brand-badge="individual"
               className="bg-brand-primary text-brand-primary-contrast rounded-brand grid size-12 shrink-0 place-items-center text-base font-bold print:size-9 print:text-xs"
             >
-              360
+              {brandBadgeText}
             </div>
             <div>
               <p className="text-brand-primary text-xs font-semibold tracking-wide uppercase print:text-[10px]">
@@ -1056,9 +1064,9 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
             </section>
           )}
 
-          {/* Deterministic PDI Insights (each row avoids break, container flows across pages) */}
+          {/* Deterministic PDI Insights (kept intact on PDF print) */}
           {report.developmentInsights.length > 0 && (
-            <section className="print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
+            <section className="print-avoid-break print-card-compact border-brand-border bg-brand-surface rounded-2xl border p-5 shadow-xs">
               <div className="print-avoid-break flex items-center gap-2">
                 <Lightbulb className="text-brand-primary size-5 print:size-4" />
                 <div>
@@ -1202,7 +1210,11 @@ function IndividualReportView({ report, onBack }: IndividualReportViewProps) {
   );
 }
 
-export function AdminReportsSection() {
+interface AdminReportsSectionProps {
+  readonly brandBadgeText?: string | undefined;
+}
+
+export function AdminReportsSection({ brandBadgeText = '360' }: AdminReportsSectionProps = {}) {
   const r = es.admin.reports;
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('');
@@ -1260,7 +1272,7 @@ export function AdminReportsSection() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:space-y-0">
       {/* Controls Bar (hidden on PDF print) */}
       <section className="no-print border-brand-border bg-brand-surface space-y-3 rounded-2xl border p-4 shadow-xs">
         <div
@@ -1394,6 +1406,7 @@ export function AdminReportsSection() {
         ) : (
           <IndividualReportView
             report={individualReportQuery.data}
+            brandBadgeText={brandBadgeText}
             onBack={() => {
               setSelectedEvaluateeId(null);
             }}
@@ -1427,6 +1440,7 @@ export function AdminReportsSection() {
       ) : (
         <OrganizationalDashboard
           report={projectReportQuery.data}
+          brandBadgeText={brandBadgeText}
           onSelectEvaluatee={(id) => {
             setSelectedEvaluateeId(id);
           }}
