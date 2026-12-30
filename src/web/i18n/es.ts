@@ -413,8 +413,15 @@ export const es = {
       loadError: 'No fue posible cargar la lista de empresas cliente.',
       activeBadge: 'Activa ahora',
       switchButton: 'Trabajar en esta empresa',
-      statsSummary: (projects: number, users: number, completed: number, total: number) =>
-        `${String(projects)} proyectos · ${String(users)} usuarios · ${String(completed)}/${String(total)} evaluaciones`,
+      statsSummary: (projects: number, users: number, completed: number, total: number) => {
+        const projectsLabel = projects === 1 ? '1 proyecto' : `${String(projects)} proyectos`;
+        const usersLabel = users === 1 ? '1 usuario' : `${String(users)} usuarios`;
+        const evalsLabel =
+          total === 1
+            ? `${String(completed)}/1 evaluación`
+            : `${String(completed)}/${String(total)} evaluaciones`;
+        return `${projectsLabel} · ${usersLabel} · ${evalsLabel}`;
+      },
       newClientButton: 'Nueva empresa cliente',
       newClientTitle: 'Crear nueva empresa cliente',
       newClientSubtitle:
@@ -440,7 +447,9 @@ export const es = {
       cloneCrossSubtitle:
         'Copia competencias, comportamientos, preguntas, pesos y grupo de benchmark desde la empresa activa hacia cualquier otro cliente (sin copiar usuarios ni asignaciones).',
       cloneCrossProjectLabel: 'Proyecto origen (empresa activa)',
+      cloneCrossProjectPlaceholder: 'Selecciona un proyecto origen…',
       cloneCrossTargetLabel: 'Empresa destino',
+      cloneCrossTargetPlaceholder: 'Selecciona la empresa destino…',
       cloneCrossNewNameLabel: 'Nombre en la empresa destino',
       cloneCrossSubmit: 'Clonar a empresa destino',
       cloneCrossSuccess: (projectName: string, targetTenant: string) =>

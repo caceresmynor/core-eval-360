@@ -12,6 +12,8 @@ import {
 import { PolarAreaChart } from '../src/web/components/admin/charts/PolarAreaChart';
 import { RadarChart } from '../src/web/components/admin/charts/RadarChart';
 import { formatPdiInsight } from '../src/web/components/admin/pdi-format';
+import adminProjectsSource from '../src/web/components/admin/AdminProjectsSection.tsx?raw';
+import { es } from '../src/web/i18n/es';
 import type {
   IndividualCompetencyMetricDto,
   JohariInsightDto,
@@ -430,5 +432,90 @@ describe('CONSULT-01 PerspectiveDotPlot P25–P75 favorability zone', () => {
     expect(html).toContain('P25–P75: 4.80–6.10');
     expect(html).toContain('Zona de favorabilidad (P25–P75)');
     expect(html).not.toContain('style=');
+  });
+});
+
+describe('HOTFIX-03 PDF dynamic badgeText, consultancy copy & Solo WhatsApp contact line', () => {
+  it('renders dynamic branding.badgeText (e.g. IP) in OrganizationalDashboard print header instead of hardcoded 360', () => {
+    const orgReport: ProjectAnalyticsReportDto = {
+      projectId: 'p-pacifico',
+      projectName: 'Liderazgo 2025',
+      projectStatus: 'CLOSED',
+      tenantName: 'Industrias Pacífico S.A.',
+      generatedAt: FIXED_TIMESTAMP,
+      anonymityThreshold: 3,
+      participationRate: 100,
+      completedAssignments: 4,
+      totalAssignments: 4,
+      evaluatedCount: 4,
+      totalEvaluatees: 4,
+      orgOverallMean: 5.5,
+      orgStdDev: 0.4,
+      orgConsensusLevel: 'HIGH',
+      scaleMin: 1,
+      scaleMax: 7,
+      competencySummary: sampleCompetencies.map((c) => ({
+        competencyId: c.competencyId,
+        name: c.name,
+        description: c.description,
+        displayOrder: c.displayOrder,
+        mean: c.orgMean,
+        stdDev: c.stdDev,
+        consensusLevel: c.consensusLevel,
+        band: c.band,
+        responseCount: c.responseCount,
+      })),
+      strongestCompetency: {
+        competencyId: 'c1',
+        name: 'Liderazgo Colaborativo',
+        mean: 5.8,
+        band: 'SOLID',
+      },
+      priorityCompetency: {
+        competencyId: 'c4',
+        name: 'Pensamiento Estratégico',
+        mean: 4.5,
+        band: 'DEVELOPING',
+      },
+      heatmap: [],
+    };
+
+    const html = renderToStaticMarkup(
+      <OrganizationalDashboard
+        report={orgReport}
+        brandBadgeText="IP"
+        onSelectEvaluatee={() => {
+          /* no-op for SSR test */
+        }}
+      />,
+    );
+
+    expect(html).toContain('data-print-brand-badge="org"');
+    expect(html).toContain('>IP</div>');
+    expect(html).not.toContain('>360</div>');
+    expect(html).not.toContain('style=');
+  });
+
+  it('pluralizes consultancy tenant summary properly and exposes clear cloning placeholders', () => {
+    expect(es.admin.consultancy.statsSummary(1, 1, 1, 1)).toBe('1 proyecto · 1 usuario · 1/1 evaluación');
+    expect(es.admin.consultancy.statsSummary(1, 5, 4, 4)).toBe('1 proyecto · 5 usuarios · 4/4 evaluaciones');
+    expect(es.admin.consultancy.statsSummary(2, 6, 9, 15)).toBe(
+      '2 proyectos · 6 usuarios · 9/15 evaluaciones',
+    );
+    expect(es.admin.consultancy.cloneCrossProjectPlaceholder).toBe('Selecciona un proyecto origen…');
+    expect(es.admin.consultancy.cloneCrossTargetPlaceholder).toBe('Selecciona la empresa destino…');
+  });
+
+  it('renders Solo WhatsApp badge only once per pending evaluator card without repeating it in the contact line', () => {
+    const src = adminProjectsSource;
+    // Contact line renders email only when !evaluator.whatsappOnly, keeping only the Phone line for whatsappOnly
+    expect(src).toContain('{!evaluator.whatsappOnly && (');
+    expect(src).toContain('<span className="truncate">{evaluator.email}</span>');
+    // Only one occurrence of whatsappOnlyBadge inside the pendingEvaluators card block
+    const cardStart = src.indexOf('{pendingEvaluators.map((evaluator) => {');
+    const cardEnd = src.indexOf('{issueLinksMutation.isError && (', cardStart);
+    const cardSnippet = src.slice(cardStart, cardEnd);
+    const occurrences = cardSnippet.split('es.admin.magicLinks.whatsappOnlyBadge').length - 1;
+    expect(occurrences).toBe(1);
   });
 });

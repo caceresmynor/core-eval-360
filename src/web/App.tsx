@@ -116,6 +116,7 @@ function AppShell() {
         <AdminPage
           userRole={auth.user.role}
           tenantName={auth.tenant.name}
+          brandBadgeText={auth.tenant.branding?.badgeText}
           isSuperadmin={auth.isSuperadmin === true || auth.user.isSuperadmin === true}
           activeTenantId={auth.activeTenantId ?? auth.tenant.id}
         />
