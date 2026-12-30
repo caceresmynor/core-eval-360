@@ -117,6 +117,149 @@ export const es = {
     switchToDark: 'Cambiar a modo oscuro',
     switchToLight: 'Cambiar a modo claro',
   },
+  help: {
+    headerButtonLabel: 'Ayuda',
+    headerButtonAriaLabel: 'Guía rápida y recorrido interactivo',
+    closeModalAriaLabel: 'Cerrar guía rápida',
+    guideModalTitle: 'Guía rápida de la plataforma',
+    guideModalSubtitle: 'Manual de bolsillo con las acciones clave según tu rol.',
+    adminSectionTitle: 'Panel de Administración y Consultora',
+    evaluatorSectionTitle: 'Portal del Evaluador',
+    startAdminTour: 'Iniciar recorrido Admin',
+    repeatAdminTour: 'Repetir recorrido Admin',
+    startEvaluatorTour: 'Iniciar recorrido Evaluador',
+    repeatEvaluatorTour: 'Repetir recorrido Evaluador',
+    openEvaluationsHint: 'Al iniciarlo desde aquí, te llevaremos automáticamente a Mis Evaluaciones.',
+    openAdminHint: 'Al iniciarlo desde aquí, te llevaremos automáticamente a Administración.',
+    tourCompletedBadge: 'Visto',
+    resetTours: 'Restablecer avisos de bienvenida',
+    welcomeTitle: '¿Primera vez aquí? Conoce la plataforma en 60 segundos',
+    welcomeAdminBody:
+      'Recorre en pocos pasos cómo gestionar proyectos 360°, cuestionarios, carga Excel, reportes ejecutivos y marca propia.',
+    welcomeEvaluatorBody:
+      'Descubre cómo ubicar tu autoevaluación, alternar entre vista individual o matriz y enviar con anonimato.',
+    welcomeStart: 'Iniciar recorrido',
+    welcomeDismiss: 'Ahora no',
+    stepCounter: (current: number, total: number) => `Paso ${String(current)} de ${String(total)}`,
+    prev: 'Anterior',
+    next: 'Siguiente',
+    finish: 'Finalizar',
+    closeTour: 'Cerrar recorrido',
+    keyboardHint: 'Atajos: ← Anterior · → Siguiente · Esc Cerrar',
+    guideCards: {
+      admin: [
+        {
+          id: 'consultancy',
+          superadminOnly: true,
+          title: 'Modo Consultora',
+          description:
+            'Cambia de empresa cliente en 1 clic con marca propia y clona cuestionarios entre ellas.',
+        },
+        {
+          id: 'projects',
+          superadminOnly: false,
+          title: 'Proyectos y Distribución',
+          description:
+            'Define estado, pesos 360°/270°, etiquetas de escala y envía invitaciones por Correo o WhatsApp.',
+        },
+        {
+          id: 'questionnaire',
+          superadminOnly: false,
+          title: 'Cuestionario en 3 Niveles',
+          description:
+            'Organiza Competencia → Comportamiento → Pregunta con escalas 1–5 o 1–7 y metas mínimas.',
+        },
+        {
+          id: 'import',
+          superadminOnly: false,
+          title: 'Ingesta Masiva Excel',
+          description:
+            'Descarga la plantilla .xlsx, carga asignaciones sin duplicados y usa usuarios Solo WhatsApp.',
+        },
+        {
+          id: 'reports',
+          superadminOnly: false,
+          title: 'Reportes y PDF Ejecutivo',
+          description:
+            'Consulta filtros por área, k-Anonymity, Dot Plot P25–P75, Ventana de Johari y descarga PDF.',
+        },
+        {
+          id: 'branding',
+          superadminOnly: false,
+          title: 'Identidad White-Label',
+          description: 'Personaliza nombre, subtítulo, sigla y paleta corporativa en toda la app y sus PDFs.',
+        },
+      ],
+      evaluator: [
+        {
+          id: 'assignments',
+          title: 'Evaluaciones y Autoevaluación',
+          description: 'Ubica tus evaluaciones pendientes y distingue la insignia de Autoevaluación.',
+        },
+        {
+          id: 'dualView',
+          title: 'Vista Dual: Individual o Matriz',
+          description: 'Responde persona por persona o compara en matriz rápida sin perder tu avance.',
+        },
+        {
+          id: 'anonymity',
+          title: 'Anonimato y Envío Seguro',
+          description: 'Guarda borradores y envía tranquilo: k-Anonymity protege tu confidencialidad.',
+        },
+      ],
+    },
+    tours: {
+      admin: {
+        consultancy: {
+          title: 'Modo Consultora Multi-Empresa',
+          description:
+            'Cambia de empresa cliente en un clic desde este selector o la pestaña Clientes, aplicando su marca propia y clonando cuestionarios entre organizaciones.',
+        },
+        projects: {
+          title: 'Proyectos, Ponderación y Distribución',
+          description:
+            'Administra el ciclo de vida, clonación, pesos 360°/270°, etiquetas de escala y recordatorios por Correo, WhatsApp 1-Clic o Solo WhatsApp.',
+        },
+        questionnaire: {
+          title: 'Cuestionario en 3 Niveles',
+          description:
+            'Estructura Competencia → Comportamiento → Pregunta con escalas 1–5 o 1–7, meta mínima esperada y protección automática si ya existen respuestas.',
+        },
+        import: {
+          title: 'Ingesta Masiva Excel',
+          description:
+            'Descarga la plantilla .xlsx, realiza cargas idempotentes con detección de Autoevaluación y soporta evaluadores Solo WhatsApp con departamento y puesto.',
+        },
+        reports: {
+          title: 'Reportes Ejecutivos, Benchmark y PDF',
+          description:
+            'Filtra por área, ajusta k-Anonymity y explora el Dot Plot con Zona de Favorabilidad P25–P75, Ventana de Johari, desglose por comportamientos y exportación PDF.',
+        },
+        branding: {
+          title: 'Identidad White-Label en Vivo',
+          description:
+            'Configura nombre, subtítulo, insignia y paleta corporativa; los cambios se aplican al instante en pantalla, correos y encabezados de PDF.',
+        },
+      },
+      evaluator: {
+        assignments: {
+          title: 'Tus Evaluaciones y Autoevaluación',
+          description:
+            'Aquí ves tu avance global y las personas asignadas. Identifica tu propia Autoevaluación por su insignia dedicada antes de comenzar.',
+        },
+        dualView: {
+          title: 'Vista Dual: Individual o Matriz',
+          description:
+            'Alterna en cualquier momento entre responder persona por persona (con etiquetas de escala) o usar la vista Matriz rápida sin perder progreso.',
+        },
+        anonymity: {
+          title: 'Anonimato y Envío Seguro',
+          description:
+            'Tus respuestas se guardan como borrador automáticamente. Al enviar, el umbral k-Anonymity protege la confidencialidad de puntajes y comentarios.',
+        },
+      },
+    },
+  },
   admin: {
     title: 'Panel de Administración',
     subtitle: 'Gestiona proyectos de evaluación 360°, avance del equipo, ingesta Excel y enlaces de acceso.',

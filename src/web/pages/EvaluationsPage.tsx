@@ -11,7 +11,10 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { IndividualEvaluationView } from '../components/IndividualEvaluationView';
+import { TOUR_HIGHLIGHT_CLASS, TOUR_TARGET_IDS } from '../components/help/walkthrough-steps';
+import { WelcomeTourBanner } from '../components/help/WelcomeTourBanner';
 import { MatrixEvaluationView } from '../components/MatrixEvaluationView';
+import { useWalkthrough } from '../hooks/useWalkthrough';
 import { es } from '../i18n/es';
 import { ApiClientError, apiClient, type EvaluatorAssignmentDto } from '../lib/api-client';
 import { computeMissingRequiredIds, useEvaluationStore } from '../stores/evaluation-store';
@@ -20,6 +23,7 @@ const t = es;
 const AUTOSAVE_DEBOUNCE_MS = 900;
 
 export function EvaluationsPage({ userId }: { readonly userId: string }) {
+  const walkthrough = useWalkthrough();
   const hydrated = useEvaluationStore((s) => s.hydrated);
   const competencies = useEvaluationStore((s) => s.competencies);
   const questions = useEvaluationStore((s) => s.questions);
@@ -205,10 +209,30 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
     );
   }
 
+  const activeTourStep = walkthrough.activeTour === 'evaluator' ? walkthrough.currentStep : null;
+  const showWelcomeBanner = !walkthrough.activeTour && walkthrough.evaluatorStatus === 'pending';
+
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${walkthrough.activeTour === 'evaluator' ? 'pb-48 sm:pb-28 print:pb-0' : ''}`}>
+      {showWelcomeBanner && (
+        <WelcomeTourBanner
+          tourId="evaluator"
+          onStart={() => {
+            walkthrough.start('evaluator');
+          }}
+          onDismiss={() => {
+            walkthrough.dismissWelcome('evaluator');
+          }}
+        />
+      )}
+
       {/* Compact Header & Controls */}
-      <section className="border-brand-border bg-brand-surface rounded-brand border p-3.5 shadow-sm sm:p-5">
+      <section
+        data-tour-id={TOUR_TARGET_IDS.evaluatorAssignments}
+        className={`border-brand-border bg-brand-surface rounded-brand border p-3.5 shadow-sm sm:p-5 ${
+          activeTourStep?.targetId === TOUR_TARGET_IDS.evaluatorAssignments ? TOUR_HIGHLIGHT_CLASS : ''
+        }`}
+      >
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
@@ -228,7 +252,10 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
           <div
             role="group"
             aria-label="Modo de visualización"
-            className="border-brand-border bg-brand-background rounded-brand grid grid-cols-2 gap-1 border p-1 sm:inline-grid"
+            data-tour-id={TOUR_TARGET_IDS.evaluatorDualView}
+            className={`border-brand-border bg-brand-background rounded-brand grid grid-cols-2 gap-1 border p-1 sm:inline-grid ${
+              activeTourStep?.targetId === TOUR_TARGET_IDS.evaluatorDualView ? TOUR_HIGHLIGHT_CLASS : ''
+            }`}
           >
             <button
               type="button"
@@ -389,27 +416,32 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
         </section>
       )}
 
-      {viewMode === 'matrix' ? (
-        <MatrixEvaluationView
-          competencies={activeCompetencies}
-          questions={activeQuestions}
-          assignments={assignments}
-          scaleLabels={activeScaleLabels}
-          onRequestSubmit={handleRequestSubmit}
-          submittingId={submittingId}
-        />
-      ) : (
-        <IndividualEvaluationView
-          competencies={activeCompetencies}
-          questions={activeQuestions}
-          assignments={assignments}
-          scaleLabels={activeScaleLabels}
-          selectedAssignmentId={selectedAssignmentId}
-          onSelectAssignment={selectAssignment}
-          onRequestSubmit={handleRequestSubmit}
-          submittingId={submittingId}
-        />
-      )}
+      <div
+        data-tour-id={TOUR_TARGET_IDS.evaluatorContent}
+        className={activeTourStep?.targetId === TOUR_TARGET_IDS.evaluatorContent ? TOUR_HIGHLIGHT_CLASS : ''}
+      >
+        {viewMode === 'matrix' ? (
+          <MatrixEvaluationView
+            competencies={activeCompetencies}
+            questions={activeQuestions}
+            assignments={assignments}
+            scaleLabels={activeScaleLabels}
+            onRequestSubmit={handleRequestSubmit}
+            submittingId={submittingId}
+          />
+        ) : (
+          <IndividualEvaluationView
+            competencies={activeCompetencies}
+            questions={activeQuestions}
+            assignments={assignments}
+            scaleLabels={activeScaleLabels}
+            selectedAssignmentId={selectedAssignmentId}
+            onSelectAssignment={selectAssignment}
+            onRequestSubmit={handleRequestSubmit}
+            submittingId={submittingId}
+          />
+        )}
+      </div>
 
       {/* Confirmation dialog */}
       {confirmTarget && (
