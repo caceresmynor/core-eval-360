@@ -632,7 +632,11 @@ describe('METH-01: HTTP APIs (Excel auto-SELF, Project Weights CRUD, RBAC, Multi
     const managerCookie = await loginAs(app, env, 'manager@demo.example');
     const emp2Cookie = await loginAs(app, env, 'employee2@demo.example');
 
-    const projectRow = db.sqlite.prepare('SELECT id FROM projects LIMIT 1').get() as { id: string };
+    const projectRow = db.sqlite
+      .prepare(
+        "SELECT p.id FROM projects p JOIN tenants t ON t.id = p.tenant_id WHERE t.slug = 'demo-org' LIMIT 1",
+      )
+      .get() as { id: string };
     const carlosRow = db.sqlite
       .prepare("SELECT id FROM users WHERE email = 'manager@demo.example'")
       .get() as { id: string };

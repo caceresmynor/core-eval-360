@@ -409,3 +409,26 @@ describe('SCALE-01 PerspectiveDotPlot targetScore reference', () => {
     expect(html).not.toContain('style=');
   });
 });
+
+describe('CONSULT-01 PerspectiveDotPlot P25–P75 favorability zone', () => {
+  it('renders horizontal P25–P75 shaded band, pill, and legend with zero inline styles', () => {
+    const withHistorical: readonly IndividualCompetencyMetricDto[] = sampleCompetencies.map((c) => ({
+      ...c,
+      historicalBenchmark: {
+        historicalMean: 5.4,
+        favorabilityMin: 4.8,
+        favorabilityMax: 6.1,
+        sampleEvaluatees: 8,
+        sampleProjects: 2,
+        zone: 'IN_ZONE',
+      },
+    }));
+    const html = renderToStaticMarkup(
+      <PerspectiveDotPlot competencies={withHistorical} scaleMin={1} scaleMax={7} />,
+    );
+    expect(html).toContain('data-dot-favorability="true"');
+    expect(html).toContain('P25–P75: 4.80–6.10');
+    expect(html).toContain('Zona de favorabilidad (P25–P75)');
+    expect(html).not.toContain('style=');
+  });
+});

@@ -61,11 +61,11 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
     expect(first).toMatchObject({
       tenantSlug: DEMO_TENANT.slug,
       tenants: { created: 1, existing: 0 },
-      users: { created: 5, existing: 0 },
+      users: { created: 6, existing: 0 },
       competencies: { created: 5, existing: 0 },
       questions: { created: 12, existing: 0 },
       projects: { created: 1, existing: 0 },
-      assignments: { created: 14, existing: 0 },
+      assignments: { created: 15, existing: 0 },
     });
 
     const second = await persistence.seedService.run();
@@ -73,11 +73,11 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
       tenantSlug: DEMO_TENANT.slug,
       tenantId: first.tenantId,
       tenants: { created: 0, existing: 1 },
-      users: { created: 0, existing: 5 },
+      users: { created: 0, existing: 6 },
       competencies: { created: 0, existing: 5 },
       questions: { created: 0, existing: 12 },
       projects: { created: 0, existing: 1 },
-      assignments: { created: 0, existing: 14 },
+      assignments: { created: 0, existing: 15 },
     });
 
     const { repositories } = persistence;
@@ -91,11 +91,14 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
       ? await repositories.assignments.listByProject(first.tenantId, project.id)
       : [];
 
-    expect(users).toHaveLength(5);
-    expect(users.every((u) => u.email.endsWith('@demo.example'))).toBe(true);
+    expect(users).toHaveLength(6);
+    expect(users.every((u) => u.email.endsWith('@demo.example') || u.email.endsWith('@whatsapp.local'))).toBe(
+      true,
+    );
+    expect(users.filter((u) => u.whatsappOnly)).toHaveLength(1);
     expect(users.filter((u) => u.role === 'ADMIN')).toHaveLength(1);
     expect(users.filter((u) => u.role === 'MANAGER')).toHaveLength(1);
-    expect(users.filter((u) => u.role === 'EMPLOYEE')).toHaveLength(3);
+    expect(users.filter((u) => u.role === 'EMPLOYEE')).toHaveLength(4);
 
     expect(competencies).toHaveLength(5);
     expect(questions).toHaveLength(12);
@@ -103,7 +106,7 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
     expect(questions.filter((q) => q.type === 'OPEN')).toHaveLength(2);
 
     expect(projects).toHaveLength(1);
-    expect(assignments).toHaveLength(14);
+    expect(assignments).toHaveLength(15);
     expect(
       assignments.every((a) =>
         a.relationship === 'SELF' ? a.evaluatorId === a.evaluateeId : a.evaluatorId !== a.evaluateeId,
@@ -111,7 +114,7 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
     ).toBe(true);
     expect(assignments.filter((a) => a.relationship === 'SELF')).toHaveLength(3);
     expect(assignments.filter((a) => a.status === 'COMPLETED')).toHaveLength(9);
-    expect(assignments.filter((a) => a.status === 'PENDING')).toHaveLength(5);
+    expect(assignments.filter((a) => a.status === 'PENDING')).toHaveLength(6);
 
     const completedIds = assignments.filter((a) => a.status === 'COMPLETED').map((a) => a.id);
     const seededAnswers = await repositories.answers.listByAssignmentIds(first.tenantId, completedIds);
@@ -154,12 +157,12 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
     const body1 = await res1.json<SuccessEnvelope<SeedSummary>>();
     expect(res1.status).toBe(200);
     expect(body1.success).toBe(true);
-    expect(body1.data.assignments).toEqual({ created: 14, existing: 0 });
+    expect(body1.data.assignments).toEqual({ created: 15, existing: 0 });
 
     const res2 = await app.request('/api/dev/seed', { method: 'POST' }, env);
     const body2 = await res2.json<SuccessEnvelope<SeedSummary>>();
     expect(res2.status).toBe(200);
-    expect(body2.data.assignments).toEqual({ created: 0, existing: 14 });
+    expect(body2.data.assignments).toEqual({ created: 0, existing: 15 });
   });
 });
 
@@ -253,11 +256,11 @@ describe('POST /api/dev/reset (DEMO-01)', () => {
     expect(reseedBody.data).toMatchObject({
       tenantSlug: DEMO_TENANT.slug,
       tenants: { created: 1, existing: 0 },
-      users: { created: 5, existing: 0 },
+      users: { created: 6, existing: 0 },
       competencies: { created: 5, existing: 0 },
       questions: { created: 12, existing: 0 },
       projects: { created: 1, existing: 0 },
-      assignments: { created: 14, existing: 0 },
+      assignments: { created: 15, existing: 0 },
     });
   });
 });
