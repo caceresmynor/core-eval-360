@@ -25,6 +25,9 @@ import { AdminImportSection } from '../components/admin/AdminImportSection';
 import { AdminProjectsSection } from '../components/admin/AdminProjectsSection';
 import { AdminQuestionnaireSection } from '../components/admin/AdminQuestionnaireSection';
 import { AdminReportsSection } from '../components/admin/AdminReportsSection';
+import { TOUR_HIGHLIGHT_CLASS, TOUR_TARGET_IDS } from '../components/help/walkthrough-steps';
+import { WelcomeTourBanner } from '../components/help/WelcomeTourBanner';
+import { useWalkthrough } from '../hooks/useWalkthrough';
 import { es } from '../i18n/es';
 import { getAdminPermissions, type AdminTabId } from '../lib/admin-helpers';
 import { ApiClientError, apiClient, type AuthMeResponse } from '../lib/api-client';
@@ -48,6 +51,7 @@ export function AdminPage({
 }: AdminPageProps) {
   const qc = useQueryClient();
   const { navigate } = useRouter();
+  const walkthrough = useWalkthrough();
   const resetEvaluations = useEvaluationStore((s) => s.reset);
   const permissions = getAdminPermissions(userRole, isSuperadmin);
   const [activeTab, setActiveTab] = useState<AdminTabId>('projects');
@@ -66,6 +70,8 @@ export function AdminPage({
       window.clearTimeout(timerId);
     };
   }, [seedFeedback]);
+
+  const activeTourStep = walkthrough.activeTour === 'admin' ? walkthrough.currentStep : null;
 
   const handleSelectTab = (tab: AdminTabId) => {
     setActiveTab(tab);
@@ -167,12 +173,41 @@ export function AdminPage({
     },
   });
 
-  const resolvedTab: AdminTabId = permissions.availableTabs.includes(activeTab) ? activeTab : 'projects';
+  const tourTab =
+    activeTourStep?.adminTab && permissions.availableTabs.includes(activeTourStep.adminTab)
+      ? activeTourStep.adminTab
+      : null;
+  const resolvedTab: AdminTabId =
+    tourTab ?? (permissions.availableTabs.includes(activeTab) ? activeTab : 'projects');
   const currentTenantId = consultancyQuery.data?.activeTenantId ?? activeTenantId ?? '';
   const clientTenants = consultancyQuery.data?.tenants ?? [];
 
+  const isConsultancyHighlighted = activeTourStep?.targetId === TOUR_TARGET_IDS.adminConsultancy;
+  const activeSectionTourId = (() => {
+    switch (resolvedTab) {
+      case 'consultancy':
+        return TOUR_TARGET_IDS.adminConsultancy;
+      case 'questionnaire':
+        return TOUR_TARGET_IDS.adminQuestionnaire;
+      case 'branding':
+        return TOUR_TARGET_IDS.adminBranding;
+      case 'import':
+        return TOUR_TARGET_IDS.adminImport;
+      case 'reports':
+        return TOUR_TARGET_IDS.adminReports;
+      case 'projects':
+        return TOUR_TARGET_IDS.adminProjects;
+    }
+  })();
+  const isSectionHighlighted = activeTourStep?.targetId === activeSectionTourId;
+  const showWelcomeBanner = !walkthrough.activeTour && walkthrough.adminStatus === 'pending';
+
   return (
-    <div className="space-y-6 print:space-y-0">
+    <div
+      className={`space-y-6 print:space-y-0 ${
+        walkthrough.activeTour === 'admin' ? 'pb-48 sm:pb-28 print:pb-0' : ''
+      }`}
+    >
       {/* Page Header */}
       <header className="no-print flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
@@ -227,9 +262,25 @@ export function AdminPage({
         )}
       </header>
 
+      {showWelcomeBanner && (
+        <WelcomeTourBanner
+          tourId="admin"
+          onStart={() => {
+            walkthrough.start('admin');
+          }}
+          onDismiss={() => {
+            walkthrough.dismissWelcome('admin');
+          }}
+        />
+      )}
+
       {/* Compact SuperAdmin Active Client Switcher */}
       {permissions.canManageConsultancy && clientTenants.length > 0 && (
-        <div className="no-print border-brand-primary/30 bg-brand-surface flex flex-col gap-2.5 rounded-2xl border px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className={`no-print border-brand-primary/30 bg-brand-surface flex flex-col gap-2.5 rounded-2xl border px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:justify-between ${
+            isConsultancyHighlighted ? TOUR_HIGHLIGHT_CLASS : ''
+          }`}
+        >
           <div className="flex items-center gap-2.5">
             <Building2 className="text-brand-primary size-4 shrink-0" />
             <label htmlFor="consultancy-tenant-switcher" className="text-brand-ink text-xs font-semibold">
@@ -417,23 +468,25 @@ export function AdminPage({
       )}
 
       {/* Active Section */}
-      {resolvedTab === 'consultancy' && permissions.canManageConsultancy ? (
-        <AdminConsultancySection />
-      ) : resolvedTab === 'questionnaire' && permissions.canManageQuestionnaire ? (
-        <AdminQuestionnaireSection key={currentTenantId} />
-      ) : resolvedTab === 'branding' && permissions.canManageBranding ? (
-        <AdminBrandingSection key={currentTenantId} />
-      ) : resolvedTab === 'import' && permissions.canImportExcel ? (
-        <AdminImportSection key={currentTenantId} tenantName={tenantName} />
-      ) : resolvedTab === 'reports' && permissions.canViewReports ? (
-        <AdminReportsSection key={currentTenantId} brandBadgeText={brandBadgeText} />
-      ) : (
-        <AdminProjectsSection
-          key={currentTenantId}
-          canIssueMagicLinks={permissions.canIssueMagicLinks}
-          canManageProjects={permissions.canManageProjects}
-        />
-      )}
+      <div data-tour-id={activeSectionTourId} className={isSectionHighlighted ? TOUR_HIGHLIGHT_CLASS : ''}>
+        {resolvedTab === 'consultancy' && permissions.canManageConsultancy ? (
+          <AdminConsultancySection />
+        ) : resolvedTab === 'questionnaire' && permissions.canManageQuestionnaire ? (
+          <AdminQuestionnaireSection key={currentTenantId} />
+        ) : resolvedTab === 'branding' && permissions.canManageBranding ? (
+          <AdminBrandingSection key={currentTenantId} />
+        ) : resolvedTab === 'import' && permissions.canImportExcel ? (
+          <AdminImportSection key={currentTenantId} tenantName={tenantName} />
+        ) : resolvedTab === 'reports' && permissions.canViewReports ? (
+          <AdminReportsSection key={currentTenantId} brandBadgeText={brandBadgeText} />
+        ) : (
+          <AdminProjectsSection
+            key={currentTenantId}
+            canIssueMagicLinks={permissions.canIssueMagicLinks}
+            canManageProjects={permissions.canManageProjects}
+          />
+        )}
+      </div>
 
       {/* Reset Demo Data Confirmation Modal */}
       {confirmResetOpen && (

@@ -1,12 +1,15 @@
-import { Activity, ClipboardList, LogOut, ShieldCheck } from 'lucide-react';
+import { Activity, ClipboardList, HelpCircle, LogOut, ShieldCheck } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 
 import { resolveTenantBranding } from '../../shared/branding';
 import type { UserRole } from '../../shared/types';
+import { useWalkthrough } from '../hooks/useWalkthrough';
 import { es } from '../i18n/es';
 import type { AuthMeResponse } from '../lib/api-client';
 import { useRouter } from '../lib/router-context';
 import { applyBrandPalette } from '../theme/brand';
+import { GuidedWalkthrough } from './help/GuidedWalkthrough';
+import { HelpGuideModal } from './help/HelpGuideModal';
 import { ThemeToggle } from './ThemeToggle';
 
 const t = es;
@@ -31,7 +34,9 @@ interface AppLayoutProps {
 
 export function AppLayout({ auth, onLogout, loggingOut, children }: AppLayoutProps) {
   const { pathname, navigate } = useRouter();
+  const walkthrough = useWalkthrough();
   const canAccessAdmin = auth.user.role === 'ADMIN' || auth.user.role === 'MANAGER';
+  const isSuperadmin = auth.isSuperadmin === true || auth.user.isSuperadmin === true;
   const branding = auth.tenant.branding ?? resolveTenantBranding(auth.tenant.name, auth.tenant.brandingJson);
 
   useEffect(() => {
@@ -99,6 +104,16 @@ export function AppLayout({ auth, onLogout, loggingOut, children }: AppLayoutPro
               <p className="max-w-44 truncate text-sm leading-tight font-medium">{auth.user.name}</p>
               <p className="text-brand-muted text-xs">{roleLabel(auth.user.role)}</p>
             </div>
+            <button
+              type="button"
+              onClick={walkthrough.openGuide}
+              aria-label={t.help.headerButtonAriaLabel}
+              title={t.help.headerButtonAriaLabel}
+              className="border-brand-border bg-brand-surface text-brand-muted hover:bg-brand-background hover:text-brand-text rounded-brand inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border px-2.5 text-xs font-medium transition-colors print:hidden"
+            >
+              <HelpCircle className="size-4 shrink-0" />
+              <span className="hidden lg:inline">{t.help.headerButtonLabel}</span>
+            </button>
             <ThemeToggle />
             <button
               type="button"
@@ -147,6 +162,29 @@ export function AppLayout({ auth, onLogout, loggingOut, children }: AppLayoutPro
       <footer className="no-print text-brand-muted px-4 py-6 text-center text-xs">
         {t.footer.environment}
       </footer>
+
+      <HelpGuideModal
+        isOpen={walkthrough.isGuideOpen}
+        role={auth.user.role}
+        isSuperadmin={isSuperadmin}
+        adminStatus={walkthrough.adminStatus}
+        evaluatorStatus={walkthrough.evaluatorStatus}
+        onClose={walkthrough.closeGuide}
+        onStartTour={walkthrough.start}
+        onResetTours={walkthrough.reset}
+      />
+
+      {walkthrough.activeTour && (
+        <GuidedWalkthrough
+          steps={walkthrough.steps}
+          stepIndex={walkthrough.stepIndex}
+          onPrev={walkthrough.prev}
+          onNext={walkthrough.next}
+          onClose={() => {
+            walkthrough.close(false);
+          }}
+        />
+      )}
     </div>
   );
 }

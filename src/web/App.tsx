@@ -3,6 +3,8 @@ import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { AppLayout } from './components/AppLayout';
+import type { TourId } from './components/help/walkthrough-steps';
+import { WalkthroughProvider } from './components/help/WalkthroughProvider';
 import { es } from './i18n/es';
 import { apiClient, type AuthMeResponse } from './lib/api-client';
 import { RouterProvider } from './lib/router';
@@ -63,6 +65,16 @@ function AppShell() {
     }
   }, [navigate, qc, resetEvaluations]);
 
+  const handleNavigateToTour = useCallback(
+    (tourId: TourId) => {
+      const targetPath = tourId === 'admin' ? '/admin' : '/evaluations';
+      if (pathname !== targetPath) {
+        navigate(targetPath);
+      }
+    },
+    [navigate, pathname],
+  );
+
   // Route redirects once auth check resolves
   useEffect(() => {
     if (meQuery.isPending) return;
@@ -107,23 +119,30 @@ function AppShell() {
   }
 
   const canAccessAdmin = auth.user.role === 'ADMIN' || auth.user.role === 'MANAGER';
+  const isSuperadmin = auth.isSuperadmin === true || auth.user.isSuperadmin === true;
 
   return (
-    <AppLayout auth={auth} onLogout={handleLogout} loggingOut={loggingOut}>
-      {pathname === '/status' ? (
-        <StatusPage />
-      ) : pathname === '/admin' && canAccessAdmin ? (
-        <AdminPage
-          userRole={auth.user.role}
-          tenantName={auth.tenant.name}
-          brandBadgeText={auth.tenant.branding?.badgeText}
-          isSuperadmin={auth.isSuperadmin === true || auth.user.isSuperadmin === true}
-          activeTenantId={auth.activeTenantId ?? auth.tenant.id}
-        />
-      ) : (
-        <EvaluationsPage userId={auth.user.id} />
-      )}
-    </AppLayout>
+    <WalkthroughProvider
+      role={auth.user.role}
+      isSuperadmin={isSuperadmin}
+      onNavigateToTour={handleNavigateToTour}
+    >
+      <AppLayout auth={auth} onLogout={handleLogout} loggingOut={loggingOut}>
+        {pathname === '/status' ? (
+          <StatusPage />
+        ) : pathname === '/admin' && canAccessAdmin ? (
+          <AdminPage
+            userRole={auth.user.role}
+            tenantName={auth.tenant.name}
+            brandBadgeText={auth.tenant.branding?.badgeText}
+            isSuperadmin={isSuperadmin}
+            activeTenantId={auth.activeTenantId ?? auth.tenant.id}
+          />
+        ) : (
+          <EvaluationsPage userId={auth.user.id} />
+        )}
+      </AppLayout>
+    </WalkthroughProvider>
   );
 }
 

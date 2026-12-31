@@ -5,3 +5,5 @@ allowBuilds:
   workerd: true
 minimumReleaseAgeExclude:
   - '@cloudflare/vite-plugin@1.72.4'
+overrides:
+  ws: '>=8.23.2'
