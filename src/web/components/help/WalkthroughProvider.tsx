@@ -143,18 +143,24 @@ export function WalkthroughProvider({
     };
   }, [activeTour, close, next, prev]);
 
-  // Smoothly scroll highlighted target element into view after tab/view updates
+  // Smoothly scroll highlighted target element to the top (below sticky header) after tab/view updates
   useEffect(() => {
     if (!currentStep) return undefined;
     const targetId = currentStep.targetId;
-    const rafId = window.requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`[data-tour-id="${targetId}"]`);
-      if (el && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+    let innerRafId: number | null = null;
+    const outerRafId = window.requestAnimationFrame(() => {
+      innerRafId = window.requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(`[data-tour-id="${targetId}"]`);
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
     });
     return () => {
-      window.cancelAnimationFrame(rafId);
+      window.cancelAnimationFrame(outerRafId);
+      if (innerRafId !== null) {
+        window.cancelAnimationFrame(innerRafId);
+      }
     };
   }, [currentStep]);
 

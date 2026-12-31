@@ -13,8 +13,11 @@ import {
   type StorageLike,
 } from '../src/web/components/help/walkthrough-steps';
 import { WelcomeTourBanner } from '../src/web/components/help/WelcomeTourBanner';
+import walkthroughProviderSource from '../src/web/components/help/WalkthroughProvider.tsx?raw';
 import { es } from '../src/web/i18n/es';
 import { getAdminPermissions } from '../src/web/lib/admin-helpers';
+import adminPageSource from '../src/web/pages/AdminPage.tsx?raw';
+import evaluationsPageSource from '../src/web/pages/EvaluationsPage.tsx?raw';
 
 describe('UX-01: Help Guide & Native Interactive Walkthrough', () => {
   it('defines accurate role-aware steps with valid targets and Spanish i18n copy', () => {
@@ -246,5 +249,19 @@ describe('UX-01: Help Guide & Native Interactive Walkthrough', () => {
     expect(clearTourStatuses(memoryStorage)).toBe(true);
     expect(readTourStatus('admin', memoryStorage)).toBe('pending');
     expect(readTourStatus('evaluator', memoryStorage)).toBe('pending');
+  });
+
+  it('UX-02: aligns walkthrough scroll to section start below sticky header with bottom dock clearance', () => {
+    expect(walkthroughProviderSource).toContain("scrollIntoView({ behavior: 'smooth', block: 'start' })");
+    expect(walkthroughProviderSource).not.toContain("block: 'nearest'");
+    expect(walkthroughProviderSource.split('requestAnimationFrame(').length - 1).toBeGreaterThanOrEqual(2);
+
+    expect(adminPageSource).toContain('scroll-mt-36');
+    expect(adminPageSource).toContain('sm:scroll-mt-28');
+    expect(adminPageSource).toContain('pb-52 sm:pb-24 print:pb-0');
+
+    expect(evaluationsPageSource).toContain('scroll-mt-36');
+    expect(evaluationsPageSource).toContain('sm:scroll-mt-28');
+    expect(evaluationsPageSource).toContain('pb-52 sm:pb-24 print:pb-0');
   });
 });

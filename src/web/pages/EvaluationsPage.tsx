@@ -213,7 +213,7 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
   const showWelcomeBanner = !walkthrough.activeTour && walkthrough.evaluatorStatus === 'pending';
 
   return (
-    <div className={`space-y-4 ${walkthrough.activeTour === 'evaluator' ? 'pb-48 sm:pb-28 print:pb-0' : ''}`}>
+    <div className={`space-y-4 ${walkthrough.activeTour === 'evaluator' ? 'pb-52 sm:pb-24 print:pb-0' : ''}`}>
       {showWelcomeBanner && (
         <WelcomeTourBanner
           tourId="evaluator"
@@ -229,7 +229,7 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
       {/* Compact Header & Controls */}
       <section
         data-tour-id={TOUR_TARGET_IDS.evaluatorAssignments}
-        className={`border-brand-border bg-brand-surface rounded-brand border p-3.5 shadow-sm sm:p-5 ${
+        className={`border-brand-border bg-brand-surface rounded-brand scroll-mt-36 border p-3.5 shadow-sm sm:scroll-mt-28 sm:p-5 ${
           activeTourStep?.targetId === TOUR_TARGET_IDS.evaluatorAssignments ? TOUR_HIGHLIGHT_CLASS : ''
         }`}
       >
@@ -253,7 +253,7 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
             role="group"
             aria-label="Modo de visualización"
             data-tour-id={TOUR_TARGET_IDS.evaluatorDualView}
-            className={`border-brand-border bg-brand-background rounded-brand grid grid-cols-2 gap-1 border p-1 sm:inline-grid ${
+            className={`border-brand-border bg-brand-background rounded-brand grid scroll-mt-36 grid-cols-2 gap-1 border p-1 sm:inline-grid sm:scroll-mt-28 ${
               activeTourStep?.targetId === TOUR_TARGET_IDS.evaluatorDualView ? TOUR_HIGHLIGHT_CLASS : ''
             }`}
           >
@@ -418,7 +418,9 @@ export function EvaluationsPage({ userId }: { readonly userId: string }) {
 
       <div
         data-tour-id={TOUR_TARGET_IDS.evaluatorContent}
-        className={activeTourStep?.targetId === TOUR_TARGET_IDS.evaluatorContent ? TOUR_HIGHLIGHT_CLASS : ''}
+        className={`scroll-mt-36 sm:scroll-mt-28 ${
+          activeTourStep?.targetId === TOUR_TARGET_IDS.evaluatorContent ? TOUR_HIGHLIGHT_CLASS : ''
+        }`}
       >
         {viewMode === 'matrix' ? (
           <MatrixEvaluationView
