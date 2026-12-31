@@ -205,7 +205,7 @@ export function AdminPage({
   return (
     <div
       className={`space-y-6 print:space-y-0 ${
-        walkthrough.activeTour === 'admin' ? 'pb-48 sm:pb-28 print:pb-0' : ''
+        walkthrough.activeTour === 'admin' ? 'pb-52 sm:pb-24 print:pb-0' : ''
       }`}
     >
       {/* Page Header */}
@@ -468,7 +468,10 @@ export function AdminPage({
       )}
 
       {/* Active Section */}
-      <div data-tour-id={activeSectionTourId} className={isSectionHighlighted ? TOUR_HIGHLIGHT_CLASS : ''}>
+      <div
+        data-tour-id={activeSectionTourId}
+        className={`scroll-mt-36 sm:scroll-mt-28 ${isSectionHighlighted ? TOUR_HIGHLIGHT_CLASS : ''}`}
+      >
         {resolvedTab === 'consultancy' && permissions.canManageConsultancy ? (
           <AdminConsultancySection />
         ) : resolvedTab === 'questionnaire' && permissions.canManageQuestionnaire ? (
