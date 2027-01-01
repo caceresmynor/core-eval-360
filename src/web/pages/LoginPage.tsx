@@ -3,6 +3,7 @@ import { Check, Copy, Database, KeyRound, Mail, Sparkles } from 'lucide-react';
 import { useState, type SyntheticEvent } from 'react';
 
 import type { UserRole } from '../../shared/types';
+import { fetchHealth } from '../api/health';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { es } from '../i18n/es';
 import { ApiClientError, apiClient, type AuthMeResponse } from '../lib/api-client';
@@ -23,9 +24,10 @@ function roleBadgeClass(role: UserRole): string {
 
 interface LoginPageProps {
   readonly onAuthenticated: (auth: AuthMeResponse) => void;
+  readonly demoModeOverride?: boolean | undefined;
 }
 
-export function LoginPage({ onAuthenticated }: LoginPageProps) {
+export function LoginPage({ onAuthenticated, demoModeOverride }: LoginPageProps) {
   const { navigate } = useRouter();
   const queryClient = useQueryClient();
 
@@ -40,9 +42,21 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
   const [seeding, setSeeding] = useState(false);
   const [enteringEmail, setEnteringEmail] = useState<string | null>(null);
 
+  // Fail-closed: assume demo mode is OFF until /api/health explicitly confirms demoMode === true.
+  const healthQuery = useQuery({
+    queryKey: ['app-health'],
+    queryFn: ({ signal }) => fetchHealth(signal),
+    enabled: demoModeOverride === undefined,
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const demoMode = demoModeOverride ?? healthQuery.data?.demoMode === true;
+
   const demoUsersQuery = useQuery({
     queryKey: ['demo-users'],
     queryFn: () => apiClient.fetchDemoUsers(),
+    enabled: demoMode,
     retry: false,
   });
 
@@ -55,7 +69,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
     try {
       const result = await apiClient.requestMagicLink(email.trim());
       setInfoMessage(result.message);
-      if (result.previewUrl) {
+      if (demoMode && result.previewUrl) {
         setPreviewUrl(result.previewUrl);
       }
     } catch (err) {
@@ -141,7 +155,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
     }
   };
 
-  const showDemoCard = demoUsersQuery.isSuccess;
+  const showDemoCard = demoMode && demoUsersQuery.isSuccess;
   const demoUsers = demoUsersQuery.data?.users ?? [];
 
   return (
@@ -320,7 +334,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
           </form>
         )}
 
-        {previewUrl && (
+        {demoMode && previewUrl && (
           <div className="border-brand-primary/30 bg-brand-primary/5 rounded-brand mt-5 border p-4">
             <p className="text-brand-primary text-sm font-semibold">{t.auth.previewCardTitle}</p>
             <p className="text-brand-muted mt-1 text-xs">{t.auth.previewCardHint}</p>

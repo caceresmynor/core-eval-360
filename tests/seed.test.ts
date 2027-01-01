@@ -121,14 +121,14 @@ describe('SeedService (DB-02) & POST /api/dev/seed', () => {
     expect(seededAnswers).toHaveLength(9 * 12);
   });
 
-  it('returns 403 FORBIDDEN when DEMO_MODE is not enabled', async () => {
+  it('returns 403 DEMO_MODE_DISABLED when DEMO_MODE is not enabled', async () => {
     const { app } = createTestApp();
     const res = await app.request('/api/dev/seed', { method: 'POST' }, testEnv({ DB: db.d1 }));
     const body = await res.json<ErrorEnvelope>();
 
     expect(res.status).toBe(403);
     expect(body.success).toBe(false);
-    expect(body.error.code).toBe('FORBIDDEN');
+    expect(body.error.code).toBe('DEMO_MODE_DISABLED');
   });
 
   it('returns 409 CONFLICT when DEMO_MODE is true but schema is not migrated', async () => {
@@ -177,13 +177,13 @@ describe('POST /api/dev/reset (DEMO-01)', () => {
     db.close();
   });
 
-  it('returns 403 FORBIDDEN when DEMO_MODE is not enabled', async () => {
+  it('returns 403 DEMO_MODE_DISABLED when DEMO_MODE is not enabled', async () => {
     const { app } = createTestApp();
     const res = await app.request('/api/dev/reset', { method: 'POST' }, testEnv({ DB: db.d1 }));
     const body = await res.json<ErrorEnvelope>();
 
     expect(res.status).toBe(403);
-    expect(body.error.code).toBe('FORBIDDEN');
+    expect(body.error.code).toBe('DEMO_MODE_DISABLED');
   });
 
   it('returns 401 when unauthenticated and 403 for MANAGER and EMPLOYEE roles', async () => {

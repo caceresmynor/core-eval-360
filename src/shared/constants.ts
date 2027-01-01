@@ -7,6 +7,8 @@ export const SERVICE_NAME = 'core-eval-360' as const;
 
 export const APP_VERSION = '2.0.0-rc.1' as const;
 
+export const APP_ENVIRONMENTS = ['development', 'test', 'preview', 'demo', 'production'] as const;
+
 export const API_PREFIX = '/api' as const;
 
 export const HEADERS = {

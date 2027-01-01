@@ -45,6 +45,14 @@ export class ForbiddenError extends AppError {
   }
 }
 
+export class DemoModeDisabledError extends AppError {
+  readonly code = ERROR_CODES.DEMO_MODE_DISABLED;
+
+  constructor(message = 'Esta funcionalidad de demostración está deshabilitada en este entorno.') {
+    super(message);
+  }
+}
+
 export class NotFoundError extends AppError {
   readonly code = ERROR_CODES.NOT_FOUND;
 

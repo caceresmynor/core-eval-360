@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { defineMiddleware } from 'hono/handler';
 
-import { ConflictError, ForbiddenError } from '../../domain/errors';
+import { ConflictError, DemoModeDisabledError } from '../../domain/errors';
 import { successEnvelope } from '../../shared/envelope';
 import { clearSessionCookie, requireAuth, requireRole } from '../middleware/auth';
 import type { AppEnv } from '../types';
@@ -9,7 +9,12 @@ import type { AppEnv } from '../types';
 const requireDemoMode = () =>
   defineMiddleware<AppEnv>(async (c, next) => {
     if (!c.var.config.demoMode) {
-      throw new ForbiddenError('El endpoint de demo está deshabilitado.');
+      c.var.logger.warn('demo.endpoint.blocked', {
+        path: c.req.path,
+        method: c.req.method,
+        appEnv: c.var.config.appEnv,
+      });
+      throw new DemoModeDisabledError('El endpoint de demo está deshabilitado.');
     }
     await next();
   });

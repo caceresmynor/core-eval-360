@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from 'react';
 
 import type { UserRole } from '../../shared/types';
+import { fetchHealth } from '../api/health';
 import { AdminBrandingSection } from '../components/admin/AdminBrandingSection';
 import { AdminConsultancySection } from '../components/admin/AdminConsultancySection';
 import { AdminImportSection } from '../components/admin/AdminImportSection';
@@ -40,6 +41,7 @@ interface AdminPageProps {
   readonly tenantName: string;
   readonly brandBadgeText?: string | undefined;
   readonly activeTenantId?: string;
+  readonly demoModeOverride?: boolean | undefined;
 }
 
 export function AdminPage({
@@ -48,6 +50,7 @@ export function AdminPage({
   tenantName,
   brandBadgeText = '360',
   activeTenantId,
+  demoModeOverride,
 }: AdminPageProps) {
   const qc = useQueryClient();
   const { navigate } = useRouter();
@@ -78,13 +81,16 @@ export function AdminPage({
     setSeedFeedback(null);
   };
 
-  // Same demo-mode detection pattern as LoginPage: succeeds only when DEMO_MODE === "true".
-  const demoCheckQuery = useQuery({
-    queryKey: ['demo-users'],
-    queryFn: () => apiClient.fetchDemoUsers(),
+  // Fail-closed: read demoMode from public /api/health so production never triggers 403 noise on /api/auth/demo-users.
+  const healthQuery = useQuery({
+    queryKey: ['app-health'],
+    queryFn: ({ signal }) => fetchHealth(signal),
+    enabled: demoModeOverride === undefined,
     retry: false,
-    staleTime: 300_000,
+    staleTime: 60_000,
   });
+
+  const demoMode = demoModeOverride ?? healthQuery.data?.demoMode === true;
 
   const consultancyQuery = useQuery({
     queryKey: ['consultancy-tenants'],
@@ -221,7 +227,7 @@ export function AdminPage({
           <p className="text-brand-muted mt-1 text-sm">{es.admin.subtitle}</p>
         </div>
 
-        {demoCheckQuery.isSuccess && (
+        {demoMode && (
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
             <button
               type="button"

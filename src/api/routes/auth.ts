@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { z } from 'zod';
 
-import { ConflictError, ForbiddenError, ValidationError } from '../../domain/errors';
+import { ConflictError, DemoModeDisabledError, ValidationError } from '../../domain/errors';
 import { resolveTenantBranding } from '../../shared/branding';
 import { successEnvelope } from '../../shared/envelope';
 import {
@@ -191,7 +191,12 @@ export function authRoutes() {
 
   router.get('/auth/demo-users', async (c) => {
     if (!c.var.config.demoMode) {
-      throw new ForbiddenError('El selector de usuarios demo está deshabilitado.');
+      c.var.logger.warn('demo.endpoint.blocked', {
+        path: c.req.path,
+        method: c.req.method,
+        appEnv: c.var.config.appEnv,
+      });
+      throw new DemoModeDisabledError('El selector de usuarios demo está deshabilitado.');
     }
     const { authService } = requirePersistence(c);
     const users = await authService.listDemoUsers();

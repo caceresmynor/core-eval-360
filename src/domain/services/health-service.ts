@@ -1,8 +1,10 @@
 import { APP_VERSION, SERVICE_NAME } from '../../shared/constants';
-import type { HealthResponse } from '../../shared/types';
+import type { AppEnvironment, HealthResponse } from '../../shared/types';
 import type { IClock } from '../ports/clock';
 
 export interface HealthInput {
+  appEnv: AppEnvironment;
+  demoMode: boolean;
   dbBound: boolean;
   dbConnected: boolean;
   schemaReady: boolean;
@@ -18,6 +20,8 @@ export function buildHealthReport(input: HealthInput, clock: IClock): HealthResp
     status: 'ok',
     service: SERVICE_NAME,
     version: APP_VERSION,
+    appEnv: input.appEnv,
+    demoMode: input.demoMode,
     dbBound: input.dbBound,
     dbConnected: input.dbConnected,
     schemaReady: input.schemaReady,

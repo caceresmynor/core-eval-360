@@ -1,4 +1,4 @@
-import { SERVICE_NAME } from '../../shared/constants';
+import { APP_ENVIRONMENTS, SERVICE_NAME } from '../../shared/constants';
 import type { HealthResponse } from '../../shared/types';
 
 const HEALTH_TIMEOUT_MS = 8_000;
@@ -7,10 +7,14 @@ const HEALTH_TIMEOUT_MS = 8_000;
 export function isHealthResponse(value: unknown): value is HealthResponse {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
+  const appEnv = v['appEnv'];
+  const validEnv = typeof appEnv === 'string' && APP_ENVIRONMENTS.some((env) => env === appEnv);
   return (
     v['status'] === 'ok' &&
     v['service'] === SERVICE_NAME &&
     typeof v['version'] === 'string' &&
+    validEnv &&
+    typeof v['demoMode'] === 'boolean' &&
     typeof v['dbBound'] === 'boolean' &&
     typeof v['dbConnected'] === 'boolean' &&
     typeof v['schemaReady'] === 'boolean' &&
