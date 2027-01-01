@@ -1,4 +1,5 @@
 import type {
+  APP_ENVIRONMENTS,
   ASSIGNMENT_RELATIONSHIPS,
   ASSIGNMENT_STATUSES,
   BRAND_THEME_PALETTES,
@@ -19,6 +20,7 @@ export type RequestId = Brand<string, 'RequestId'>;
 /** Unix epoch in milliseconds. */
 export type UnixMillis = Brand<number, 'UnixMillis'>;
 
+export type AppEnvironment = (typeof APP_ENVIRONMENTS)[number];
 export type UserRole = (typeof USER_ROLES)[number];
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 export type QuestionnaireQuestionType = 'SCALE' | 'TEXT';
@@ -62,6 +64,8 @@ export interface HealthResponse {
   status: 'ok';
   service: typeof SERVICE_NAME;
   version: string;
+  appEnv: AppEnvironment;
+  demoMode: boolean;
   dbBound: boolean;
   dbConnected: boolean;
   schemaReady: boolean;

@@ -1,0 +1,109 @@
+name: Deploy Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Escribe exactamente DEPLOY_PROD para confirmar el despliegue a producción'
+        required: true
+        type: string
+      apply_migrations:
+        description: 'Aplicar migraciones D1 en core-eval-360-prod antes de desplegar'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Validate, Migrate & Deploy (Production)
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+
+    steps:
+      - name: Verify explicit deployment confirmation
+        env:
+          CONFIRM_INPUT: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM_INPUT" != "DEPLOY_PROD" ]; then
+            echo "Confirmación inválida. Debes escribir exactamente DEPLOY_PROD." >&2
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Dependency audit (HIGH/CRITICAL)
+        run: pnpm audit --audit-level high
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build (Cloudflare Workers & SPA for production)
+        env:
+          CLOUDFLARE_ENV: production
+        run: pnpm build
+
+      - name: Verify production Wrangler config and zero placeholder DB ID
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const cfg = JSON.parse(fs.readFileSync("dist/core_eval_360/wrangler.json", "utf8"));
+            if (cfg.targetEnvironment !== "production") throw new Error("Expected targetEnvironment=production");
+            if (cfg.name !== "core-eval-360-prod") throw new Error("Expected name=core-eval-360-prod");
+            if (cfg.vars?.DEMO_MODE !== "false") throw new Error("Expected DEMO_MODE=false");
+            if (cfg.vars?.APP_ENV !== "production") throw new Error("Expected APP_ENV=production");
+            const db = cfg.d1_databases?.[0];
+            if (!db || db.database_name !== "core-eval-360-prod") throw new Error("Expected D1 core-eval-360-prod");
+            if (!db.database_id || db.database_id === "00000000-0000-0000-0000-000000000000") {
+              throw new Error("Replace placeholder database_id in wrangler.jsonc before deploying production");
+            }
+          '
+
+      - name: Verify zero inline style attributes in src/web
+        run: |
+          if grep -rn 'style=' src/web/; then
+            echo "Se encontraron atributos style= inline prohibidos por CSP en src/web/." >&2
+            exit 1
+          fi
+
+      - name: Apply D1 migrations (production)
+        if: ${{ inputs.apply_migrations == true }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler d1 migrations apply core-eval-360-prod --remote --config wrangler.jsonc --env production
+
+      - name: Deploy Worker (production)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy

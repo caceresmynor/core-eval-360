@@ -18,8 +18,10 @@ describe('GET /api/health', () => {
     const body = await res.json<HealthResponse>();
     expect(Object.keys(body).sort()).toEqual(
       [
+        'appEnv',
         'dbBound',
         'dbConnected',
+        'demoMode',
         'requestId',
         'schemaReady',
         'service',
@@ -32,6 +34,8 @@ describe('GET /api/health', () => {
       status: 'ok',
       service: SERVICE_NAME,
       version: APP_VERSION,
+      appEnv: 'test',
+      demoMode: false,
       dbBound: false,
       dbConnected: false,
       schemaReady: false,

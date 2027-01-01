@@ -11,6 +11,8 @@ export function healthRoutes(clock: IClock) {
     return c.json(
       buildHealthReport(
         {
+          appEnv: c.var.config.appEnv,
+          demoMode: c.var.config.demoMode,
           dbBound: c.var.config.dbBound,
           dbConnected: dbStatus.connected,
           schemaReady: dbStatus.schemaReady,

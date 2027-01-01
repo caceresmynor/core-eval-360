@@ -1,10 +1,14 @@
 import { z } from 'zod';
 
+import { APP_ENVIRONMENTS } from '../shared/constants';
+import type { AppEnvironment } from '../shared/types';
+
+export { APP_ENVIRONMENTS };
+export type { AppEnvironment };
+
 /**
  * Raw Cloudflare Worker bindings. This is the ONLY place where the runtime
  * environment shape is declared; the rest of the app consumes `AppConfig`.
- *
- * `DB` stays optional until DB-01 enables the D1 binding in `wrangler.jsonc`.
  */
 export interface Bindings {
   DB?: D1Database;
@@ -20,9 +24,33 @@ export interface Bindings {
 
 export const DEFAULT_RESEND_FROM_EMAIL = 'Evaluacion 360 <onboarding@resend.dev>' as const;
 
-export const APP_ENVIRONMENTS = ['development', 'test', 'preview', 'production'] as const;
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 export const EMAIL_MODES = ['preview', 'resend'] as const;
+
+/**
+ * Fail-closed demo mode check: returns `true` ONLY when `env.DEMO_MODE === "true"`.
+ * Missing, empty, `"false"`, `"1"`, or any other value evaluates to `false`.
+ */
+export function isDemoMode(env: Pick<Bindings, 'DEMO_MODE'> | undefined): boolean {
+  return env?.DEMO_MODE === 'true';
+}
+
+/**
+ * Fail-closed environment resolver: missing or unrecognized values behave as `"production"`.
+ */
+export function getAppEnv(env: Pick<Bindings, 'APP_ENV'> | undefined): AppEnvironment {
+  const raw = env?.APP_ENV;
+  if (
+    raw === 'development' ||
+    raw === 'test' ||
+    raw === 'preview' ||
+    raw === 'demo' ||
+    raw === 'production'
+  ) {
+    return raw;
+  }
+  return 'production';
+}
 
 const d1BindingSchema = z.custom<D1Database>(
   (value) =>
@@ -47,11 +75,9 @@ const optionalBaseUrl = z.preprocess(
 );
 
 const configSchema = z.object({
-  // Fail-secure default: unknown environments behave as production.
+  // Fail-secure default: unknown environments fail closed at startup/request.
   APP_ENV: z.enum(APP_ENVIRONMENTS).default('production'),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-  // Fail-secure default: demo endpoints are disabled unless explicitly set to 'true'.
-  DEMO_MODE: z.enum(['true', 'false']).default('false'),
   EMAIL_MODE: z.enum(EMAIL_MODES).default('preview'),
   APP_BASE_URL: optionalBaseUrl,
   RESEND_API_KEY: optionalNonEmptyString,
@@ -60,7 +86,6 @@ const configSchema = z.object({
   DB: d1BindingSchema.optional(),
 });
 
-export type AppEnvironment = (typeof APP_ENVIRONMENTS)[number];
 export type EmailMode = (typeof EMAIL_MODES)[number];
 
 export interface AppConfig {
@@ -101,7 +126,6 @@ export function loadConfig(env: Bindings | undefined): AppConfig {
   const parsed = configSchema.safeParse({
     APP_ENV: source.APP_ENV,
     LOG_LEVEL: source.LOG_LEVEL,
-    DEMO_MODE: source.DEMO_MODE,
     EMAIL_MODE: source.EMAIL_MODE,
     APP_BASE_URL: source.APP_BASE_URL,
     RESEND_API_KEY: source.RESEND_API_KEY,
@@ -119,7 +143,7 @@ export function loadConfig(env: Bindings | undefined): AppConfig {
   const config: AppConfig = Object.freeze({
     appEnv: parsed.data.APP_ENV,
     logLevel: parsed.data.LOG_LEVEL,
-    demoMode: parsed.data.DEMO_MODE === 'true',
+    demoMode: isDemoMode(source),
     emailMode: parsed.data.EMAIL_MODE,
     appBaseUrl: parsed.data.APP_BASE_URL,
     resendApiKey: parsed.data.RESEND_API_KEY,
